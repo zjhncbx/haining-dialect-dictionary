@@ -1,4 +1,5 @@
 # 贡献指南（Contributing Guide）
+【以下暂未定稿，正式招募志愿者后更新，欢迎有兴趣的伙伴关注本项目】
 
 感谢你愿意参与 **海宁方言辞典（Haining Dialect Dictionary）** 项目！这是一个由志愿者共同维护的海宁吴语数字化、规范化开源项目，我们希望通过协作，把方言资料的整理、考证、编纂、查询与传播做成一个可持续、开放、可信赖的生态。
 
@@ -150,6 +151,6 @@ doc/
 
 - **GitHub**：通过 [Issues](https://github.com/zjhncbx/haining-dialect-dictionary/issues) 与 [Discussions](https://github.com/zjhncbx/haining-dialect-dictionary/discussions) 交流。
 - **微信公众号**：潮人语方言辞典
-- **组织**：[海宁市潮百相公益发展协会（zjhncbx）](https://github.com/zjhncbx)
+- **组织**：[海宁市潮百相公益发展协会（Haining SoulPassion Association of Public Development）](https://www.hncbx.org.cn)
 
 再次感谢你的参与！每一个词条、每一次考证、每一行代码，都在为海宁吴语的记录与传承添砖加瓦。

@@ -1,18 +1,18 @@
 -- =====================================================================
 -- 潮人语 · 方言辞典协作平台  schema.sql
 -- 目标库：PostgreSQL 16（需 pg_trgm；UNIQUE NULLS NOT DISTINCT 需 PG15+）
--- 对应文档：1.0需求说明书.md v1.28-draft
+-- 对应文档：1.0需求说明书.md v1.29-draft
 -- 用法：psql -v ON_ERROR_STOP=1 -d dict -f schema.sql
 --
 -- 【实测】
---   2026-11-07 在 PostgreSQL 16.2（Windows x64，initdb --locale=C）上
---   整份脚本一次执行通过：295 条语句、52 表、11 视图、40 个触发器
+--   2026-11-08 在 PostgreSQL 16.2（Windows x64，initdb --locale=C）上
+--   整份脚本一次执行通过：297 条语句、52 表、12 视图、40 个触发器
 --   （11 个显式 + updated_at 批量挂的 29 个）、10 个函数、pg_trgm 已装。
 --   v1.28 的结构性改动：音频改多对多（dict_pron_audio）、新增中古音系
 --   两张表（dict_mc_phonology / dict_rhyme_book）、新增音频批次暂存两张表、
 --   删除 dict_syllable_rule。
---   另跑了 76 项冒烟测试（建条目、传音频、录中古音、配音系、语料归属点、
---   归一键、删条目、查 11 个视图、释义必填性、同形嫌疑），全过。测试暴露并已修掉三处只靠静态检查
+--   另跑了 81 项冒烟测试（建条目、传音频、录中古音、配音系、语料归属点、
+--   归一键、删条目、查 12 个视图、释义必填性、同形嫌疑、读音缺口），全过。测试暴露并已修掉三处只靠静态检查
 --   发现不了的问题：
 --     · 音系差异行的层级错误被「基准集没有这一项」挡在前面，报错指向错因
 --     · dict_char_key 曾按 [:punct:] 清标点，在 C locale 下清不到全角标点，
@@ -2357,6 +2357,42 @@ COMMENT ON VIEW v_entry_missing_meaning IS '没有释义的条目。blocks_submi
 
 
 -- ---------------------------------------------------------------------
+-- 编辑侧视图：条目在哪些方言点上还没有读音（§6.2.16 / Q23）
+--
+--   公开页与这里刚好相反：条目页只渲染**有读音**的点，没有读音的点
+--   不占行、不上图、不写「暂无」（§6.3.3b）。但编辑必须能看到缺口，
+--   否则录了一个点就以为完工——所以「缺」这件事只能在这个视图里看见，
+--   不出现在读者面前。
+--
+--   只在 level 1 的点上算（读音只能挂这一级，§4.3.1）。
+--   用法限定条目：WHERE character_id = ?；不限定就是全表笛卡尔积，
+--   条目数 × 点数，只适合统计覆盖率，不要拿它做列表分页。
+-- ---------------------------------------------------------------------
+CREATE VIEW v_entry_region_gap AS
+SELECT
+    c.id             AS character_id,
+    c.dictionary_id,
+    c.standard_character_t,
+    c.standard_character_s,
+    c.character_type,
+    r.id             AS region_id,
+    r.region_name_t,
+    r.region_name_s
+FROM dict_character c
+JOIN dict_region r
+  ON r.dictionary_id = c.dictionary_id
+ AND r.region_level = 1
+WHERE NOT EXISTS (
+        SELECT 1
+        FROM dict_variant_reading vr
+        JOIN dict_pron p ON p.variant_reading_id = vr.id
+        WHERE vr.character_id = c.id
+          AND p.region_id = r.id
+      );
+COMMENT ON VIEW v_entry_region_gap IS '条目 × 方言点的**缺口**：该点在辞典里存在，但这个词在这个点还没有读音。只给录入侧用（「已录 M / 共 N」与待办清单），公开页反过来只渲染有读音的点（§6.3.3b）。缺口不是错误，不拦提交。注意它是笛卡尔积，查询务必带 character_id';
+
+
+-- ---------------------------------------------------------------------
 -- 校对视图：可能该合并的同形条目（单字按中古音韵分，§7.7.1 / Q17）
 --
 --   单字的分合判据是**中古音韵是否相同**，不是意义：
@@ -2533,8 +2569,9 @@ COMMENT ON VIEW v_corpus_speaker_region_mismatch IS '语料点 ≠ 发音人归�
 -- =====================================================================
 -- 统计：9 张原有表（全部按 §7.1 的 18 处修正重建）
 --      + 43 张新增表 = 52 张表
---      + 11 个视图（音系合并与校对 4 个、条目摘要 1 个、中古音校对 1 个、
---        发音人 3 个、语料点校对 1 个、**释义必填性 1 个、同形嫌疑 1 个**）
+--      + 12 个视图（音系合并与校对 4 个、条目摘要 1 个、中古音校对 1 个、
+--        发音人 3 个、语料点校对 1 个、释义必填性 1 个、同形嫌疑 1 个、
+--        **读音缺口 1 个**）
 --      + 10 个函数、11 个触发器（另有 updated_at 由 DO 块批量挂）
 -- v1.28 起不再有 dict_syllable_rule（拼写规则表）：拼法写在
 -- dict_phonology.roman 上，按序拼接。

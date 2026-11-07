@@ -1,3 +1,7 @@
+# 项目名显式固定：仓库常被 clone 到中文目录（如 E:\...\方言辞典协作平台），
+# compose 从目录名推导项目名时会把非 ASCII 字符清空，报 "project name must not be empty"。
+name: chaorenyu-dict
+
 services:
   db:
     # 国内拉取慢时换成镜像站地址，例如 docker.m.daocloud.io/library/postgres:16

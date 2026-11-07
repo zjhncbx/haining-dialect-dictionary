@@ -90,7 +90,7 @@ wb = Workbook()
 ws = wb.active
 ws.title = "00-填写须知"
 ws.sheet_properties.tabColor = xl_color("#A6A6A6")
-set_widths(ws, [26, 26, 20, 34, 16, 12])
+set_widths(ws, [26, 32, 22, 34, 16, 12])
 ws.sheet_view.showGridLines = False
 
 ws.merge_cells("A1:F1")
@@ -150,7 +150,7 @@ for name, content, table, use in rows_def:
         cell.font = Font(name=FONT_NAME, size=10, color=XL_TEXT)
         cell.border = BORDER
         cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
-    ws.row_dimensions[r].height = 44
+    ws.row_dimensions[r].height = 56
     r += 1
 
 # --- 二、顺序 ---

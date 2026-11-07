@@ -1,0 +1,21 @@
+# 统一用 LF。Windows 上 checkout 成 CRLF 会让 deploy/init/*.sh 在容器里
+# 报 `/bin/sh^M: bad interpreter`，而且这个错很难一眼看出是行尾问题。
+* text=auto eol=lf
+
+*.sh text eol=lf
+*.sql text eol=lf
+*.yml text eol=lf
+
+# 二进制：不做行尾转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.xlsx binary
+*.docx binary
+*.pdf binary
+*.mp3 binary
+*.m4a binary
+*.wav binary
+*.zip binary

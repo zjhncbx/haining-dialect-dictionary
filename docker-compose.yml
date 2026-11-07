@@ -1,0 +1,30 @@
+services:
+  db:
+    # 国内拉取慢时换成镜像站地址，例如 docker.m.daocloud.io/library/postgres:16
+    image: postgres:16
+    container_name: dialect-dict-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dict}
+      POSTGRES_USER: ${POSTGRES_USER:-dict}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dict_dev_only}
+      # 与 schema.sql 的实测环境一致，避免排序/大小写规则出意外
+      POSTGRES_INITDB_ARGS: "--locale=C --encoding=UTF8"
+      TZ: Asia/Shanghai
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # 建库脚本与种子数据，只读挂进容器
+      - ./db:/db:ro
+      # 首次启动时由 postgres 镜像自动执行
+      - ./deploy/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  pgdata:

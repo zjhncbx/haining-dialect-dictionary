@@ -1,0 +1,42 @@
+# 本地环境
+.env
+*.local
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+.vite/
+*.log
+
+# Django
+*.sqlite3
+/media/
+/staticfiles/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# 数据与导出：不进版本库
+/data/private/
+/output/
+*.dump
+*.bak
+*.tmp
+
+# 容器数据卷
+pgdata/

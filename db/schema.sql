@@ -1,13 +1,16 @@
 -- =====================================================================
 -- 潮人语 · 方言辞典协作平台  schema.sql
 -- 目标库：PostgreSQL 16（需 pg_trgm；UNIQUE NULLS NOT DISTINCT 需 PG15+）
--- 对应文档：1.0需求说明书.md v1.26-draft
+-- 对应文档：1.0需求说明书.md v1.28-draft
 -- 用法：psql -v ON_ERROR_STOP=1 -d dict -f schema.sql
 --
 -- 【实测】
 --   2026-11-07 在 PostgreSQL 16.2（Windows x64，initdb --locale=C）上
---   整份脚本一次执行通过：277 条语句、48 表、11 视图、40 个触发器
+--   整份脚本一次执行通过：295 条语句、52 表、11 视图、40 个触发器
 --   （11 个显式 + updated_at 批量挂的 29 个）、10 个函数、pg_trgm 已装。
+--   v1.28 的结构性改动：音频改多对多（dict_pron_audio）、新增中古音系
+--   两张表（dict_mc_phonology / dict_rhyme_book）、新增音频批次暂存两张表、
+--   删除 dict_syllable_rule。
 --   另跑了 76 项冒烟测试（建条目、传音频、录中古音、配音系、语料归属点、
 --   归一键、删条目、查 11 个视图、释义必填性、同形嫌疑），全过。测试暴露并已修掉三处只靠静态检查
 --   发现不了的问题：
@@ -94,12 +97,17 @@
 --      连带三件事：① 引用侧原来没闭环（硖石的读音可以引用许村的韵母、
 --      声母列可以指向调类，库里全放行、页面还像对的），补触发器；
 --      ② 合并结果写成视图 v_phonology_effective，只写一次，别在应用层到处拼；
---      ③ dict_syllable_rule 同步加 region_id，否则「音系按点分、拼写只能
---      全辞典一套」会在接第二个方言点时卡住。
+--      ③ 拼写不设规则表：声母/韵母/调类各自带 roman，按顺序直接拼接即可
+--      （见第三节末）。原先那张 dict_syllable_rule 是把「同一个符号存两遍」，
+--      已删。
 --   G. 示範音頻原来只有一列文本 key，没有发音人、录音人、录制时间、授权。
 --      音频是人的声音，这一列等于「上线即无授权证据」；而且一段录音切三十段
 --      就要把同样的元数据填三十遍，必然填不一致。
---      改为外键指向 dict_reference_audio（4.2），发音人库独立成 dict_speaker
+--      改为「读音行 ↔ 音频」多对多（dict_pron_audio）：一行可挂 0..N 条、
+--      至多一条为主；反过来一段录音也能被多行共用（单字按音节上传时，
+--      同音节的几个字条共用一个文件）。**dict_pron 上不放 audio_id**——
+--      一列只能挂一条，等于替编者先做了「哪条更好」的判断。
+--      发音人库独立成 dict_speaker
 --      （4.1，**发音人不是平台用户**，老人不上网，账号和声音是两件事）。
 --      dict_speaker 由**语料与示範音頻共用**，dict_corpus 原来那 6 个
 --      speaker_* 扁平字段（编号/姓名/年龄/性别/职业/迁居）收成 speaker_id：
@@ -356,6 +364,7 @@ CREATE TABLE dict_phonology (
     name_t         text    NOT NULL DEFAULT '',
     name_s         text    NOT NULL DEFAULT '',
     ipa            text,                      -- 声母/韵母的音值，如 tsʰ / ɑ̃
+    roman          text,                      -- 这一项自己的拼写符号：声母 ts、韵母 aon、调类 1（无拼写规则表，直接组合）
     tone_value     text,                      -- 调值，如 53 / 445 / 12 / 23。只对 tone 有效
     sort_order     int     NOT NULL DEFAULT 0,
     is_absent      boolean NOT NULL DEFAULT false,   -- 该点没有这一项（显式缺席）
@@ -396,25 +405,54 @@ CREATE UNIQUE INDEX uq_phonology_code
 ALTER TABLE dict_phonology
     ADD CONSTRAINT uq_phonology_id_dict_type UNIQUE (id, dictionary_id, type);
 
--- 拼音拼写规则：声母 + 韵母 + 调号 → roman_complete / roman_no_tone
---   也按方言点分套，与音系表同构。否则「音系能按点分、拼写只能全辞典
---   一套」会在接第二个方言点时卡住——某点有儿化、有额外韵母要特殊拼写，
---   就只能改全辞典的规则去迁就它。
---   region_id 空＝基准；非空＝该点整套覆盖。外键在地域表建好后补（第十段）。
-CREATE TABLE dict_syllable_rule (
-    id             bigserial PRIMARY KEY,
-    dictionary_id  bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
-    region_id      bigint,                    -- 空＝基准；非空＝该方言点自有规则
-    params         jsonb   NOT NULL DEFAULT '{}'::jsonb,
-    note           text,
-    created_at     timestamptz NOT NULL DEFAULT now(),
-    updated_at     timestamptz NOT NULL DEFAULT now()
+-- 拼音怎么拼：不做规则表，直接按顺序组合。
+--   一个音节的拼写 = 声母.roman + 韵母.roman + 调类.roman（零声母就跳过第一段）。
+--   早先设过 dict_syllable_rule（jsonb 参数，按点覆写），是过度设计：
+--   吴语各点拼写差异落在「某个声母用 ts 还是 c」这种**逐个符号**的层面，
+--   本来就已经写在各点的 dict_phonology.roman 里了，再套一层字符串变换规则，
+--   等于同一件事存两遍，且规则一改就与历史读音对不上。
+--   所以拼写不设引擎，写死在音系项上；要改拼法就改那一个音系项。
+--   （调号取调类 roman，如 1/2/3；调值 53 是音值，不是拼写。）
+
+-- ---------------------------------------------------------------------
+-- 中古音系：全平台通用，不挂辞典
+--   中古音是学术通例（《廣韻》声母 40 类、韵 206、调 4），各辞典用的是
+--   同一套坐标，所以这张表**没有 dictionary_id**——与 dict_phonology（每部
+--   辞典、每个方言点各一套）不是一回事。
+--   用途有二：① 单字条目的中古音按它落库，才能按声母/韵母/调类检索；
+--   ② 跨辞典对照时可以按同一套中古音坐标对齐（§6.3.6）。
+-- ---------------------------------------------------------------------
+CREATE TABLE dict_mc_phonology (
+    id          bigserial PRIMARY KEY,
+    type        text NOT NULL CHECK (type IN ('initial', 'final', 'tone')),
+    code        text NOT NULL,               -- 稳定编号：声母 P01、韵 M206、调 T1
+    name_t      text NOT NULL,               -- 繁体名：幫 / 東 / 平
+    name_s      text NOT NULL DEFAULT '',    -- 简体名：帮 / 东 / 平
+    ipa         text,                        -- 拟音，供对照，不作为检索键
+    parent_code text,                        -- 分组：声母的组（幫組）、韵的摄（通摄）
+    sort_order  int  NOT NULL DEFAULT 0,
+    is_active   boolean NOT NULL DEFAULT true,
+    note        text,
+    UNIQUE (type, code),
+    UNIQUE (type, name_t)
 );
-CREATE UNIQUE INDEX uq_syllable_rule_scope
-    ON dict_syllable_rule (dictionary_id, region_id) NULLS NOT DISTINCT;
-COMMENT ON TABLE  dict_syllable_rule IS '拼音拼写规则参数。维度与音系一致：辞典 × 方言点，region_id 空＝基准、非空＝覆写。独立成表便于将来 API / CLI 复用同一份规则';
-COMMENT ON COLUMN dict_syllable_rule.region_id IS '空＝辞典基准规则；非空＝该方言点的整套规则（按整套覆盖，不逐条合并，与 dict_phonology 同一口径）';
-COMMENT ON COLUMN dict_syllable_rule.params IS '如 {"tone_mark":"digit_suffix","zero_initial":"y/w","apical_vowel":"y"}，键值自由';
+
+CREATE TABLE dict_rhyme_book (
+    id         bigserial PRIMARY KEY,
+    code       text NOT NULL UNIQUE,         -- guangyun / jiyun / hongwuzhengyun / zhengzitong
+    name_t     text NOT NULL,                -- 《廣韻》
+    name_s     text NOT NULL DEFAULT '',
+    era        text,                         -- 宋 / 明 / 清，仅作参考
+    sort_order int  NOT NULL DEFAULT 0,
+    is_active  boolean NOT NULL DEFAULT true,
+    note       text
+);
+
+COMMENT ON TABLE  dict_mc_phonology IS '中古音系基准：声母 / 韵母 / 调类三类，**全平台共用一套**，没有 dictionary_id。单字条目的中古音通过 dict_char_mc 的三个外键引到这里，检索按这里的 code 走（§6.3.11）';
+COMMENT ON COLUMN dict_mc_phonology.code IS '稳定编号，不随名称改动。检索与跨辞典对齐都认这一列；name_t 只用于显示';
+COMMENT ON COLUMN dict_mc_phonology.parent_code IS '分组：声母填组名（幫組/端組/見組…），韵填摄（通摄/江摄…）。用于「按组浏览」，不参与唯一性';
+COMMENT ON TABLE  dict_rhyme_book IS '韵书表：廣韻 / 集韻 / 洪武正韻 / 正字通 …。中古音著录必挂一本，检索时按它筛（§6.3.11）。原 source_book 自由文本改挂此表，书名扩充只是加行';
+COMMENT ON COLUMN dict_rhyme_book.code IS '稳定标识：guangyun / jiyun / hongwuzhengyun / zhengzitong。不改名、不复用';
 
 
 -- =====================================================================
@@ -484,6 +522,7 @@ CREATE TABLE dict_speaker (
     birth_region_id    bigint  REFERENCES dict_region(id),   -- 出生地
     grow_up_region_id  bigint  REFERENCES dict_region(id),   -- 成长地（12 岁前主要在哪儿）
     home_region_id     bigint  NOT NULL REFERENCES dict_region(id),   -- 归属方言点：这个人的口音属于哪个点。语料与示范音频都要它
+    region_detail      text    NOT NULL DEFAULT '',    -- 点内更细的位置：哪条街、哪个村、哪个居委会（§6.5.1）。自由文本，不可枚举
     years_in_town      int     CHECK (years_in_town >= 0),   -- 在本地居住年数
     occupation         text,
     education          text,
@@ -527,13 +566,15 @@ CREATE UNIQUE INDEX uq_speaker_user
 COMMENT ON COLUMN dict_speaker.user_id IS '认领此档案的账号，可空。多数发音人（老人）一辈子不认领，档案由采集员建完就搁着（§3.4）';
 COMMENT ON COLUMN dict_speaker.claim_status IS 'unclaimed 未认领 / pending 待管理员核验 / verified 已绑定。凭自称不能绑定，必须对得上人（§3.4）';
 COMMENT ON COLUMN dict_speaker.claimed_at IS '认领通过时间。只做留痕，不参与权限判定';
+COMMENT ON COLUMN dict_speaker.region_detail IS '方言点详情：同一方言点内的具体位置，如「硖石街道南关厢」「许村镇科同村」。方言点是行政区划级的（level 1），口音差异常常细到村与村，这个字段补那一层；**必填与否由界面按需提示，库里留空不拦**——老人往往只能说到镇';
 
 
 -- ---------------------------------------------------------------------
 -- 4.2 示範音频（挂读音，不挂条目）
---   一条读音 × 一个方言点 × 一个异读 = 一条音频。单字是 seq=1 的特例，
---   多字条目同样可以录整词（含连读变调），但不强制、不设判据（§7.7.3）。
---   没有音频就是 dict_pron.audio_id 为空——不是空字符串，也不是占位记录。
+--   一条读音可以挂 0 到 N 条音频（同一句话可以请两位发音人各念一遍，
+--   也可以在同一人身上留两个版本供挑选）。其中至多一条是 is_primary，
+--   条目页那个播放键放的就是它；其余收在「还有 N 条」里（§7.7.3）。
+--   没有音频就是这张表里没有对应行——不是空字符串，也不是占位记录。
 --
 --   为什么要独立成表而不是 dict_pron 上一列 text：
 --     · 音频是人的声音，必须有发音人、录音人、录制时间、授权；
@@ -861,11 +902,9 @@ CREATE TABLE dict_pron (
     variant_reading_id bigint  NOT NULL REFERENCES dict_variant_reading(id) ON DELETE CASCADE,
     region_id          bigint  NOT NULL REFERENCES dict_region(id),   -- 1 级地域：村镇方言点
     pron_serial        int     NOT NULL CHECK (pron_serial >= 1),
-    roman_complete     text    NOT NULL,          -- 含声调：tshaon1（多字：zyoe-tshaon）
+    roman_complete     text    NOT NULL,          -- 含声调：tshaon1（多字：zyoe-tshaon）。**一律记本调**
     roman_no_tone      text    NOT NULL,          -- 无声调：tshaon（供检索与 Rime）
-    ipa                text,
-    audio_id           bigint  REFERENCES dict_reference_audio(id) ON DELETE SET NULL,
-                                                  -- 示範音頻（4.2）：为空即无音频，界面不出播放键、不写「暂无」
+    ipa                text,                      -- **记变调后的实际读音**（多字按连读变调、轻声、合音写）；单字与拼音同形
     note_t             text    NOT NULL DEFAULT '',
     note_s             text    NOT NULL DEFAULT '',
     note_t_status      text    NOT NULL DEFAULT 'auto' CHECK (note_t_status IN ('auto', 'checked', 'edited')),
@@ -876,9 +915,9 @@ CREATE TABLE dict_pron (
     UNIQUE (variant_reading_id, region_id, pron_serial)
 );
 COMMENT ON TABLE  dict_pron IS '读音：一个词在一个方言点的一种念法。**同一读音组下可以有多行**（pron_serial 区分），那是又音——无意义区别的自由变读；有意义区别的已在上一层分成异读（单字）或同形条目（多字）。整词拼音是权威值（连读变调无法由单字拼出）';
-COMMENT ON COLUMN dict_pron.roman_complete IS '完整拼音（含调）。多字用连字符连接，如 zyoe-tshaon';
+COMMENT ON COLUMN dict_pron.roman_complete IS '完整拼音（含调）。**一律记本调**：多字的每个音节取 dict_pron_syllable.tone_id（本调），不取 sandhi_tone_id——拼音不设计变调写法，读者看到的拼写就是字的本调。多字用连字符连接，如 zyoe-tshaon';
 COMMENT ON COLUMN dict_pron.pron_serial IS '又音序号。同一（异读 × 方言点）下有几种念法就有几行，1 为主读音。文白两读用在同一个词里而不区别意义，就落在这里，不另建异读行（§7.7.1）';
-COMMENT ON COLUMN dict_pron.audio_id IS '示範音頻，指向 dict_reference_audio。**一行读音一个音频**：单字行里只有一个音节（必录），多字行是整个词连读念一遍（可录可空）。同一词条各点、各又音各挂各的，互不串用。为空即无音频，界面不出播放键、不写「暂无」';
+COMMENT ON COLUMN dict_pron.ipa IS '**记变调后的实际读音**，与 roman_complete（本调）分工：多字按连读变调、轻声、合音的实际调值写，单字则与拼音同形。逐字的实际调值另见 dict_pron_syllable.sandhi_value';
 
 CREATE INDEX idx_pron_variant ON dict_pron (variant_reading_id);
 CREATE INDEX idx_pron_region  ON dict_pron (dictionary_id, region_id);
@@ -903,6 +942,35 @@ CREATE INDEX idx_pron_roman_trgm ON dict_pron USING gin (roman_no_tone gin_trgm_
 --     还允许引用一条被本点标为「缺席」的基准项。
 --     所以第十段挂了触发器，按「差异合并后实际生效」的顺序校验。
 -- ---------------------------------------------------------------------
+-- 读音行 ↔ 音频 多对多。
+--   为什么不是 dict_pron 上一列 audio_id：一行只能挂一条，等于替编者先做了
+--   「哪条更好」的判断。要允许 0..N（两位发音人各念一遍、同一人留两版），
+--   就得把关系放到关联表上。
+--   为什么音频表本身也不带 pron_id：**一段录音可以被多行读音共用**——
+--   单字按音节上传时，念同一个音节的所有单字条目（艙 / 倉 / 舱…）本该
+--   同时出现播放键，而它们在库里是各自独立的读音行。音频挂 pron_id 就
+--   必须复制 N 份文件与 N 份元数据，改一处元数据要改 N 遍。
+--   所以：录音实体只存一份（dict_reference_audio），挂到哪几行由本表决定。
+CREATE TABLE dict_pron_audio (
+    pron_id    bigint  NOT NULL REFERENCES dict_pron(id) ON DELETE CASCADE,
+    audio_id   bigint  NOT NULL REFERENCES dict_reference_audio(id) ON DELETE CASCADE,
+    is_primary boolean NOT NULL DEFAULT false,   -- 条目页那个播放键放的就是它
+    sort_order int     NOT NULL DEFAULT 0,
+    note       text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (pron_id, audio_id)
+);
+
+-- 一条读音至多一条主音频。部分唯一索引：is_primary=false 不参与，
+-- 于是「先挂三条、再指定一条为主」不会互相打架。
+CREATE UNIQUE INDEX uq_pron_audio_primary
+    ON dict_pron_audio (pron_id) WHERE is_primary;
+CREATE INDEX ix_pron_audio_audio ON dict_pron_audio (audio_id);
+
+COMMENT ON TABLE  dict_pron_audio IS '读音行 ↔ 示范音频，多对多。一行读音可挂 0..N 条，其中至多一条 is_primary（部分唯一索引）。**音频实体可被多行共用**：单字按音节批量上传时，同一音节的多条读音行指向同一条录音（§6.11）';
+COMMENT ON COLUMN dict_pron_audio.is_primary IS '主音频。条目页/检索结果里的播放键放这一条；其余收在「还有 N 条」里。为空表示该行有音频但没指定主音频，界面按 sort_order 取第一条';
+
+
 CREATE TABLE dict_pron_syllable (
     id              bigserial PRIMARY KEY,
     dictionary_id   bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
@@ -1012,6 +1080,74 @@ COMMENT ON COLUMN dict_vulgar_character.vulgar_character_t IS '俗字：传统�
 
 
 -- ---------------------------------------------------------------------
+-- 5.7b 示范音频工作台：批量上传 → 按文件名比对 → 人工核对 → 提交审核
+--
+--   单独做一张「批次」表而不是直接把文件塞进 dict_reference_audio：
+--   批量上传必然出现「对不上」的情况（文件名写错、同形条目、该读音还没建），
+--   这些不能算数据错误，只能算「待人工判断」。塞进正式表就等于把半成品
+--   当成成品；退回重来又会丢掉已经传完的文件和时长。
+--   所以：批次先落暂存（这两张表），人工核对通过后才生成 dict_reference_audio
+--   行，再走正常的修订/审核流程（§6.2.15）。
+--
+--   比对口径由 scope 决定（§6.11）：
+--     syllable —— 单字入口：文件名按**音节**比对（roman_complete 去调号后
+--                 与 dict_pron_syllable.roman_no_tone 比），一个音节命中后，
+--                 所有念这个音节的**单字条目**同时获得该音频
+--     entry    —— 多字入口：文件名按**整词**比对（词形繁/简 + 可选又音号），
+--                 命中 dict_character 后定位到该条目下各点的读音行
+--   同形条目（同一 char_key 有多条例目）不自动选，标 homoform 交人挑。
+-- ---------------------------------------------------------------------
+
+CREATE TABLE dict_audio_import_batch (
+    id             bigserial PRIMARY KEY,
+    dictionary_id  bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
+    region_id      bigint  NOT NULL REFERENCES dict_region(id),   -- 这批音频属于哪个方言点
+    scope          text    NOT NULL CHECK (scope IN ('syllable', 'entry')),
+    speaker_id     bigint  REFERENCES dict_speaker(id),           -- 整批同一个发音人；也可留空逐条选
+    file_count     int     NOT NULL DEFAULT 0,
+    matched_count  int     NOT NULL DEFAULT 0,
+    ambiguous_count int    NOT NULL DEFAULT 0,
+    unmatched_count int    NOT NULL DEFAULT 0,
+    status         text    NOT NULL DEFAULT 'parsing'
+                   CHECK (status IN ('parsing', 'reviewing', 'submitted', 'discarded')),
+    note           text,
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    updated_at     timestamptz NOT NULL DEFAULT now(),
+    created_by     bigint  REFERENCES dict_user(id)
+);
+
+CREATE TABLE dict_audio_import_item (
+    id              bigserial PRIMARY KEY,
+    batch_id        bigint  NOT NULL REFERENCES dict_audio_import_batch(id) ON DELETE CASCADE,
+    file_name       text    NOT NULL,             -- 原始文件名，保留原样用于回溯
+    storage_key     text    NOT NULL,             -- 上传后的对象存储 key
+    duration_ms     int     CHECK (duration_ms > 0),
+    match_status    text    NOT NULL DEFAULT 'unmatched'
+                    CHECK (match_status IN ('matched', 'homoform', 'ambiguous', 'unmatched')),
+    matched_pron_id bigint  REFERENCES dict_pron(id),        -- 唯一命中时直接定到读音行
+    matched_char_id bigint  REFERENCES dict_character(id),   -- 按条目比对时命中到字条
+    candidate_count int     NOT NULL DEFAULT 0,   -- 同形/同名候选数，人工挑选时显示
+    review_status   text    NOT NULL DEFAULT 'pending'
+                    CHECK (review_status IN ('pending', 'accepted', 'rejected')),
+    reviewed_by     bigint  REFERENCES dict_user(id),
+    reviewed_at     timestamptz,
+    created_audio_id bigint REFERENCES dict_reference_audio(id),  -- 采纳后生成的那条音频
+    note            text,
+    created_at      timestamptz NOT NULL DEFAULT now(),
+    updated_at      timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (batch_id, file_name)
+);
+
+COMMENT ON TABLE  dict_audio_import_batch IS '批量上传批次。**暂存区，不是正式数据**：核对通过前不进 dict_reference_audio，也就不出现在任何条目页。status=submitted 之后整批只读';
+COMMENT ON COLUMN dict_audio_import_batch.scope IS 'syllable＝单字入口，按音节比对；entry＝多字入口，按整词比对。同一批只允许一种口径，混着传必然错配';
+COMMENT ON COLUMN dict_audio_import_batch.speaker_id IS '整批默认发音人。逐条可覆盖（同一批里换人录音很常见），为空则每条必须单独指定才能提交';
+COMMENT ON TABLE  dict_audio_import_item IS '批次内单个文件与比对结果。match_status=homoform 表示命中了多条例目（同形字/同形词），必须人工选一条，系统不替人判';
+COMMENT ON COLUMN dict_audio_import_item.file_name IS '原文件名，**比对依据就是这个串**（去扩展名后）：单字入口比对音节拼写，多字入口比对词形。改文件名重传比改结构简单';
+COMMENT ON COLUMN dict_audio_import_item.matched_pron_id IS '唯一命中时填入。为空且 match_status=matched 的情况不存在——对不上就是 unmatched 或 ambiguous';
+
+
+--
+-- ---------------------------------------------------------------------
 -- 5.8 中古音（1:1，一个字条至多一条）
 --
 --   为什么仍是一张独立的表，而不是拼在字条上的几列：
@@ -1052,15 +1188,20 @@ CREATE TABLE dict_char_mc (
 
     mc_status      text    NOT NULL DEFAULT 'attested'
                    CHECK (mc_status IN ('attested', 'from_base', 'not_found', 'unknown')),
-    source_book    text,                     -- 自由文本 + 建议词表，禁 enum（字书在扩充）
+    rhyme_book_id  bigint  REFERENCES dict_rhyme_book(id),   -- 韵书：廣韻 / 集韻 / 正字通…（检索维度之一）
     rhyme_scheme   text    CHECK (rhyme_scheme IN ('guangyun', 'pingshui')),
 
-    fanqie_upper   text,                     -- 反切上字：七
+    fanqie_upper   text,                     -- 反切上字：七（只作展示，不参与检索）
     fanqie_lower   text,                     -- 反切下字：岡
-    initial        text,                     -- 声母：清
-    final          text,                     -- 韵：唐
-    tone           text,                     -- 调：平
-    she            text,                     -- 摄（1.0 不填，留列）
+
+    -- 中古音的**检索维度**：声母 / 韵母 / 调类 / 韵书（§6.3.11）。
+    -- 指向全平台通用的 dict_mc_phonology，不与本辞典的 dict_phonology 混用
+    -- （后者记的是现代方言音系，两套坐标各管各的）。
+    mc_initial_id  bigint  REFERENCES dict_mc_phonology(id),
+    mc_final_id    bigint  REFERENCES dict_mc_phonology(id),
+    mc_tone_id     bigint  REFERENCES dict_mc_phonology(id),
+
+    she            text,                     -- 摄（1.0 不填，留列；需要时从 mc_final.parent_code 取）
     kaihe          text,                     -- 开合（1.0 不填，留列）
     deng           text,                     -- 等（1.0 不填，留列）
 
@@ -1082,8 +1223,11 @@ CREATE TABLE dict_char_mc (
 COMMENT ON TABLE  dict_char_mc IS '中古音著录，一个字条至多一条。多字条目不建记录（词无中古音），§6.3.11 的中古音检索只作用于单字。**它同时是单字同形判定的依据**：两条例目中古音相同即应合并为一字多义，中古音不同才叫同形字（v_homoform_suspect 列出可疑行）';
 COMMENT ON COLUMN dict_char_mc.mc_status IS 'attested 本字自有此音 / from_base 本字无音、取所从出字之音 / not_found 查证确无（编辑者写「无」）/ unknown 已建档但尚未查证。**not_found 与 unknown 必须分开**：前者是查过之后的结论，后者是还没查的缺口';
 COMMENT ON COLUMN dict_char_mc.searched_scope IS '查证范围，如「廣韻·集韻·洪武正韻」。mc_status=not_found 时必填：判定说明「查过哪些书都没有」，不记就没法复核，将来也无法判断该不该重查';
-COMMENT ON COLUMN dict_char_mc.source_book IS '本条实际采信的字书。优先顺序：廣韻 → 集韻 → 其餘（正字通、龍龕手鑒、玉篇…），有前者就不看后者。自由文本不用 enum：字书会一直扩充，enum 一定会被撑爆';
-COMMENT ON COLUMN dict_char_mc.rhyme_scheme IS 'guangyun 广韵 206 韵 / pingshui 平水 106 韵。跟着 source_book 走，不由编辑另选：「平唐」是广韵韵目，两套混用会让按韵检索直接出错';
+COMMENT ON COLUMN dict_char_mc.rhyme_book_id IS '本条采信哪本韵书。优先顺序：廣韻 → 集韻 → 其餘（正字通、龍龕手鑒、玉篇…），有前者就不看后者。用外键而非自由文本：韵书是检索维度之一（§6.3.11），写「广韵」「《廣韻》」「廣韵」三样会让检索漏掉三分之二；扩充只是往 dict_rhyme_book 加行';
+COMMENT ON COLUMN dict_char_mc.mc_initial_id IS '中古声母，指向 dict_mc_phonology(type=initial)。检索「清母字」走这一列；与 dict_pron 的现代声母无关';
+COMMENT ON COLUMN dict_char_mc.mc_final_id IS '中古韵母，指向 dict_mc_phonology(type=final)。检索「唐韵」走这一列';
+COMMENT ON COLUMN dict_char_mc.mc_tone_id IS '中古调类（平 / 上 / 去 / 入），指向 dict_mc_phonology(type=tone)。检索「平声」走这一列';
+COMMENT ON COLUMN dict_char_mc.rhyme_scheme IS 'guangyun 广韵 206 韵 / pingshui 平水 106 韵。跟着 rhyme_book_id 走，不由编辑另选：「平唐」是广韵韵目，两套混用会让按韵检索直接出错';
 COMMENT ON COLUMN dict_char_mc.raw_text IS '编辑者写了什么就存什么。自动拼装只是 display_text 的兜底，不能反过来覆盖原文';
 COMMENT ON COLUMN dict_char_mc.from_char_id IS '取音所依据的字，不等于「古字」字段：取音字有时是异体字或同源字而非古字，所以单独存';
 
@@ -1093,9 +1237,11 @@ COMMENT ON COLUMN dict_char_mc.from_char_id IS '取音所依据的字，不等�
 CREATE UNIQUE INDEX uq_char_mc_char ON dict_char_mc (character_id);
 
 -- 按中古音检索（§6.3.11）：反切、声母、韵、调、韵书都能单独筛
-CREATE INDEX idx_char_mc_fanqie ON dict_char_mc (dictionary_id, fanqie_upper, fanqie_lower);
-CREATE INDEX idx_char_mc_initial ON dict_char_mc (dictionary_id, initial);
-CREATE INDEX idx_char_mc_final   ON dict_char_mc (dictionary_id, final, tone);
+CREATE INDEX idx_char_mc_fanqie  ON dict_char_mc (dictionary_id, fanqie_upper, fanqie_lower);
+-- 检索四要素：声母 / 韵母 / 调类 / 韵书（§6.3.11）
+CREATE INDEX idx_char_mc_initial ON dict_char_mc (dictionary_id, mc_initial_id);
+CREATE INDEX idx_char_mc_final   ON dict_char_mc (dictionary_id, mc_final_id, mc_tone_id);
+CREATE INDEX idx_char_mc_book    ON dict_char_mc (rhyme_book_id);
 CREATE INDEX idx_char_mc_raw_trgm ON dict_char_mc USING gin (raw_text gin_trgm_ops);
 
 
@@ -1626,9 +1772,7 @@ ALTER TABLE dict_phonology
     FOREIGN KEY (merged_into_id, dictionary_id, type)
     REFERENCES dict_phonology (id, dictionary_id, type);
 
-ALTER TABLE dict_syllable_rule
-    ADD CONSTRAINT syllable_rule_region_fk
-    FOREIGN KEY (region_id) REFERENCES dict_region(id) ON DELETE CASCADE;
+-- 音频与读音行的关系见第五节 dict_pron_audio（多对多 + 主音频部分唯一索引）
 
 
 -- ---------------------------------------------------------------------
@@ -1821,10 +1965,6 @@ $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER trg_phonology_region_point
     BEFORE INSERT OR UPDATE ON dict_phonology
-    FOR EACH ROW EXECUTE FUNCTION trg_region_must_be_point();
-
-CREATE TRIGGER trg_syllable_rule_region_point
-    BEFORE INSERT OR UPDATE ON dict_syllable_rule
     FOR EACH ROW EXECUTE FUNCTION trg_region_must_be_point();
 
 CREATE TRIGGER trg_speaker_region_point
@@ -2164,15 +2304,17 @@ SELECT
     c.standard_character_t,
     c.char_origin_type,
     mc.mc_status,
-    mc.source_book,
+    rb.name_t               AS source_book,
+    rb.code                 AS source_book_code,
     mc.searched_scope,
     mc.rhyme_scheme,
     mc.raw_text
 FROM dict_char_mc mc
 JOIN dict_character c ON c.id = mc.character_id
-WHERE mc.source_book IS DISTINCT FROM '廣韻';
+LEFT JOIN dict_rhyme_book rb ON rb.id = mc.rhyme_book_id
+WHERE rb.code IS DISTINCT FROM 'guangyun';
 
-COMMENT ON VIEW v_char_mc_non_guangyun IS '《廣韻》未收、改引他书的字。source_book 为空（待考）也在此列出，因为它同样没有廣韻依据';
+COMMENT ON VIEW v_char_mc_non_guangyun IS '《廣韻》未收、改引他书的字。韵书为空（待考）也在此列出，因为它同样没有廣韻依据。判定用 source_book_code 比 code 而不是比书名文本：写「广韵」「《廣韻》」都不会漏';
 
 
 -- ---------------------------------------------------------------------
@@ -2250,9 +2392,9 @@ WITH single_mc AS (
         COALESCE(mc.mc_status, 'unknown') AS mc_status,
         COALESCE(
             NULLIF(concat_ws('/',
-                NULLIF(mc.initial, ''),
-                NULLIF(mc.final, ''),
-                NULLIF(mc.tone, ''),
+                mc.mc_initial_id::text,
+                mc.mc_final_id::text,
+                mc.mc_tone_id::text,
                 NULLIF(mc.fanqie_upper, ''),
                 NULLIF(mc.fanqie_lower, '')), ''),
             NULLIF(mc.raw_text, '')
@@ -2320,9 +2462,11 @@ LEFT JOIN (
     GROUP BY speaker_id
 ) c ON c.speaker_id = s.id
 LEFT JOIN (
-    SELECT ra.speaker_id, COUNT(*) AS pron_used_count
-    FROM dict_pron p
-    JOIN dict_reference_audio ra ON ra.id = p.audio_id
+    -- 一条读音可挂多条音频，一条音频也可被多行读音共用，所以数的是
+    -- **读音行**（DISTINCT）：同一个人给同一行录了两版，贡献仍是 1 条读音
+    SELECT ra.speaker_id, COUNT(DISTINCT pa.pron_id) AS pron_used_count
+    FROM dict_pron_audio pa
+    JOIN dict_reference_audio ra ON ra.id = pa.audio_id
     GROUP BY ra.speaker_id
 ) p ON p.speaker_id = s.id;
 
@@ -2387,11 +2531,13 @@ COMMENT ON VIEW v_corpus_speaker_region_mismatch IS '语料点 ≠ 发音人归�
 
 
 -- =====================================================================
--- 统计：9 张原有表（全部按 §7.1 的 15 处修正重建）
---      + 39 张新增表 = 48 张表
+-- 统计：9 张原有表（全部按 §7.1 的 18 处修正重建）
+--      + 43 张新增表 = 52 张表
 --      + 11 个视图（音系合并与校对 4 个、条目摘要 1 个、中古音校对 1 个、
 --        发音人 3 个、语料点校对 1 个、**释义必填性 1 个、同形嫌疑 1 个**）
 --      + 10 个函数、11 个触发器（另有 updated_at 由 DO 块批量挂）
+-- v1.28 起不再有 dict_syllable_rule（拼写规则表）：拼法写在
+-- dict_phonology.roman 上，按序拼接。
 -- 0.1 阶段的原则：界面可以粗糙，表结构必须按 1.0 设计。
 -- 表结构返工的代价远高于界面返工。
 -- =====================================================================

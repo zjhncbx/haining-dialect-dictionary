@@ -131,7 +131,7 @@ rows_def = [
     ("02-声母", "全书声母表：拼音字母 + IPA", "dict_phonology（type=initial，基准行）", "录读音时的下拉来源，也是拼音的第一段"),
     ("03-韵母", "全书韵母表：拼音字母 + IPA", "dict_phonology（type=final，基准行）", "拼音的第二段"),
     ("04-调类", "调号、调名、调值", "dict_phonology（type=tone，基准行）", "拼音的第三段；调值另行进声调表"),
-    ("05-方言点差异", "某个点跟基准不一样的地方：音值不同，或者这个点根本没有这一项", "dict_phonology（差异行）", "只记改写与缺席；留空＝完全继承，不用写"),
+    ("05-方言点差异", "某个点跟基准不一样的地方：音值不同，或者这个点根本没有这一项", "dict_phonology（差异行）", "只记改写与缺席；改写填本点 IPA（或调值），留空＝完全继承"),
     ("06-中古音-声母", "《廣韻》四十声母，照底本抄", "dict_mc_phonology", "单字条目按「清母」「幫母」检索靠它"),
     ("07-中古音-韵母", "《廣韻》二〇六韵，照底本抄", "dict_mc_phonology", "按「唐韵」「平声」检索靠它"),
     ("08-中古音-调类", "平、上、去、入四声（已填好，核对即可）", "dict_mc_phonology", "与声母、韵母合起来定位一个中古音"),
@@ -194,7 +194,7 @@ rules = [
     "③ 方言点名称繁体、简体各填一遍。简体列可以跟繁体一样。层级填 1 表示这是真正的方言点（读音只能挂这一级）；2 是县级，3 及以上只作归类。",
     "④ 「上级」填上一级的名称，要和 01 表里某一行的名称一字不差，否则挂不上。县级（海宁市）没有上级，留空。",
     "⑤ 现代音系不设「名称」：声母、韵母只填两样——拼音字母与 IPA（如 ts / tsʰ、aon / ɑ̃），这两样就足以认出是哪一项。调类填三样：调号（1、2、3…）、调名（陰平 / 阳平）、调值（44、24…）。调值只出现在调类上。",
-    "⑥ 差异表只写两种「处理」：改写（拼音字母/调号不变，IPA 或调值不同）、缺席（这个点没有这一项）。跟基准完全一样的，这一行不用填——留空就是完全继承。改写至少要填一个本点值；缺席行除了方言点、类别、音系项、处理，其余一律留空。",
+    "⑥ 差异表只写两种「处理」：改写（拼音字母/调号不变，IPA 或调值不同）、缺席（这个点没有这一项）。跟基准完全一样的，这一行不用填——留空就是完全继承。本点音值只有一列「本点 IPA/调值」：声母、韵母填 IPA，调类填调值，拼音字母与调号跟基准一致、不重写。缺席行除了方言点、类别、音系项、处理，其余一律留空。",
     "⑦ 想给某个点加一项基准里没有的音——不行。先把它补进 02/03/04 基准表，再让别的点逐项标「缺席」。这是库里触发器的硬规则，绕不过去。",
     "⑧ 中古音表只照底本抄。声母韵母的拟音没有统一标准，宁可不填，也不要从别处推。抄错一个，挂在这一项下的整批字全错。",
     "⑨ 行不够就往下插，插在最后一行之后，别插在中间（会打断数据验证和公式）。插完把第一列编号接着往下编即可。",
@@ -431,8 +431,8 @@ ws.auto_filter.ref = f"A1:F{1 + ROWS_04}"
 # ============================================================
 ws = wb.create_sheet("05-方言点差异")
 ws.sheet_properties.tabColor = XL_PRIMARY
-head = ["序号", "方言点", "类别", "音系项（拼音字母/调号）", "处理", "本点拼音", "本点 IPA", "本点调值", "备注"]
-widths = [6, 16, 9, 20, 11, 12, 18, 11, 34]
+head = ["序号", "方言点", "类别", "音系项（拼音字母/调号）", "处理", "本点 IPA/调值", "备注"]
+widths = [6, 16, 9, 20, 11, 20, 40]
 set_widths(ws, widths)
 for i, h in enumerate(head, start=1):
     ws.cell(row=1, column=i, value=h)
@@ -441,8 +441,8 @@ style_header(ws, 1, len(head))
 ROWS_05 = 60
 for r in range(2, 2 + ROWS_05):
     ws.cell(row=r, column=1, value=r - 1)
-style_body(ws, 2, 1 + ROWS_05, len(head), input_cols=set(range(2, 10)),
-           wrap_cols={9}, center_cols={1, 3, 5, 8})
+style_body(ws, 2, 1 + ROWS_05, len(head), input_cols=set(range(2, 8)),
+           wrap_cols={7}, center_cols={1, 3, 5})
 for r in range(2, 2 + ROWS_05):
     ws.cell(row=r, column=1).number_format = "0"
 
@@ -451,10 +451,8 @@ add_comments(ws, 1, {
     3: "声母 / 韵母 / 调类。",
     4: "要处理的那一项：声母韵母填拼音字母（如 tsh、ioq），调类填调号（如 8）。必须与 02/03/04 表里已有的写法一字不差。",
     5: "只写两种：\n改写＝拼音字母/调号一样，IPA 或调值不同；\n缺席＝这个点根本没有这一项。\n留空就是完全继承，不用写。",
-    6: "一般留空（拼写全书统一）。只有本点拼法确实不同才填。",
-    7: "声母、韵母改写的填这里；调类改写留空。",
-    8: "调类改写的填这里；声母、韵母改写留空。",
-    9: "为什么不同、资料来源。",
+    6: "改写时填本点的实际音值，一列到底：\n声母、韵母填 IPA（如 dz、ɒ̃、ioʔ）；\n调类填调值（如 24、445、12）。\n拼音字母与调号跟基准一致，不用重写。缺席留空。",
+    7: "为什么不同、资料来源。",
 })
 
 dv_point = DataValidation(type="list", formula1="'01-方言点清单'!$B$2:$B$41", allow_blank=True)
@@ -472,28 +470,35 @@ dv_act.add(f"E2:E{1 + ROWS_05}")
 
 # 标了缺席却填了本点值 → 标红
 ws.conditional_formatting.add(
-    f"F2:H{1 + ROWS_05}",
-    FormulaRule(formula=['AND($E2="缺席",COUNTA($F2:$H2)>0)'],
+    f"F2:F{1 + ROWS_05}",
+    FormulaRule(formula=['AND($E2="缺席",$F2<>"")'],
                 fill=PatternFill("solid", fgColor=XL_RED_BG),
                 font=Font(name=FONT_NAME, size=10.5, color=XL_RED_FG), stopIfTrue=False),
 )
-# 改写却一个本点值都没填 → 淡黄
+# 改写却一个值都没填 → 淡黄
 ws.conditional_formatting.add(
     f"E2:E{1 + ROWS_05}",
-    FormulaRule(formula=[f'AND($E2="改写",COUNTA($F2:$H2)=0)'],
+    FormulaRule(formula=[f'AND($E2="改写",$F2="")'],
                 fill=PatternFill("solid", fgColor=xl_color("#FFEB9C")),
                 font=Font(name=FONT_NAME, size=10.5, color=xl_color("#9C6500")), stopIfTrue=False),
 )
-# 调类填了 IPA，或声母韵母填了调值 → 标红
+# 调类写了非数字（可能误填 IPA）→ 淡黄提醒
 ws.conditional_formatting.add(
-    f"G2:H{1 + ROWS_05}",
-    FormulaRule(formula=['OR(AND($C2="调类",$G2<>""),AND($C2<>"调类",$C2<>"",$H2<>""))'],
+    f"F2:F{1 + ROWS_05}",
+    FormulaRule(formula=['AND($C2="调类",$F2<>"",ISERROR(--$F2))'],
+                fill=PatternFill("solid", fgColor=xl_color("#FFEB9C")),
+                font=Font(name=FONT_NAME, size=10.5, color=xl_color("#9C6500")), stopIfTrue=False),
+)
+# 声母、韵母写成纯数字（可能误填调值）→ 标红
+ws.conditional_formatting.add(
+    f"F2:F{1 + ROWS_05}",
+    FormulaRule(formula=['AND($C2<>"调类",$C2<>"",$F2<>"",NOT(ISERROR(--$F2)))'],
                 fill=PatternFill("solid", fgColor=XL_RED_BG),
                 font=Font(name=FONT_NAME, size=10.5, color=XL_RED_FG), stopIfTrue=False),
 )
 
 ws.freeze_panes = "C2"
-ws.auto_filter.ref = f"A1:I{1 + ROWS_05}"
+ws.auto_filter.ref = f"A1:G{1 + ROWS_05}"
 
 # ============================================================
 # 06 中古音-声母

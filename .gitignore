@@ -43,3 +43,6 @@ pgdata/
 
 # Excel / WPS 打开文件时生成的锁文件（~$开头），不是内容
 ~$*
+
+# 模板生成时的临时副本（原文件被 Excel/预览占用时落这个名）
+docs/templates/*-v2.xlsx

@@ -28,20 +28,22 @@ INSERT INTO dict_rhyme_book (code, name_t, name_s, era, sort_order, note) VALUES
 ON CONFLICT (code) DO NOTHING;
 
 -- ---------- 中古调类：平上去入 ----------
-INSERT INTO dict_mc_phonology (type, code, name_t, name_s, parent_code, sort_order) VALUES
-    ('tone', 'T1', '平', '平', '四声', 10),
-    ('tone', 'T2', '上', '上', '四声', 20),
-    ('tone', 'T3', '去', '去', '四声', 30),
-    ('tone', 'T4', '入', '入', '四声', 40)
+-- 中古拼音（roman）留空：四声在这套方案里怎么写由底本定，抄到再补
+INSERT INTO dict_mc_phonology (type, code, name_t, name_s, sort_order) VALUES
+    ('tone', 'T1', '平', '平', 10),
+    ('tone', 'T2', '上', '上', 20),
+    ('tone', 'T3', '去', '去', 30),
+    ('tone', 'T4', '入', '入', 40)
 ON CONFLICT (type, code) DO NOTHING;
 
 -- ---------- 声母（待录入） ----------
 -- 录入模板（对照底本逐条填，code 建议用 P01…P40 这样稳定的编号，
--- 名称改动不影响引用；parent_code 填组名，如「幫組」「端組」）：
+-- 名称改动不影响引用；parent_code 填组名，如「幫組」「端組」；
+-- roman 填中古拼音（**不是拟音**，方案跟底本一致，没有就留空））：
 --
--- INSERT INTO dict_mc_phonology (type, code, name_t, name_s, ipa, parent_code, sort_order) VALUES
+-- INSERT INTO dict_mc_phonology (type, code, name_t, name_s, roman, parent_code, sort_order) VALUES
 --     ('initial', 'P01', '幫', '帮', 'p',   '幫組', 10),
---     ('initial', 'P02', '滂', '滂', 'pʰ',  '幫組', 20),
+--     ('initial', 'P02', '滂', '滂', 'ph',  '幫組', 20),
 --     ('initial', 'P03', '並', '并', 'b',   '幫組', 30),
 --     ('initial', 'P04', '明', '明', 'm',   '幫組', 40)
 --     ...
@@ -50,9 +52,9 @@ ON CONFLICT (type, code) DO NOTHING;
 -- ---------- 韵母（待录入） ----------
 -- 录入模板（206 韵，code 建议 M001…M206，parent_code 填摄，如「通摄」）：
 --
--- INSERT INTO dict_mc_phonology (type, code, name_t, name_s, ipa, parent_code, sort_order) VALUES
---     ('final', 'M001', '東', '东', 'uŋ', '通摄', 10),
---     ('final', 'M002', '冬', '冬', 'oŋ', '通摄', 20)
+-- INSERT INTO dict_mc_phonology (type, code, name_t, name_s, roman, parent_code, sort_order) VALUES
+--     ('final', 'M001', '東', '东', 'ung',  '通摄', 10),
+--     ('final', 'M002', '冬', '冬', 'uong', '通摄', 20)
 --     ...
 -- ON CONFLICT (type, code) DO NOTHING;
 

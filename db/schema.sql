@@ -1,7 +1,7 @@
 -- =====================================================================
 -- 潮人语 · 方言辞典协作平台  schema.sql
 -- 目标库：PostgreSQL 16（需 pg_trgm；UNIQUE NULLS NOT DISTINCT 需 PG15+）
--- 对应文档：1.0需求说明书.md v1.29-draft
+-- 对应文档：1.0需求说明书.md v1.33-draft
 -- 用法：psql -v ON_ERROR_STOP=1 -d dict -f schema.sql
 --
 -- 【实测】
@@ -442,9 +442,9 @@ CREATE TABLE dict_mc_phonology (
     code        text NOT NULL,               -- 稳定编号：声母 P01、韵 M206、调 T1
     name_t      text NOT NULL,               -- 繁体名：幫 / 東 / 平
     name_s      text NOT NULL DEFAULT '',    -- 简体名：帮 / 东 / 平
-    ipa         text,                        -- 拟音，供对照，不作为检索键
-    parent_code text,                        -- 分组：声母的组（幫組）、韵的摄（通摄）
-    sort_order  int  NOT NULL DEFAULT 0,
+    roman       text,                        -- 中古拼音：声母 + 韵母 + 调类按序拼出中古音，方案由底本定
+    parent_code text,                        -- 分组：声母填组（幫組）、韵母填摄（通摄）；调类留空
+    sort_order  int  NOT NULL DEFAULT 0,     -- 显示顺序，灌库时按填报表的行序生成
     is_active   boolean NOT NULL DEFAULT true,
     note        text,
     UNIQUE (type, code),
@@ -464,7 +464,8 @@ CREATE TABLE dict_rhyme_book (
 
 COMMENT ON TABLE  dict_mc_phonology IS '中古音系基准：声母 / 韵母 / 调类三类，**全平台共用一套**，没有 dictionary_id。单字条目的中古音通过 dict_char_mc 的三个外键引到这里，检索按这里的 code 走（§6.3.11）';
 COMMENT ON COLUMN dict_mc_phonology.code IS '稳定编号，不随名称改动。检索与跨辞典对齐都认这一列；name_t 只用于显示';
-COMMENT ON COLUMN dict_mc_phonology.parent_code IS '分组：声母填组名（幫組/端組/見組…），韵填摄（通摄/江摄…）。用于「按组浏览」，不参与唯一性';
+COMMENT ON COLUMN dict_mc_phonology.roman IS '中古拼音：这一项在底本所用转写方案里的拼写。三类按序拼起来即一个中古音（声母+韵母+调类），供条目页展示与排序；**不是拟音**——拟音各家构拟不同、会随研究结论变，拼音只是记法。留空＝底本没给或还没抄，不代表「无此音」';
+COMMENT ON COLUMN dict_mc_phonology.parent_code IS '分组：声母填组名（幫組/端組/見組…），韵母填摄（通摄/江摄…），**调类留空**（四声之下不再分组）。用于「按组浏览」，不参与唯一性';
 COMMENT ON TABLE  dict_rhyme_book IS '韵书表：廣韻 / 集韻 / 洪武正韻 / 正字通 …。中古音著录必挂一本，检索时按它筛（§6.3.11）。原 source_book 自由文本改挂此表，书名扩充只是加行';
 COMMENT ON COLUMN dict_rhyme_book.code IS '稳定标识：guangyun / jiyun / hongwuzhengyun / zhengzitong。不改名、不复用';
 

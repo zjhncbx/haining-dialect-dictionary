@@ -331,11 +331,22 @@ COMMENT ON TABLE dict_quota_snapshot IS '每日算一次：条目数、音频与
 --   基准集（region 为空）取**各方言点的并集**，不是「各点共同拥有的那些」。
 --   所以基准集里的某一项，某些点可能根本没有——这正常，用缺席行记。
 --
---   region 非空的行是「相对基准集的调整」，只有两种形态：
+--   region 非空的行是「相对基准集的调整」，按编纂的说法是**三态**：
 --
---     行不存在           → 继承基准的这一项
---     行存在、非缺席     → 该点这一项有自己的音值（同一个音，记法/音值不同）
---     行存在、is_absent  → 基准有、该点没有这一项
+--     完全继承  → 没有这一行，一切取基准（默认态，不落行）
+--     改写      → 有行、非缺席：拼音字母/调号不变，IPA 或调值不同
+--     缺席      → 有行、is_absent：基准有、该点没有这一项
+--
+--   完全继承不落行：记一行与基准逐字段相同的差异行不增加任何信息，反而
+--   让「改基准一处、各点跟着变」这条性质在自己身上失效——基准改了，那行
+--   还停在旧音值上。代价是「这个点核过没有」无从记录；1.0 用界面上的
+--   「另有 N 项待确认」提示代替，不为此建表。
+--
+--   code 是什么，按类型定（编纂侧只有这一列要对齐，所以必须一眼看懂）：
+--     声母 / 韵母 → code 就是它的拼音字母（tsh / aon）
+--     调类        → code 就是调号（1 / 2 / T1），roman 同值，即拼音末尾那个数字
+--   声母、韵母**不设名称**：现代音系的声韵没有「幫」「東」那类惯用名，
+--   认它靠拼音字母 + IPA 两样就够；name_t / name_s 只有调类（调名「陰平」）才填。
 --
 --   ⚠ 没有第三种「某点新增一项」。若发现某点有、基准集没有，正确动作是
 --   **把它补进基准集**，而不是在该点记一条别人的基准里不存在的行。
@@ -361,10 +372,10 @@ CREATE TABLE dict_phonology (
     region_id      bigint,                    -- 空＝辞典基准；非空＝该点相对基准的差异行
     type           text    NOT NULL CHECK (type IN ('initial', 'final', 'tone')),
     code           text    NOT NULL,          -- 短文本：'1' / '9' / '10' / 'T1' 都合法
-    name_t         text    NOT NULL DEFAULT '',
+    name_t         text    NOT NULL DEFAULT '',  -- 调名「陰平」；声母韵母留空，不设名称
     name_s         text    NOT NULL DEFAULT '',
     ipa            text,                      -- 声母/韵母的音值，如 tsʰ / ɑ̃
-    roman          text,                      -- 这一项自己的拼写符号：声母 ts、韵母 aon、调类 1（无拼写规则表，直接组合）
+    roman          text,                      -- 这一项自己的拼写符号：声母 ts、韵母 aon、调类 1（无拼写规则表，直接组合）。声母韵母同 code
     tone_value     text,                      -- 调值，如 53 / 445 / 12 / 23。只对 tone 有效
     sort_order     int     NOT NULL DEFAULT 0,
     is_absent      boolean NOT NULL DEFAULT false,   -- 该点没有这一项（显式缺席）
@@ -386,11 +397,11 @@ CREATE TABLE dict_phonology (
     CONSTRAINT ck_phonology_not_self_merge
         CHECK (merged_into_id IS NULL OR merged_into_id <> id)
 );
-COMMENT ON TABLE  dict_phonology IS '音系：声母 / 韵母 / 调类清单。维度＝辞典 × 方言点 × 类型 × 编号。region_id 为空的是**基准集**——取各方言点的并集，不保证每点都有其中的每一项；region_id 非空的是**相对基准集的调整**，只有两种：改写音值、用 is_absent 标缺席，**没有「某点新增一项」**（某点独有的一律补进基准集）。实际生效的合并结果见视图 v_phonology_effective';
-COMMENT ON COLUMN dict_phonology.code IS '短文本而非整数：方言里出现过编号不连续、带前缀（T1）的情况，整数会逼着改表。**调类 code 可跨方言点对齐**（各点的 1 都是阴平），所以它才是调类，tone_value 才是调值';
+COMMENT ON TABLE  dict_phonology IS '音系：声母 / 韵母 / 调类清单。维度＝辞典 × 方言点 × 类型 × 编号。region_id 为空的是**基准集**——取各方言点的并集，不保证每点都有其中的每一项；region_id 非空的是**相对基准集的调整**，三态：完全继承（不落行）、改写音值（有行非缺席）、缺席（is_absent），**没有「某点新增一项」**（某点独有的一律补进基准集）。实际生效的合并结果见视图 v_phonology_effective';
+COMMENT ON COLUMN dict_phonology.code IS '短文本而非整数：方言里出现过编号不连续、带前缀（T1）的情况，整数会逼着改表。**语义按类型定：声母/韵母的 code 就是它的拼音字母（tsh、aon），调类的 code 就是调号（1、2）**。**调类 code 可跨方言点对齐**（各点的 1 都是阴平），所以它才是调类，tone_value 才是调值；改写＝拼音字母或调号不变、IPA 或调值不同，靠的就是 code 这条对齐';
 COMMENT ON COLUMN dict_phonology.region_id IS '可空。空＝本辞典的**基准集**（各方言点的并集，不是「共同拥有」）；非空＝该点相对基准集的**差异行**。**必须与 dict_pron.region_id 同层级**（都是 level 1 方言点）；1.0 不做沿地域树逐级向上继承，只在「基准集 / 某点」两层之间合并';
 COMMENT ON COLUMN dict_phonology.is_absent IS '显式缺席：该点没有这个音系项。**声母、韵母、调类都会有缺项**（某点无某声母、无某韵母、少一个调），所以这不是调类的特例。只对 region 非空的行有意义，此时名称与音值必须留空——缺席行只说「没有」，不描述音值。**没有这个标记时「该点没有这一行」会被读成「继承基准集」，于是本点并不存在的那一项又冒出来**';
-COMMENT ON COLUMN dict_phonology.name_t IS '如「阴平」「清」；显示名一律取此列，不在业务表里存冗余文本';
+COMMENT ON COLUMN dict_phonology.name_t IS '调名，如「陰平」「陽入」——**只对调类有意义**，声母/韵母留空字符串（现代音系的声韵不设名称，认的是拼音字母 + IPA；名称是中古音那套幫/東的事）。显示名一律取此列，不在业务表里存冗余文本';
 COMMENT ON COLUMN dict_phonology.tone_value IS '调值，如 53 / 445 / 12。**调类与调值必须分开存**：同一调类在不同方言点调值不同，同一调值也可能是不同调类。不要塞进 ipa 列（53 不是 IPA）';
 COMMENT ON COLUMN dict_phonology.is_active IS '停用而非删除。音系项一旦被读音引用就不能删，但会被「发现记错了」「与另一项合并」淘汰；停用后不再出现在录入下拉，历史条目显示照旧';
 COMMENT ON COLUMN dict_phonology.merged_into_id IS '合并去向。两个韵母其实是同一个时，旧项 is_active=false + 指向新项，可追溯；不写映射就只剩一条对不上的历史数据';
@@ -2136,7 +2147,7 @@ WHERE b.region_id IS NULL
                AND a.is_absent)
       );
 
-COMMENT ON VIEW v_phonology_effective IS '某方言点实际生效的音系＝基准集 + 该点差异行（只有改写与缺席两种，没有新增），并剔除 is_absent 的项。**某点缺某项时，本视图里干脆没有这一行**，所以「有没有」必须另看 v_phonology_absent。phonology_id 是录入时应引用的行 id';
+COMMENT ON VIEW v_phonology_effective IS '某方言点实际生效的音系＝基准集 + 该点差异行（三态里的改写与缺席，完全继承＝无行），并剔除 is_absent 的项。**某点缺某项时，本视图里干脆没有这一行**，所以「有没有」必须另看 v_phonology_absent。phonology_id 是录入时应引用的行 id；name_t 只有调类有值（声母韵母不设名称）';
 
 
 -- ---------------------------------------------------------------------

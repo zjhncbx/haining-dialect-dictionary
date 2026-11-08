@@ -1,12 +1,12 @@
 -- =====================================================================
 -- 潮人语 · 方言辞典协作平台  schema.sql
 -- 目标库：PostgreSQL 16（需 pg_trgm；UNIQUE NULLS NOT DISTINCT 需 PG15+）
--- 对应文档：1.0需求说明书.md v1.33-draft
+-- 对应文档：1.0需求说明书.md v1.34-draft
 -- 用法：psql -v ON_ERROR_STOP=1 -d dict -f schema.sql
 --
 -- 【实测】
 --   2026-11-08 在 PostgreSQL 16.2（Windows x64，initdb --locale=C）上
---   整份脚本一次执行通过：297 条语句、52 表、12 视图、40 个触发器
+--   整份脚本一次执行通过：300 余条语句、53 表、12 视图、40 个触发器
 --   （11 个显式 + updated_at 批量挂的 29 个）、10 个函数、pg_trgm 已装。
 --   v1.28 的结构性改动：音频改多对多（dict_pron_audio）、新增中古音系
 --   两张表（dict_mc_phonology / dict_rhyme_book）、新增音频批次暂存两张表、
@@ -436,6 +436,28 @@ ALTER TABLE dict_phonology
 --   用途有二：① 单字条目的中古音按它落库，才能按声母/韵母/调类检索；
 --   ② 跨辞典对照时可以按同一套中古音坐标对齐（§6.3.6）。
 -- ---------------------------------------------------------------------
+-- ---------------------------------------------------------------------
+-- 中古音分组：声母的「組」、韵母的「攝」
+--   为什么要单独立表，而不是在声母/韵母行上写一个组名：
+--   ① 组名、摄名都要繁简双份（幫組 / 帮组、通攝 / 通摄），写成一行两列
+--      等于 40 个声母里同一个「幫組」抄八遍，改一次要改一片；
+--   ② 抄就会抄错——「幫組」「帮组」「幫组」混进来，按组统计立刻散成三组，
+--      而页面上看不出来；
+--   ③ parent_code 这一列名本来就是「代号」的意思，指向代号才自洽。
+--   分组是学术通例（声母按发音部位分九组、韵按十六摄），一次填好、长期不动。
+-- ---------------------------------------------------------------------
+CREATE TABLE dict_mc_group (
+    code       text PRIMARY KEY,             -- 稳定代号：ini_bang / fin_tong …
+    type       text NOT NULL CHECK (type IN ('initial', 'final')),
+    name_t     text NOT NULL,                -- 繁体：幫組 / 通攝
+    name_s     text NOT NULL DEFAULT '',     -- 简体：帮组 / 通摄
+    sort_order int  NOT NULL DEFAULT 0,
+    note       text,
+    UNIQUE (type, name_t),
+    -- 供复合外键用：声母行只能挂声母组，不能挂到「攝」上
+    UNIQUE (type, code)
+);
+
 CREATE TABLE dict_mc_phonology (
     id          bigserial PRIMARY KEY,
     type        text NOT NULL CHECK (type IN ('initial', 'final', 'tone')),
@@ -443,12 +465,17 @@ CREATE TABLE dict_mc_phonology (
     name_t      text NOT NULL,               -- 繁体名：幫 / 東 / 平
     name_s      text NOT NULL DEFAULT '',    -- 简体名：帮 / 东 / 平
     roman       text,                        -- 中古拼音：声母 + 韵母 + 调类按序拼出中古音，方案由底本定
-    parent_code text,                        -- 分组：声母填组（幫組）、韵母填摄（通摄）；调类留空
+    parent_code text,                        -- 分组代号：声母→組、韵母→攝、调类为空
     sort_order  int  NOT NULL DEFAULT 0,     -- 显示顺序，灌库时按填报表的行序生成
     is_active   boolean NOT NULL DEFAULT true,
     note        text,
     UNIQUE (type, code),
-    UNIQUE (type, name_t)
+    UNIQUE (type, name_t),
+    -- 复合外键连着 type 一起校验：声母挂不了「攝」、韵母挂不了「組」。
+    -- 用单列外键只保证组存在，指错了类型照样能存——按组浏览时
+    -- 声母底下冒出个「通攝」，页面上看不出来，只能靠这一条拦。
+    CONSTRAINT fk_mc_parent_group
+        FOREIGN KEY (type, parent_code) REFERENCES dict_mc_group (type, code)
 );
 
 CREATE TABLE dict_rhyme_book (
@@ -465,7 +492,9 @@ CREATE TABLE dict_rhyme_book (
 COMMENT ON TABLE  dict_mc_phonology IS '中古音系基准：声母 / 韵母 / 调类三类，**全平台共用一套**，没有 dictionary_id。单字条目的中古音通过 dict_char_mc 的三个外键引到这里，检索按这里的 code 走（§6.3.11）';
 COMMENT ON COLUMN dict_mc_phonology.code IS '稳定编号，不随名称改动。检索与跨辞典对齐都认这一列；name_t 只用于显示';
 COMMENT ON COLUMN dict_mc_phonology.roman IS '中古拼音：这一项在底本所用转写方案里的拼写。三类按序拼起来即一个中古音（声母+韵母+调类），供条目页展示与排序；**不是拟音**——拟音各家构拟不同、会随研究结论变，拼音只是记法。留空＝底本没给或还没抄，不代表「无此音」';
-COMMENT ON COLUMN dict_mc_phonology.parent_code IS '分组：声母填组名（幫組/端組/見組…），韵母填摄（通摄/江摄…），**调类留空**（四声之下不再分组）。用于「按组浏览」，不参与唯一性';
+COMMENT ON COLUMN dict_mc_phonology.parent_code IS '分组代号，指向 dict_mc_group：声母填組（ini_bang…），韵母填攝（fin_tong…），**调类留空**（四声之下不再分组）。存代号不存名字——名字要繁简双份，写在 40 行上会重复且必然抄岔';
+COMMENT ON TABLE  dict_mc_group IS '中古音分组：声母的「組」（幫組/端組/見組…）与韵母的「攝」（通攝/江攝…）。学术通例，全平台共用。组名摄名繁简双份只需在这张表里维护一次，声母/韵母行只存 code';
+COMMENT ON COLUMN dict_mc_group.code IS '稳定代号：ini_ + 组名拼音、fin_ + 摄名拼音（ini_bang、fin_tong）。一旦被 dict_mc_phonology.parent_code 引用就不能改，要改得连带改引用行';
 COMMENT ON TABLE  dict_rhyme_book IS '韵书表：廣韻 / 集韻 / 洪武正韻 / 正字通 …。中古音著录必挂一本，检索时按它筛（§6.3.11）。原 source_book 自由文本改挂此表，书名扩充只是加行';
 COMMENT ON COLUMN dict_rhyme_book.code IS '稳定标识：guangyun / jiyun / hongwuzhengyun / zhengzitong。不改名、不复用';
 
@@ -2583,7 +2612,7 @@ COMMENT ON VIEW v_corpus_speaker_region_mismatch IS '语料点 ≠ 发音人归�
 
 -- =====================================================================
 -- 统计：9 张原有表（全部按 §7.1 的 18 处修正重建）
---      + 43 张新增表 = 52 张表
+--      + 44 张新增表 = 53 张表
 --      + 12 个视图（音系合并与校对 4 个、条目摘要 1 个、中古音校对 1 个、
 --        发音人 3 个、语料点校对 1 个、释义必填性 1 个、同形嫌疑 1 个、
 --        **读音缺口 1 个**）

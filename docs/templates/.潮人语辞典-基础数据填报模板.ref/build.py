@@ -131,7 +131,7 @@ rows_def = [
     ("02-声母", "全书声母表：拼音字母 + IPA", "dict_phonology（type=initial，基准行）", "录读音时的下拉来源，也是拼音的第一段"),
     ("03-韵母", "全书韵母表：拼音字母 + IPA", "dict_phonology（type=final，基准行）", "拼音的第二段"),
     ("04-调类", "调号、调名、调值", "dict_phonology（type=tone，基准行）", "拼音的第三段；调值另行进声调表"),
-    ("05-方言点差异", "某个点跟基准不一样的地方：音值不同，或者这个点根本没有这一项", "dict_phonology（差异行）", "三态：完全继承 / 改写 / 缺席；留空即完全继承"),
+    ("05-方言点差异", "某个点跟基准不一样的地方：音值不同，或者这个点根本没有这一项", "dict_phonology（差异行）", "只记改写与缺席；留空＝完全继承，不用写"),
     ("06-中古音-声母", "《廣韻》四十声母，照底本抄", "dict_mc_phonology", "单字条目按「清母」「幫母」检索靠它"),
     ("07-中古音-韵母", "《廣韻》二〇六韵，照底本抄", "dict_mc_phonology", "按「唐韵」「平声」检索靠它"),
     ("08-中古音-调类", "平、上、去、入四声（已填好，核对即可）", "dict_mc_phonology", "与声母、韵母合起来定位一个中古音"),
@@ -194,7 +194,7 @@ rules = [
     "③ 方言点名称繁体、简体各填一遍。简体列可以跟繁体一样。层级填 1 表示这是真正的方言点（读音只能挂这一级）；2 是县级，3 及以上只作归类。",
     "④ 「上级」填上一级的名称，要和 01 表里某一行的名称一字不差，否则挂不上。县级（海宁市）没有上级，留空。",
     "⑤ 现代音系不设「名称」：声母、韵母只填两样——拼音字母与 IPA（如 ts / tsʰ、aon / ɑ̃），这两样就足以认出是哪一项。调类填三样：调号（1、2、3…）、调名（陰平 / 阳平）、调值（44、24…）。调值只出现在调类上。",
-    "⑥ 差异表「处理」三选一：完全继承（拼音字母/调号一样，IPA 或调值也一样，一项都不改——这一行不用填，留空就是继承）、改写（拼音字母/调号不变，IPA 或调值不同）、缺席（这个点没有这一项）。改写至少要填一个本点值；缺席行除了方言点、类别、音系项、处理，其余一律留空。",
+    "⑥ 差异表只写两种「处理」：改写（拼音字母/调号不变，IPA 或调值不同）、缺席（这个点没有这一项）。**跟基准完全一样的，这一行不用填——留空就是完全继承。** 改写至少要填一个本点值；缺席行除了方言点、类别、音系项、处理，其余一律留空。",
     "⑦ 想给某个点加一项基准里没有的音——不行。先把它补进 02/03/04 基准表，再让别的点逐项标「缺席」。这是库里触发器的硬规则，绕不过去。",
     "⑧ 中古音表只照底本抄。声母韵母的拟音没有统一标准，宁可不填，也不要从别处推。抄错一个，挂在这一项下的整批字全错。",
     "⑨ 行不够就往下插，插在最后一行之后，别插在中间（会打断数据验证和公式）。插完把第一列编号接着往下编即可。",
@@ -231,7 +231,7 @@ ws.row_dimensions[r].height = 22
 r += 1
 
 code_rows = [
-    ("现代音系", "ts / aon / 1", "声母、韵母的编号就是它的拼音字母本身（如 tsh、ioq），调类的编号是调号（1、2…）。短、稳定、能一眼看出是什么。定了别改——各点靠它对齐，一改就对不上了。"),
+    ("现代音系", "ts / aon / 1", "声母、韵母的编号就是它的拼音字母本身（如 tsh、ioq），调类的编号是调号（1、2…）。短、稳定、能一眼看出是什么。定了别改——各点靠它对齐，一改就对不上了。表里的「序号」就是显示顺序，所以不再单设「排序」列（中古音表保留了排序，因为韵目可能按摄重排、与编号顺序不同）。"),
     ("中古音声母", "P01 … P40", "按底本顺序连续编。底本只有三十六字母就填到 P36 止，剩余空行删掉即可。"),
     ("中古音韵母", "M001 … M206", "按底本 206 韵顺序编，已预填好，照行填韵目名就行。"),
     ("中古音调类", "T1 … T4", "平上去入，已填好，核对即可。"),
@@ -323,12 +323,13 @@ ws.auto_filter.ref = f"A1:I{1 + ROWS_01}"
 # 02 声母 / 03 韵母
 #   现代音系不设名称：声母、韵母认的是拼音字母与 IPA 两样东西。
 #   名称是给「中古音」用的（幫、東），现代音系没有这套惯用名。
+#   也不设「排序」列：序号本身就决定显示顺序，两个字段说的是同一件事。
 # ============================================================
-def build_phoneme_sheet(title, rows, note_col, sample_ipa, sample_roman):
+def build_phoneme_sheet(title, rows, note_col):
     ws = wb.create_sheet(title)
     ws.sheet_properties.tabColor = XL_PRIMARY
-    head = ["序号", "拼音字母", "IPA", "排序", "备注"]
-    widths = [6, 16, 24, 7, 46]
+    head = ["序号", "拼音字母", "IPA", "备注"]
+    widths = [6, 16, 26, 48]
     set_widths(ws, widths)
     for i, h in enumerate(head, start=1):
         ws.cell(row=1, column=i, value=h)
@@ -336,22 +337,17 @@ def build_phoneme_sheet(title, rows, note_col, sample_ipa, sample_roman):
 
     for r in range(2, 2 + rows):
         ws.cell(row=r, column=1, value=r - 1)
-    style_body(ws, 2, 1 + rows, len(head), input_cols=set(range(2, 7)),
-               wrap_cols={5}, center_cols={1, 4})
+    style_body(ws, 2, 1 + rows, len(head), input_cols=set(range(2, 5)),
+               wrap_cols={4}, center_cols={1})
     for r in range(2, 2 + rows):
         ws.cell(row=r, column=1).number_format = "0"
-        ws.cell(row=r, column=4).number_format = "0"
 
     add_comments(ws, 1, {
+        1: "这一列就是显示顺序（排列按传统音序：唇、舌、牙、齿、喉）。入库后即为排序值，不用另填「排序」。插了行就把编号续上。",
         2: note_col["roman"],
         3: note_col["ipa"],
-        4: "显示顺序（按传统音序排），10、20、30 这样留空档，以后好插。",
-        5: note_col["note"],
+        4: note_col["note"],
     })
-
-    dv_sort = DataValidation(type="whole", operator="between", formula1="0", formula2="9999", allow_blank=True)
-    ws.add_data_validation(dv_sort)
-    dv_sort.add(f"D2:D{1 + rows}")
 
     # 有拼音字母却没有 IPA（或反过来）→ 淡黄，提醒这一行没填完
     ws.conditional_formatting.add(
@@ -362,18 +358,17 @@ def build_phoneme_sheet(title, rows, note_col, sample_ipa, sample_roman):
     )
 
     ws.freeze_panes = "B2"
-    ws.auto_filter.ref = f"A1:E{1 + rows}"
+    ws.auto_filter.ref = f"A1:D{1 + rows}"
     return ws
 
 
 build_phoneme_sheet(
     "02-声母", 45,
     {
-        "roman": "这一项的拼音写法，同时也是它的编号——各点的「同一个声母」靠它对齐，所以定了别改（要改拼法就是全书改，不是改一处）。例：" + "ts / tsh / dz。零声母也单列一项。",
+        "roman": "这一项的拼音写法，同时也是它的编号——各点的「同一个声母」靠它对齐，所以定了别改（要改拼法就是全书改，不是改一处）。例：ts / tsh / dz。零声母也单列一项。",
         "ipa": "实际音值，用国际音标写。例：p、pʰ、b、m、tsʰ、ȵ、ʔ、ɦ。没有可靠记音就留空，别从别的点推。",
         "note": "备注：音值来源、与中古音的对应（如「来自中古精母」）、与普通话的异同等。",
     },
-    "tsʰ", "ts",
 )
 
 build_phoneme_sheet(
@@ -383,18 +378,18 @@ build_phoneme_sheet(
         "ipa": "实际音值，用国际音标写，鼻化、塞尾都标出来。例：ɑ̃、ɒ̃、ioʔ、m̩（声化韵）。没有可靠记音就留空。",
         "note": "备注：来自中古哪一韵、开合洪细、是否只在某些声母后出现等。",
     },
-    "ɑ̃", "aon",
 )
 
 # ============================================================
 # 04 调类
 #   三样东西分开填：调号（也是拼音末尾那个数字）、调名、调值。
 #   调值和调名不是一回事——同一个调类在两点调值不同，同调值也可能是两个调类。
+#   同样不设「排序」：序号即调序。
 # ============================================================
 ws = wb.create_sheet("04-调类")
 ws.sheet_properties.tabColor = XL_PRIMARY
-head = ["序号", "调号", "调名（繁）", "调名（简）", "调值", "排序", "备注"]
-widths = [6, 9, 13, 13, 12, 7, 44]
+head = ["序号", "调号", "调名（繁）", "调名（简）", "调值", "备注"]
+widths = [6, 9, 13, 13, 14, 44]
 set_widths(ws, widths)
 for i, h in enumerate(head, start=1):
     ws.cell(row=1, column=i, value=h)
@@ -403,26 +398,20 @@ style_header(ws, 1, len(head))
 ROWS_04 = 12
 for r in range(2, 2 + ROWS_04):
     ws.cell(row=r, column=1, value=r - 1)
-style_body(ws, 2, 1 + ROWS_04, len(head), input_cols=set(range(2, 8)),
-           wrap_cols={7}, center_cols={1, 2, 5, 6})
+style_body(ws, 2, 1 + ROWS_04, len(head), input_cols=set(range(2, 7)),
+           wrap_cols={6}, center_cols={1, 2, 5})
 for r in range(2, 2 + ROWS_04):
     ws.cell(row=r, column=1).number_format = "0"
     ws.cell(row=r, column=2).number_format = "@"
-    ws.cell(row=r, column=6).number_format = "0"
 
 add_comments(ws, 1, {
-    1: "行数按实际调类数留，多的空行删掉即可；不够就往下插。",
+    1: "这一列就是声调表里的排列顺序（入库后即为排序值）。行数按实际调类数留，多的空行删掉；不够就往下插，编号续上即可。",
     2: "调号，1、2、3……（也可写 T1 这种）。它同时是拼音末尾那个数字：调号 1 就拼成 aon1。各点靠调号对齐，定了别改。",
     3: "调名，繁体，如「陰平」「陽入」。",
     4: "调名，简体，如「阴平」「阳入」。可跟繁体一样。",
     5: "调值，用数字写，如 44、24、13、445、12。**这是音值，不是拼音**，不要写进拼音里。",
-    6: "声调表里的排列顺序，10、20、30 留空档。",
-    7: "备注：调类的来历（如「阴入分甲乙」）、与邻点调值的比较等。",
+    6: "备注：调类的来历（如「阴入分甲乙」）、与邻点调值的比较等。",
 })
-
-dv_sort04 = DataValidation(type="whole", operator="between", formula1="0", formula2="9999", allow_blank=True)
-ws.add_data_validation(dv_sort04)
-dv_sort04.add(f"F2:F{1 + ROWS_04}")
 
 # 有调号却缺调值 / 缺调名 → 淡黄
 ws.conditional_formatting.add(
@@ -433,12 +422,11 @@ ws.conditional_formatting.add(
 )
 
 ws.freeze_panes = "C2"
-ws.auto_filter.ref = f"A1:G{1 + ROWS_04}"
+ws.auto_filter.ref = f"A1:F{1 + ROWS_04}"
 
 # ============================================================
 # 05 现代音系-方言点差异
-#   三态：完全继承 / 改写 / 缺席。
-#   完全继承＝一项都不改，这一行其实不必填（留空即继承），写上是给自己留核对标记。
+#   默认就是完全继承：不填即继承，所以「处理」只写两种——改写 / 缺席。
 #   改写＝拼音字母或调号不变，IPA 或调值不同。
 # ============================================================
 ws = wb.create_sheet("05-方言点差异")
@@ -462,7 +450,7 @@ add_comments(ws, 1, {
     2: "哪一个方言点。下拉里是 01 表填过的名称。",
     3: "声母 / 韵母 / 调类。",
     4: "要处理的那一项：声母韵母填拼音字母（如 tsh、ioq），调类填调号（如 8）。必须与 02/03/04 表里已有的写法一字不差。",
-    5: "三选一。\n完全继承＝拼音字母/调号一样、IPA/调值也一样，一项都不改（不填这一行也是这个意思）；\n改写＝拼音字母/调号一样，IPA 或调值不同；\n缺席＝这个点根本没有这一项。",
+    5: "只写两种：\n改写＝拼音字母/调号一样，IPA 或调值不同；\n缺席＝这个点根本没有这一项。\n**留空就是完全继承**，不用写。",
     6: "一般留空（拼写全书统一）。只有本点拼法确实不同才填。",
     7: "声母、韵母改写的填这里；调类改写留空。",
     8: "调类改写的填这里；声母、韵母改写留空。",
@@ -474,18 +462,18 @@ ws.add_data_validation(dv_point)
 dv_point.add(f"B2:B{1 + ROWS_05}")
 
 dv_type2 = DataValidation(type="list", formula1='"声母,韵母,调类"', allow_blank=True)
-dv_act = DataValidation(type="list", formula1='"完全继承,改写,缺席"', allow_blank=True,
-                        showErrorMessage=True, errorTitle="处理只有这三种",
-                        error="完全继承 = 一项都不改；改写 = 拼音/调号不变、IPA 或调值不同；缺席 = 本点没有这一项。")
+dv_act = DataValidation(type="list", formula1='"改写,缺席"', allow_blank=True,
+                        showErrorMessage=True, errorTitle="处理只写这两种",
+                        error="改写 = 拼音/调号不变、IPA 或调值不同；缺席 = 本点没有这一项。完全不改就留空，不用写。")
 ws.add_data_validation(dv_type2)
 ws.add_data_validation(dv_act)
 dv_type2.add(f"C2:C{1 + ROWS_05}")
 dv_act.add(f"E2:E{1 + ROWS_05}")
 
-# 缺席 / 完全继承 却填了本点值 → 标红
+# 标了缺席却填了本点值 → 标红
 ws.conditional_formatting.add(
     f"F2:H{1 + ROWS_05}",
-    FormulaRule(formula=['AND(OR($E2="缺席",$E2="完全继承"),COUNTA($F2:$H2)>0)'],
+    FormulaRule(formula=['AND($E2="缺席",COUNTA($F2:$H2)>0)'],
                 fill=PatternFill("solid", fgColor=XL_RED_BG),
                 font=Font(name=FONT_NAME, size=10.5, color=XL_RED_FG), stopIfTrue=False),
 )

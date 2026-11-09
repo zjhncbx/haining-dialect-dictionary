@@ -1213,7 +1213,7 @@ COMMENT ON COLUMN dict_audio_import_item.matched_pron_id IS '唯一命中时填�
 --     1) 一个词只有一个中古音，但**不是每个字条都有**——多字条目
 --        没有，借用字也不建记录。独立表让「没有」自然表现为「没有这一行」，
 --        而不是主表上一排 NULL。
---     2) 字段有十余个（状态/书名/反切上下字/声韵调/摄开合等/取音字/原文串），
+--     2) 字段有十余个（状态/书名/正文/声韵调/摄开合等/取音字/查证范围），
 --        拼进 dict_character 会把最常查的表撑成宽表。
 --     3) 将来若要放开（例如真的要记异书著录对照），去掉一条 UNIQUE 即可，
 --        不必改表结构、不必拆列。
@@ -1224,12 +1224,21 @@ COMMENT ON COLUMN dict_audio_import_item.matched_pron_id IS '唯一命中时填�
 --       一个字条只采信一部书，只有一条。
 --   所以这里没有「主条」概念：一条就是全部。
 --
---   五种真实写法都必须进得来：
---     《廣韻》七岡切，平唐，清（倉）  → attested + 广韵 + 七/岡 + 清/唐/平 + from_char_id=倉
---     《正字通》安敢切                → attested + 正字通 + 安/敢，声韵调留空
---     《龍龕手鑒》五各切              → attested + 龍龕手鑒 + 五/各
---     无                              → not_found + raw_text='无' + searched_scope
---     借用字                          → 不进本表：char_origin_type=borrowed
+--   这一栏只有两段：**哪本书** + **书上怎么写**。正文原文照录，不解析。
+--   （v1.42 之前还拆了 fanqie_upper/lower，删掉了——理由见下）
+--
+--   正文的句式**无法穷尽**，常见三种：
+--     《廣韻》七岡切，平唐，清（倉）  → 书=廣韻，正文=七岡切，平唐，清（倉）
+--     《字彙》音媚                    → 书=字彙，正文=音媚（不是反切，是「音某」式）
+--     无                              → not_found + 正文='无' + searched_scope
+--   而书 + 反切这一句式里，各书写法差别只在切语本身：
+--     《正字通》安敢切、《玉篇》於韋切、《龍龕手鑒》五各切 —— 同一种句式，不是三种格式
+--   借用字不进本表：char_origin_type=borrowed（§7.8）
+--
+--   为什么不拆反切上下字：拆的前提是「句式固定为 X切」，而「音媚」这类写法根本
+--   没有上下字，拆完只能留空，还会让导入脚本把「音媚」硬塞进上字栏。反切要能
+--   检索的是**声韵调**，那三项本来就要另记（人看反切记、机器按外键查），
+--   从切语里做字符串解析只是多一条会错的路径。正文一律原样存，检索走外键。
 --
 --   「无」这一行要单独说清：
 --     它表示「韵书里查不到、也没有古字或异体字可以取音」。编辑者只写这一个字，
@@ -1250,9 +1259,6 @@ CREATE TABLE dict_char_mc (
     rhyme_book_id  bigint  REFERENCES dict_rhyme_book(id),   -- 韵书：廣韻 / 集韻 / 正字通…（检索维度之一）
     rhyme_scheme   text    CHECK (rhyme_scheme IN ('guangyun', 'pingshui')),
 
-    fanqie_upper   text,                     -- 反切上字：七（只作展示，不参与检索）
-    fanqie_lower   text,                     -- 反切下字：岡
-
     -- 中古音的**检索维度**：声母 / 韵母 / 调类 / 韵书（§6.3.11）。
     -- 指向全平台通用的 dict_mc_phonology，不与本辞典的 dict_phonology 混用
     -- （后者记的是现代方言音系，两套坐标各管各的）。
@@ -1269,8 +1275,7 @@ CREATE TABLE dict_char_mc (
     from_char_text text,                                    -- 该字尚未建条时的退路
     searched_scope text,                      -- 查证范围：《廣韻》《集韻》《洪武正韻》… not_found 时必填
 
-    raw_text       text    NOT NULL,          -- 原文串，必存必显示，不被改写
-    display_text   text,                      -- 可人工覆盖；空则按「书名→反切→调+韵→声母→（取音字）」拼
+    mc_text        text    NOT NULL,          -- 书上怎么写就怎么存：七岡切，平唐，清（倉）／安敢切／音媚／无
     note           text,
     created_at     timestamptz NOT NULL DEFAULT now(),
     updated_at     timestamptz NOT NULL DEFAULT now(),
@@ -1288,7 +1293,7 @@ COMMENT ON COLUMN dict_char_mc.mc_initial_id IS '中古声母，指向 dict_mc_p
 COMMENT ON COLUMN dict_char_mc.mc_final_id IS '中古韵母，指向 dict_mc_phonology(type=final)。检索「唐韵」走这一列';
 COMMENT ON COLUMN dict_char_mc.mc_tone_id IS '中古调类（平 / 上 / 去 / 入），指向 dict_mc_phonology(type=tone)。检索「平声」走这一列';
 COMMENT ON COLUMN dict_char_mc.rhyme_scheme IS 'guangyun 广韵 206 韵 / pingshui 平水 106 韵。跟着 rhyme_book_id 走，不由编辑另选：「平唐」是广韵韵目，两套混用会让按韵检索直接出错';
-COMMENT ON COLUMN dict_char_mc.raw_text IS '编辑者写了什么就存什么。自动拼装只是 display_text 的兜底，不能反过来覆盖原文';
+COMMENT ON COLUMN dict_char_mc.mc_text IS '**书后的正文，原文照录，不解析**：七岡切，平唐，清（倉）／安敢切／音媚／无。此前拆过反切上下字（v1.42 删除）：句式不固定，「音媚」这类没有上下字，拆了既会留空又会诱使脚本硬塞。页面上「书名 + 正文」直接拼出来显示，不做自动拼装——拼不出来的，说明正文本身没写全，那就该看见它没写全';
 COMMENT ON COLUMN dict_char_mc.from_char_id IS '取音所依据的字，不等于「古字」字段：取音字有时是异体字或同源字而非古字，所以单独存';
 COMMENT ON COLUMN dict_char_mc.kaihe IS '呼（开合）：open 开口 / closed 合口。**必须存在字这一层，不能存到韵目上**——同一个韵里开合常常两收（支韵有开口字也有合口字）。空＝尚未标，不等于「无」';
 COMMENT ON COLUMN dict_char_mc.deng IS '等：1 / 2 / 3 / 4。同样属于字，不属于韵目：东韵有一等（東）也有三等（中），麻韵有二等（麻）也有三等（遮）。给一个韵目只填一个「等」，等于替它撒谎';
@@ -1299,13 +1304,12 @@ COMMENT ON COLUMN dict_char_mc.chongniu IS '重纽：A＝重纽四等（如支�
 -- 若将来要记异书著录对照，删掉这条约束即可，表结构不用动。
 CREATE UNIQUE INDEX uq_char_mc_char ON dict_char_mc (character_id);
 
--- 按中古音检索（§6.3.11）：反切、声母、韵、调、韵书都能单独筛
-CREATE INDEX idx_char_mc_fanqie  ON dict_char_mc (dictionary_id, fanqie_upper, fanqie_lower);
+-- 按中古音检索（§6.3.11）：声母、韵、调、韵书走外键；正文只作原文匹配
 -- 检索四要素：声母 / 韵母 / 调类 / 韵书（§6.3.11）
 CREATE INDEX idx_char_mc_initial ON dict_char_mc (dictionary_id, mc_initial_id);
 CREATE INDEX idx_char_mc_final   ON dict_char_mc (dictionary_id, mc_final_id, mc_tone_id);
 CREATE INDEX idx_char_mc_book    ON dict_char_mc (rhyme_book_id);
-CREATE INDEX idx_char_mc_raw_trgm ON dict_char_mc USING gin (raw_text gin_trgm_ops);
+CREATE INDEX idx_char_mc_text_trgm ON dict_char_mc USING gin (mc_text gin_trgm_ops);
 
 
 -- ---------------------------------------------------------------------
@@ -2501,7 +2505,7 @@ SELECT
     rb.code                 AS source_book_code,
     mc.searched_scope,
     mc.rhyme_scheme,
-    mc.raw_text
+    mc.mc_text
 FROM dict_char_mc mc
 JOIN dict_character c ON c.id = mc.character_id
 LEFT JOIN dict_rhyme_book rb ON rb.id = mc.rhyme_book_id
@@ -2596,8 +2600,8 @@ COMMENT ON VIEW v_entry_region_gap IS '条目 × 方言点的**缺口**：该点
 --   填错了。视图只列出来，不自动改——合并会动释义与读音的归属，是人的
 --   判断，不是程序的判断。
 --
---   签名怎么算：优先「声母/韵/调」，再退「反切上下字」，最后退原文串。
---   中古音字段很少填全，这个顺序保证「只写了反切」「只写了原文串」的
+--   签名怎么算：优先「声母/韵/调」，退一步用正文（mc_text）。
+--   中古音字段很少填全，这个顺序保证「只写了切语」「只写了正文」的
 --   条目也能参与比对；宁可漏报（两边写法不同、实际同音），不误报。
 --
 --   两个排除：
@@ -2623,10 +2627,8 @@ WITH single_mc AS (
             NULLIF(concat_ws('/',
                 mc.mc_initial_id::text,
                 mc.mc_final_id::text,
-                mc.mc_tone_id::text,
-                NULLIF(mc.fanqie_upper, ''),
-                NULLIF(mc.fanqie_lower, '')), ''),
-            NULLIF(mc.raw_text, '')
+                mc.mc_tone_id::text), ''),
+            NULLIF(mc.mc_text, '')
         ) AS mc_sig
     FROM dict_character c
     LEFT JOIN dict_char_mc mc ON mc.character_id = c.id

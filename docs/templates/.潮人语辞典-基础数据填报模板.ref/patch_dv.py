@@ -68,7 +68,14 @@ def apply_list(ws, sqref, names, label):
         print(f"{label}: 名字太长（{len(joined)} 字符 > {MAX_LEN}），跳过，请手输")
         return
     drop_dv_covering(ws, sqref)
-    dv = DataValidation(type="list", formula1=f'"{joined}"', allow_blank=True)
+    # 除了下拉，再挂一条选中即弹出的提示：万一对方的软件不显示下拉箭头，
+    # 至少能看到「这里可以填哪几个」。
+    dv = DataValidation(
+        type="list", formula1=f'"{joined}"', allow_blank=True,
+        showInputMessage=True,
+        promptTitle="可选项",
+        prompt="、".join(names),
+    )
     ws.add_data_validation(dv)
     dv.add(sqref)
     print(f"{label}: {sqref} <- {len(names)} 项：{joined}")

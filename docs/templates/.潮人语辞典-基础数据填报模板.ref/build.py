@@ -511,7 +511,9 @@ for r in range(AUX05_FIRST, AUX05_LAST + 1):
     ws.cell(row=r, column=8).font = Font(name=FONT_NAME, size=9, color=XL_GRAY)
 ws.column_dimensions["H"].hidden = True
 
-dv_point = DataValidation(type="list", formula1=f"$H${AUX05_FIRST}:$H${AUX05_LAST}", allow_blank=True)
+dv_point = DataValidation(type="list", formula1=f"$H${AUX05_FIRST}:$H${AUX05_LAST}", allow_blank=True,
+                          showInputMessage=True, promptTitle="方言点",
+                          prompt="只填类型＝方言点的那些（硖石、盐官…）。下拉若是空的，直接打名称也行，不校验。")
 ws.add_data_validation(dv_point)
 dv_point.add(f"B2:B{1 + ROWS_05}")
 
@@ -586,7 +588,9 @@ add_comments(ws, 1, {
 })
 
 # 候选固定为九組 / 十六攝，直接写字面量列表，不引用任何单元格，也不依赖重算。
-dv_grp4 = DataValidation(type="list", formula1=MC_GROUPS_LITERAL, allow_blank=True)
+dv_grp4 = DataValidation(type="list", formula1=MC_GROUPS_LITERAL, allow_blank=True,
+                         showInputMessage=True, promptTitle="声母组（九組）",
+                         prompt="帮组、非组、端组、知组、精组、庄组、章组、见组、影组")
 ws.add_data_validation(dv_grp4)
 dv_grp4.add(f"E2:E{1 + ROWS_04}")
 
@@ -623,7 +627,9 @@ add_comments(ws, 1, {
 })
 
 # 候选固定为九組 / 十六攝，直接写字面量列表，不引用任何单元格，也不依赖重算。
-dv_grp5 = DataValidation(type="list", formula1=MC_RHYMES_LITERAL, allow_blank=True)
+dv_grp5 = DataValidation(type="list", formula1=MC_RHYMES_LITERAL, allow_blank=True,
+                         showInputMessage=True, promptTitle="韵摄（十六攝）",
+                         prompt="通、江、止、遇、蟹、臻、山、效、果、假、宕、梗、流、深、曾、咸（各加「摄」）")
 ws.add_data_validation(dv_grp5)
 dv_grp5.add(f"E2:E{1 + ROWS_05}")
 

@@ -479,7 +479,7 @@ for r in range(2, 2 + ROWS_05):
     ws.cell(row=r, column=1).number_format = "0"
 
 add_comments(ws, 1, {
-    2: "哪一个方言点。下拉里是 01 表填过的名称。",
+    2: "哪一个方言点。下拉里是本表 H 列拉的 01 表「名称（简）」，只填类型＝方言点的那些（硖石、盐官…），县级与归类不填。",
     3: "声母 / 韵母 / 调类。",
     4: "要处理的那一项：声母韵母填拼音字母（如 tsh、ioq），调类填调号（如 8）。必须与 02/03/04 表里已有的写法一字不差。",
     5: "只写两种：\n改写＝拼音字母/调号一样，IPA 或调值不同；\n缺席＝这个点根本没有这一项。\n留空就是完全继承，不用写。",
@@ -487,7 +487,23 @@ add_comments(ws, 1, {
     7: "为什么不同、资料来源。",
 })
 
-dv_point = DataValidation(type="list", formula1="'01-方言点清单'!$B$2:$B$41", allow_blank=True)
+# 下拉源放在本表最后一列（H），再把这一列隐藏。
+# 原因：数据验证直接引用别的 sheet（如 '01-方言点清单'!$B$2:$B$41），在部分版本的
+# Excel / WPS 里会被存成 x14 扩展格式，或者干脆失效——表现就是点开下拉是空的、
+# 或者压根没有箭头。同表引用的兼容性最好，所以用公式把 01 表的名称拉到 H 列，
+# 下拉只认 $H$2:$H$41。01 表改名改字，H 列会跟着变。
+AUX05_FIRST, AUX05_LAST = 2, 41
+ws.cell(row=1, column=8, value="（下拉源，勿改勿删）")
+ws.cell(row=1, column=8).font = Font(name=FONT_NAME, size=9, color=XL_GRAY)
+for r in range(AUX05_FIRST, AUX05_LAST + 1):
+    # 简体优先，简体空着就退回繁体，两列都空则留空（避免下拉里冒出一个 0）
+    ws.cell(row=r, column=8, value=(
+        f"=IF('01-方言点清单'!$C{r}<>\"\",'01-方言点清单'!$C{r},"
+        f"IF('01-方言点清单'!$B{r}<>\"\",'01-方言点清单'!$B{r},\"\"))"))
+    ws.cell(row=r, column=8).font = Font(name=FONT_NAME, size=9, color=XL_GRAY)
+ws.column_dimensions["H"].hidden = True
+
+dv_point = DataValidation(type="list", formula1=f"$H${AUX05_FIRST}:$H${AUX05_LAST}", allow_blank=True)
 ws.add_data_validation(dv_point)
 dv_point.add(f"B2:B{1 + ROWS_05}")
 
@@ -557,11 +573,19 @@ add_comments(ws, 1, {
     2: "繁体名，如「幫」「滂」「並」「明」。",
     3: "简体名，如「帮」「滂」「并」「明」。",
     4: "这一声母的中古拼音写法，照你用的那套方案填，如 p、ph、b、m。三类合起来能拼出中古音；没有把握就留空，别自己造。",
-    5: "从下拉里选组名（帮组、端组…）。组名的繁简两版在「10-中古音分组」里维护，这里只选不写，免得 40 行里抄出「幫組/帮组」两种写法人。",
+    5: "从下拉里选组名（帮组、端组…）。组名只在「10-中古音分组」里维护，这里只选不写，免得 40 行里抄出「幫組/帮组」两种写法人。",
     6: "备注。",
 })
 
-dv_grp4 = DataValidation(type="list", formula1="'10-中古音分组'!$C$2:$C$10", allow_blank=True)
+# 同表辅助列，理由见 05 表：跨表引用的数据验证在部分 Excel / WPS 里会失效。
+for i in range(9):                      # 9 个声母組，对应 10 表 C2:C10（名称简在 D 列）
+    c = ws.cell(row=2 + i, column=7, value=f"='10-中古音分组'!$D{2 + i}")
+    c.font = Font(name=FONT_NAME, size=9, color=XL_GRAY)
+ws.cell(row=1, column=7, value="（下拉源，勿改勿删）")
+ws.cell(row=1, column=7).font = Font(name=FONT_NAME, size=9, color=XL_GRAY)
+ws.column_dimensions["G"].hidden = True
+
+dv_grp4 = DataValidation(type="list", formula1="$G$2:$G$10", allow_blank=True)
 ws.add_data_validation(dv_grp4)
 dv_grp4.add(f"E2:E{1 + ROWS_04}")
 
@@ -593,11 +617,19 @@ add_comments(ws, 1, {
     2: "繁体韵目，如「東」「冬」「鍾」「江」。",
     3: "简体韵目，如「东」「冬」「钟」「江」。",
     4: "这一韵的中古拼音写法，照你用的那套方案填，如 ung、iong、jwang。三类合起来能拼出中古音；没把握就留空。",
-    5: "从下拉里选摄名（十六摄）。名字的繁简两版在「10-中古音分组」里维护，这里只选不写。",
+    5: "从下拉里选摄名（十六摄）。名字只在「10-中古音分组」里维护，这里只选不写。",
     6: "开合、等、同用独用等说明，写这里。",
 })
 
-dv_grp5 = DataValidation(type="list", formula1="'10-中古音分组'!$C$11:$C$26", allow_blank=True)
+# 同表辅助列，理由见 05 表：跨表引用的数据验证在部分 Excel / WPS 里会失效。
+for i in range(16):                     # 16 摄，对应 10 表 C11:C26（名称简在 D 列）
+    c = ws.cell(row=2 + i, column=7, value=f"='10-中古音分组'!$D{11 + i}")
+    c.font = Font(name=FONT_NAME, size=9, color=XL_GRAY)
+ws.cell(row=1, column=7, value="（下拉源，勿改勿删）")
+ws.cell(row=1, column=7).font = Font(name=FONT_NAME, size=9, color=XL_GRAY)
+ws.column_dimensions["G"].hidden = True
+
+dv_grp5 = DataValidation(type="list", formula1="$G$2:$G$17", allow_blank=True)
 ws.add_data_validation(dv_grp5)
 dv_grp5.add(f"E2:E{1 + ROWS_05}")
 

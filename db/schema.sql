@@ -1,12 +1,12 @@
 -- =====================================================================
 -- 潮人语 · 方言辞典协作平台  schema.sql
 -- 目标库：PostgreSQL 16（需 pg_trgm；UNIQUE NULLS NOT DISTINCT 需 PG15+）
--- 对应文档：1.0需求说明书.md v1.34-draft
+-- 对应文档：1.0需求说明书.md v1.35-draft
 -- 用法：psql -v ON_ERROR_STOP=1 -d dict -f schema.sql
 --
 -- 【实测】
 --   2026-11-08 在 PostgreSQL 16.2（Windows x64，initdb --locale=C）上
---   整份脚本一次执行通过：300 余条语句、53 表、12 视图、40 个触发器
+--   整份脚本一次执行通过：300 余条语句、54 表、13 视图、40 个触发器
 --   （11 个显式 + updated_at 批量挂的 29 个）、10 个函数、pg_trgm 已装。
 --   v1.28 的结构性改动：音频改多对多（dict_pron_audio）、新增中古音系
 --   两张表（dict_mc_phonology / dict_rhyme_book）、新增音频批次暂存两张表、
@@ -953,6 +953,13 @@ CREATE TABLE dict_pron (
     note_s             text    NOT NULL DEFAULT '',
     note_t_status      text    NOT NULL DEFAULT 'auto' CHECK (note_t_status IN ('auto', 'checked', 'edited')),
     note_s_status      text    NOT NULL DEFAULT 'auto' CHECK (note_s_status IN ('auto', 'checked', 'edited')),
+    -- 来源类型：这一条念法是凭什么记下来的。**只有类型，没有具体凭据**——
+    -- 具体凭据分两条路走：文献 → dict_citation(target_type='pron')，
+    -- 语料 → dict_pron_corpus。类型是「凭据有多硬」的声明，指针是实例，
+    -- 两者不能合并（一条读音可以既有文献书证、又有田野录音）。
+    source_type        text    NOT NULL DEFAULT 'unknown'
+                       CHECK (source_type IN ('document', 'fieldwork', 'original', 'unknown')),
+    source_note        text,
     created_at         timestamptz NOT NULL DEFAULT now(),
     updated_at         timestamptz NOT NULL DEFAULT now(),
     created_by         bigint  REFERENCES dict_user(id),
@@ -962,6 +969,7 @@ COMMENT ON TABLE  dict_pron IS '读音：一个词在一个方言点的一种念
 COMMENT ON COLUMN dict_pron.roman_complete IS '完整拼音（含调）。**一律记本调**：多字的每个音节取 dict_pron_syllable.tone_id（本调），不取 sandhi_tone_id——拼音不设计变调写法，读者看到的拼写就是字的本调。多字用连字符连接，如 zyoe-tshaon';
 COMMENT ON COLUMN dict_pron.pron_serial IS '又音序号。同一（异读 × 方言点）下有几种念法就有几行，1 为主读音。文白两读用在同一个词里而不区别意义，就落在这里，不另建异读行（§7.7.1）';
 COMMENT ON COLUMN dict_pron.ipa IS '**记变调后的实际读音**，与 roman_complete（本调）分工：多字按连读变调、轻声、合音的实际调值写，单字则与拼音同形。逐字的实际调值另见 dict_pron_syllable.sandhi_value';
+COMMENT ON COLUMN dict_pron.source_type IS '这条念法的凭据类型：document 文献书证 / fieldwork 田野采集 / original 本站首发 / unknown 待考。**与 dict_variant_reading.source_type 不是一回事**：异读那一层说的是「这个字在本点有文读」这个判断的来源，读音这一层说的是「这个念法本身」的出处——同一个异读层下的两个又音可以一条来自方志、一条来自录音。类型与具体凭据分开：类型只是声明，具体指针见 dict_citation（文献）与 dict_pron_corpus（语料）。**不阻断提交**：unknown 也合法（§6.4），缺口由 v_pron_source_gap 摊开';
 
 CREATE INDEX idx_pron_variant ON dict_pron (variant_reading_id);
 CREATE INDEX idx_pron_region  ON dict_pron (dictionary_id, region_id);
@@ -1624,7 +1632,11 @@ CREATE INDEX idx_document_title_trgm ON dict_document USING gin (title_t gin_trg
 CREATE INDEX idx_document_license ON dict_document (dictionary_id, license_scope, license_expire);
 
 
--- 引用：条目 / 语料 ↔ 文献 + 页码 + 性质
+-- 引用：条目 / 读音 / 释义 / 例句 / 中古音 / 语料 ↔ 文献 + 页码 + 性质
+--
+--   ⚠ 这里只管**文献**。读音的**语料**出处在 dict_pron_corpus，不在这张表：
+--     语料的定位单位是毫秒（哪段录音的第几秒），这张表的定位单位是页码。
+--     同一个读音可以两条都挂：书上有记载（引用）、我们也录到了（语料）。
 CREATE TABLE dict_citation (
     id             bigserial PRIMARY KEY,
     dictionary_id  bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
@@ -1642,7 +1654,7 @@ CREATE TABLE dict_citation (
     created_at     timestamptz NOT NULL DEFAULT now(),
     created_by     bigint  REFERENCES dict_user(id)
 );
-COMMENT ON TABLE  dict_citation IS '引用。「同一事实引两部文献、页码不同」就插两行，按 sort_order 排列';
+COMMENT ON TABLE  dict_citation IS '文献引用。target_type 区分引用落在哪一类对象上；**读音（pron）也在这张表**——读音的书证按页定位。语料不出处在这里（见 dict_pron_corpus），两者可以同时存在。「同一事实引两部文献、页码不同」就插两行，按 sort_order 排列';
 COMMENT ON COLUMN dict_citation.quote_type IS 'direct 直接引用 / cross_reference 参校 / disputed 存疑待证（6.4.3）';
 
 CREATE INDEX idx_citation_target   ON dict_citation (target_type, target_id);
@@ -1704,6 +1716,52 @@ CREATE TABLE dict_corpus_character (
 COMMENT ON TABLE dict_corpus_character IS '语料 ↔ 条目 多对多。关联后条目页底部出现「相关语料」（1.0 只列条目名 + 播放）';
 
 CREATE INDEX idx_corpus_character_char ON dict_corpus_character (character_id);
+
+
+-- ---------------------------------------------------------------------
+-- 读音行 ↔ 语料：这条念法的**出处是哪段录音的哪几秒**（§7.7.5）。
+--
+--   为什么不用 dict_citation：那张表的定位单位是**页码**（page_from /
+--   page_to）。语料的定位单位是**毫秒**——一条十分钟的语料里，这个词
+--   在第 3 分 12 秒。拿页码装时间码，整数列存得下，语义却是错的：导出
+--   时会印成「p.192000」，按页查也查不出东西。
+--
+--   为什么不用 dict_corpus_character：那是「这段语料里提到了这个词」，
+--   挂在**条目**上，用于条目页底部的「相关语料」。同一段语料里提到三
+--   个词就有三条关联，但只有其中一个是「靠这段话定音」的——前者是
+--   提及，后者是证据，粒度必须到读音行。两者可以并存：给读音挂了出处，
+--   界面上顺带勾一下「同时算作条目的相关语料」即可，不自动写。
+--
+--   为什么不下到音节：读音行是「整词的念法」，出处就是「这个词在哪听
+--   到的」。拆到音节就变成「这个字的音从哪本书来」，那是中古音
+--   （dict_char_mc）在做的事，两件事不能混（§7.7.5）。
+-- ---------------------------------------------------------------------
+CREATE TABLE dict_pron_corpus (
+    pron_id       bigint  NOT NULL REFERENCES dict_pron(id) ON DELETE CASCADE,
+    corpus_id     bigint  NOT NULL REFERENCES dict_corpus(id) ON DELETE CASCADE,
+    time_start_ms int     CHECK (time_start_ms >= 0),   -- 空＝整段都在说这个词
+    time_end_ms   int     CHECK (time_end_ms >= 0),
+    is_primary    boolean NOT NULL DEFAULT false,        -- 首选书证：条目页读音旁直接显示的那条
+    sort_order    int     NOT NULL DEFAULT 0,
+    note          text,
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    created_by    bigint  REFERENCES dict_user(id),
+    PRIMARY KEY (pron_id, corpus_id),
+    -- 起止都填了就得有先后。只填起点合法（「从 3:12 起」），只填终点也
+    -- 合法（「到 3:20 为止」）——现场记录常常只记得住一头。
+    CONSTRAINT ck_pron_corpus_span
+        CHECK (time_start_ms IS NULL OR time_end_ms IS NULL OR time_start_ms <= time_end_ms)
+);
+
+-- 一条读音至多一条首选书证。与 uq_pron_audio_primary 同一手法：
+-- is_primary=false 不参与，先挂三条再指定首条不会打架。
+CREATE UNIQUE INDEX uq_pron_corpus_primary
+    ON dict_pron_corpus (pron_id) WHERE is_primary;
+CREATE INDEX ix_pron_corpus_corpus ON dict_pron_corpus (corpus_id);
+
+COMMENT ON TABLE  dict_pron_corpus IS '读音行 ↔ 语料：这一条念法的**直接书证**。与 dict_corpus_character（条目 ↔ 语料，「这段录音里提到了这个词」）分工不同：那里是提及，这里是证据。带毫秒区间，因为语料的定位单位是时间，不是页码';
+COMMENT ON COLUMN dict_pron_corpus.time_start_ms IS '词起始毫秒。空＝整段都是。起止都不填也允许（先挂上去、回头再标），此时界面显示「整段」，不猜时间';
+COMMENT ON COLUMN dict_pron_corpus.is_primary IS '首选书证。条目页读音旁直接显示「据 2019 硖石录音 3:12」这一条，其余收在展开里。至多一条（部分唯一索引）';
 
 
 -- 分层标注【留接口】：建表不建界面
@@ -2610,12 +2668,75 @@ WHERE s.home_region_id IS DISTINCT FROM c.region_id;
 COMMENT ON VIEW v_corpus_speaker_region_mismatch IS '语料点 ≠ 发音人归属点的条目。语料不拦（采集现场本就常有口音混杂者），只摊开标注；示范音频不受此宽免，那里必须一致（§3.3）';
 
 
+-- ---------------------------------------------------------------------
+-- 校对视图：读音行声明的来源类型，与它实际挂着的凭据对不上
+--
+--   读音行有 source_type（凭据类型）与两条凭据通道：
+--     文献 → dict_citation(target_type='pron')
+--     语料 → dict_pron_corpus
+--   类型与凭据是分开存的，所以要防「说了来源、却没有那个来源」：
+--
+--     document   却没有一条引用   → 多半是引用填在条目上、没落到读音；
+--                                   读者在读音旁看不到出处
+--     fieldwork  却没有一条语料   → 「田野采集」四个字，查不到是哪一次
+--     original   却没有 created_by → 首发记录要能追到人（§6.4.7）
+--     unknown    且两条都没有     → 待考，合法但值得清理
+--
+--   **全部只提示、不拦提交**（§6.4 的口径）：编纂顺序常是先录读音、
+--   后补出处，硬拦会逼人先造一条引用。这个视图给的是「还差什么」，
+--   不是「你做错了」。
+-- ---------------------------------------------------------------------
+CREATE VIEW v_pron_source_gap AS
+WITH base AS (
+    SELECT
+        p.id                AS pron_id,
+        p.dictionary_id,
+        p.variant_reading_id,
+        p.region_id,
+        p.pron_serial,
+        p.roman_complete,
+        p.source_type,
+        p.created_by,
+        vr.character_id,
+        c.standard_character_t,
+        c.standard_character_s,
+        r.region_name_t,
+        r.region_name_s,
+        (SELECT count(*) FROM dict_citation ci
+          WHERE ci.target_type = 'pron' AND ci.target_id = p.id) AS n_citation,
+        (SELECT count(*) FROM dict_pron_corpus pc
+          WHERE pc.pron_id = p.id) AS n_corpus
+    FROM dict_pron p
+    JOIN dict_variant_reading vr ON vr.id = p.variant_reading_id
+    JOIN dict_character       c  ON c.id  = vr.character_id
+    JOIN dict_region         r  ON r.id  = p.region_id
+)
+SELECT
+    b.*,
+    CASE
+        WHEN b.source_type = 'document'  AND b.n_citation = 0 THEN 'mismatch_document'
+        WHEN b.source_type = 'fieldwork' AND b.n_corpus   = 0 THEN 'mismatch_fieldwork'
+        WHEN b.source_type = 'original'  AND b.created_by IS NULL THEN 'mismatch_original'
+        WHEN b.source_type = 'unknown'   AND b.n_citation = 0 AND b.n_corpus = 0 THEN 'no_evidence'
+    END AS issue
+FROM base b
+WHERE CASE
+        WHEN b.source_type = 'document'  AND b.n_citation = 0 THEN true
+        WHEN b.source_type = 'fieldwork' AND b.n_corpus   = 0 THEN true
+        WHEN b.source_type = 'original'  AND b.created_by IS NULL THEN true
+        WHEN b.source_type = 'unknown'   AND b.n_citation = 0 AND b.n_corpus = 0 THEN true
+        ELSE false
+      END;
+
+COMMENT ON VIEW v_pron_source_gap IS '读音行「说了来源、却没有那个来源」的清单（§7.7.5）：document 无引用 / fieldwork 无语料 / original 无首发记录 / unknown 且两条凭据皆空。只提示不拦提交。修法通常是回读音行补一条引用或一条语料，而不是把 source_type 改成 unknown';
+
+
 -- =====================================================================
 -- 统计：9 张原有表（全部按 §7.1 的 18 处修正重建）
---      + 44 张新增表 = 53 张表
---      + 12 个视图（音系合并与校对 4 个、条目摘要 1 个、中古音校对 1 个、
+--      + 45 张新增表 = 54 张表
+--      + 13 个视图（音系合并与校对 4 个、条目摘要 1 个、中古音校对 1 个、
 --        发音人 3 个、语料点校对 1 个、释义必填性 1 个、同形嫌疑 1 个、
---        **读音缺口 1 个**）
+--        **读音缺口 1 个**、**读音凭据缺口 1 个**）
 --      + 10 个函数、11 个触发器（另有 updated_at 由 DO 块批量挂）
 -- v1.28 起不再有 dict_syllable_rule（拼写规则表）：拼法写在
 -- dict_phonology.roman 上，按序拼接。

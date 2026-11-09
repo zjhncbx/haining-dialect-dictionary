@@ -42,7 +42,7 @@ psql -v ON_ERROR_STOP=1 -d dict -f db/seed/30-phonology.sql
 用 `db/import.py` 灌进去。seed 文件只留「一部辞典必须有的那一行」和模板注释。
 
 ```bash
-python db/import.py docs/templates/潮人语辞典-基础数据填报模板-测试填报-v7.xlsx
+python db/import.py db/demo/海宁吴语-基础数据-20261109.xlsx
 #   ↑ 默认只体检，什么都不写。逐表报能进多少、哪些行会被拦、为什么
 
 python db/import.py <同一文件> --apply            # 真写库
@@ -96,12 +96,12 @@ python db/import.py <同一文件> --apply --replace  # 先清掉该辞典的地
 在那之前，改了 schema 的最小自查：
 
 ```sql
--- 表数应为 48
+-- 表数应为 54
 SELECT count(*) FROM information_schema.tables
  WHERE table_schema='public' AND table_type='BASE TABLE';
--- 视图数应为 11
+-- 视图数应为 13
 SELECT count(*) FROM information_schema.views WHERE table_schema='public';
--- 触发器数应为 40
+-- 触发器数应为 42
 SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal;
 ```
 

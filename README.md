@@ -11,11 +11,23 @@
 | | 状态 |
 | --- | --- |
 | 数据库结构 | ✅ 定稿。54 张表、13 个视图、42 个触发器，一条命令建起来 |
-| 真实数据 | ✅ 4 个方言点的声韵调已进库（硖石、盐官、长安、袁花） |
+| 真实数据 | ✅ 4 个方言点的声韵调已进库（硖石、盐官、长安、袁花），公开在 [`db/demo/`](db/demo/) |
 | 录入用的 Excel 填报表 | ✅ 能用，能自动导入 |
+| 条目页版式 | ✅ 设计稿已定（[在线看](#先看长什么样)） |
 | 网页、接口、登录 | ❌ **一行都没写** |
 
 所以现在最缺的就是**写页面的人**。数据这块不急着往下填，够开发用了。
+
+## 先看长什么样
+
+条目页长这样——**在线看**：<https://dialect-dict-entry.app.workbuddy.host/?sharecode=F64I3QT33W>
+
+也可以直接打开仓库里的 [`docs/design/entry-page.html`](docs/design/entry-page.html)，单文件、无外部依赖，浏览器双击就能看。
+
+**这是版式稿，不是已经写好的前端。**页面上的数据是编的（一个字「艙」的三种读法），能点的只有繁简切换、异读 Tab、三块折叠、表格与地图联动。它回答的是「哪块信息放哪、占多大、什么时候收起」。
+
+右下角有个「显示字段映射」开关，打开后每一块都会标出它对应哪张表哪一列——版式不是凭感觉排的，排不下的字段就是可以砍或后置的。写前端时照着做，不要重新设计。
+
 
 ## 想参与，从这里开始
 
@@ -58,8 +70,8 @@ docker compose exec db psql -U dict -d dict -c "select * from dict_region"
 
 ```bash
 pip install openpyxl psycopg2-binary
-python db/import.py 填报表.xlsx            # 只检查，不写库
-python db/import.py 填报表.xlsx --apply    # 真写
+python db/import.py db/demo/海宁吴语-基础数据-20261109.xlsx            # 只检查，不写库
+python db/import.py db/demo/海宁吴语-基础数据-20261109.xlsx --apply    # 真写
 ```
 
 改过 `schema.sql` 想重建：`docker compose down -v && docker compose up -d`。数据卷不清空，建表脚本不会再跑。
@@ -74,8 +86,10 @@ python db/import.py 填报表.xlsx --apply    # 真写
 | --- | --- |
 | `db/schema.sql` | 建库脚本。**表结构以它为准**，每条约束上方写了它挡的是什么错 |
 | `db/import.py` | 填报表 → 数据库。默认只检查 |
+| `db/demo/` | 4 个方言点的真实声韵调，导入器用这份数据就能跑通 |
 | `db/seed/` | 只有「一部辞典必须有的那一行」，真实数据走 import |
 | `docs/1.0需求说明书.md` | 做什么、不做什么、怎么算做完 |
+| `docs/design/entry-page.html` | 条目页版式稿，单文件，浏览器直接打开 |
 | `docs/贡献任务清单.md` | 能直接开工的活 |
 | `docs/决策记录.md` | 为什么定成这样。**维护者备忘，读需求不用看** |
 | `docs/templates/` | 给编纂者的 Excel 填报表 |

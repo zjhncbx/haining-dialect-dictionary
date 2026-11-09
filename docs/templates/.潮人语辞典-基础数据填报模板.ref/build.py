@@ -39,6 +39,14 @@ THIN = Side(style="thin", color=XL_BORDER)
 BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 FONT_NAME = "微软雅黑"
 
+# 06 / 07 的下拉候选（九組、十六攝），写成字面量而不是引用 10 表的区域：
+# 数据验证引用别的 sheet 会被 Excel 改写成 x14 扩展、WPS 读不到；引用本表公式列
+# 又要赌「打开时会不会重算」。字面量不碰这两件事，任何软件都有东西可选。
+# 改 10 表的组名/摄名时，这两个字符串要一起改（顺序无所谓，不能有英文逗号）。
+MC_GROUPS_LITERAL = '"帮组,非组,端组,知组,精组,庄组,章组,见组,影组"'
+MC_RHYMES_LITERAL = ('"通摄,江摄,止摄,遇摄,蟹摄,臻摄,山摄,效摄,果摄,假摄,'
+                     '宕摄,梗摄,流摄,深摄,曾摄,咸摄"')
+
 OUT = r"E:/Documents/潮人语/方言辞典协作平台/docs/templates/潮人语辞典-基础数据填报模板.xlsx"
 
 
@@ -479,7 +487,7 @@ for r in range(2, 2 + ROWS_05):
     ws.cell(row=r, column=1).number_format = "0"
 
 add_comments(ws, 1, {
-    2: "哪一个方言点。下拉里是本表 H 列拉的 01 表「名称（简）」，只填类型＝方言点的那些（硖石、盐官…），县级与归类不填。",
+    2: "只填类型＝方言点的那些（硖石、盐官…），县级与归类不填。候选由本表 H 列从 01 表带过来；若下拉是空的，直接把名称打进来也行，这一列不校验。",
     3: "声母 / 韵母 / 调类。",
     4: "要处理的那一项：声母韵母填拼音字母（如 tsh、ioq），调类填调号（如 8）。必须与 02/03/04 表里已有的写法一字不差。",
     5: "只写两种：\n改写＝拼音字母/调号一样，IPA 或调值不同；\n缺席＝这个点根本没有这一项。\n留空就是完全继承，不用写。",
@@ -577,15 +585,8 @@ add_comments(ws, 1, {
     6: "备注。",
 })
 
-# 同表辅助列，理由见 05 表：跨表引用的数据验证在部分 Excel / WPS 里会失效。
-for i in range(9):                      # 9 个声母組，对应 10 表 C2:C10（名称简在 D 列）
-    c = ws.cell(row=2 + i, column=7, value=f"='10-中古音分组'!$D{2 + i}")
-    c.font = Font(name=FONT_NAME, size=9, color=XL_GRAY)
-ws.cell(row=1, column=7, value="（下拉源，勿改勿删）")
-ws.cell(row=1, column=7).font = Font(name=FONT_NAME, size=9, color=XL_GRAY)
-ws.column_dimensions["G"].hidden = True
-
-dv_grp4 = DataValidation(type="list", formula1="$G$2:$G$10", allow_blank=True)
+# 候选固定为九組 / 十六攝，直接写字面量列表，不引用任何单元格，也不依赖重算。
+dv_grp4 = DataValidation(type="list", formula1=MC_GROUPS_LITERAL, allow_blank=True)
 ws.add_data_validation(dv_grp4)
 dv_grp4.add(f"E2:E{1 + ROWS_04}")
 
@@ -621,15 +622,8 @@ add_comments(ws, 1, {
     6: "开合、等、同用独用等说明，写这里。",
 })
 
-# 同表辅助列，理由见 05 表：跨表引用的数据验证在部分 Excel / WPS 里会失效。
-for i in range(16):                     # 16 摄，对应 10 表 C11:C26（名称简在 D 列）
-    c = ws.cell(row=2 + i, column=7, value=f"='10-中古音分组'!$D{11 + i}")
-    c.font = Font(name=FONT_NAME, size=9, color=XL_GRAY)
-ws.cell(row=1, column=7, value="（下拉源，勿改勿删）")
-ws.cell(row=1, column=7).font = Font(name=FONT_NAME, size=9, color=XL_GRAY)
-ws.column_dimensions["G"].hidden = True
-
-dv_grp5 = DataValidation(type="list", formula1="$G$2:$G$17", allow_blank=True)
+# 候选固定为九組 / 十六攝，直接写字面量列表，不引用任何单元格，也不依赖重算。
+dv_grp5 = DataValidation(type="list", formula1=MC_RHYMES_LITERAL, allow_blank=True)
 ws.add_data_validation(dv_grp5)
 dv_grp5.add(f"E2:E{1 + ROWS_05}")
 

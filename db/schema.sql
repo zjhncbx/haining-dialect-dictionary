@@ -5,9 +5,10 @@
 -- 用法：psql -v ON_ERROR_STOP=1 -d dict -f schema.sql
 --
 -- 【实测】
---   2026-11-08 在 PostgreSQL 16.2（Windows x64，initdb --locale=C）上
---   整份脚本一次执行通过：317 条语句、54 表、13 视图、42 个触发器
+--   2026-11-09 在 PostgreSQL 16.2（Windows x64，initdb --locale=C）上
+--   整份脚本在干净库一次执行通过：54 表、13 视图、42 个触发器
 --   （11 个显式 + updated_at 批量挂的 29 个）、10 个函数、pg_trgm 已装。
+--   语句总数不在文档里标——按分号数会受函数体影响，口径对不上；以表/视图/触发器数为准。
 --   v1.28 的结构性改动：音频改多对多（dict_pron_audio）、新增中古音系
 --   两张表（dict_mc_phonology / dict_rhyme_book）、新增音频批次暂存两张表、
 --   删除 dict_syllable_rule。
@@ -812,6 +813,7 @@ COMMENT ON COLUMN dict_character.borrow_method IS '借用必填：phonetic 假�
 COMMENT ON COLUMN dict_character.borrow_note IS '选填：为什么挑这个字（意义有联系 / 当下多见 / 两者兼有）。为空时审核台标黄提示，不阻断';
 COMMENT ON COLUMN dict_character.char_era IS '字的年代，独立的字源判断，默认 unknown，1.0 一般不填。**不要因为中古音栏写了「无」就自动填 late**——「无」说的是韵书查不到（dict_char_mc.mc_status=not_found），不是断言字晚起';
 COMMENT ON COLUMN dict_character.status IS 'normal 正常 / doubt 存疑 / pending_verification 待考证 / protected 受保护（普通编辑者不可提交修订）';
+COMMENT ON COLUMN dict_character.putonghua_pron IS '普通话读音，公开页展示（条目信息区、中古音韵下一行）。两个参照系之一：中古音说「它原来怎么读」，普通话说「官话里怎么读」，方言读音夹在中间。**格式：带调号的规范拼音（wèi），不用 wei4**——读者拿它对的是字典与输入法里的写法。普通话释义（putonghua_meaning_t/_s）不上公开页，属编辑校对参考';
 
 -- 同一辞典内：归一键 + 同形序号唯一。这是「艙[1]」「艙[2]」能共存的原因
 CREATE UNIQUE INDEX uq_character_key ON dict_character (dictionary_id, char_key, homoform_order);

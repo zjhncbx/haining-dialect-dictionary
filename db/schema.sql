@@ -623,7 +623,7 @@ COMMENT ON COLUMN dict_speaker.region_detail IS '方言点详情：同一方言�
 -- 4.2 示範音频（挂读音，不挂条目）
 --   一条读音可以挂 0 到 N 条音频（同一句话可以请两位发音人各念一遍，
 --   也可以在同一人身上留两个版本供挑选）。其中至多一条是 is_primary，
---   条目页那个播放键放的就是它；其余收在「还有 N 条」里（§7.7.3）。
+--   条目页那个播放键放的就是它；其余收在「还有 N 条」里（§7.5.3）。
 --   没有音频就是这张表里没有对应行——不是空字符串，也不是占位记录。
 --
 --   为什么要独立成表而不是 dict_pron 上一列 text：
@@ -653,7 +653,7 @@ CREATE TABLE dict_reference_audio (
     updated_at      timestamptz NOT NULL DEFAULT now(),
     created_by      bigint  REFERENCES dict_user(id)
 );
-COMMENT ON TABLE  dict_reference_audio IS '示範音頻。挂读音行（dict_pron），不挂条目、也不挂逐字音节：同一词条各点、各异读有没有音频互不影响（§7.7.3）';
+COMMENT ON TABLE  dict_reference_audio IS '示範音頻。挂读音行（dict_pron），不挂条目、也不挂逐字音节：同一词条各点、各异读有没有音频互不影响（§7.5.3）';
 COMMENT ON COLUMN dict_reference_audio.storage_key IS '对象存储 key。不存 http 外链：外链会失效，且无法统计占用';
 COMMENT ON COLUMN dict_reference_audio.license_status IS 'signed / verbal 才可公开播放；unknown 仅内部可见（§3.3）';
 COMMENT ON COLUMN dict_reference_audio.recorded_by IS '录音人（可能不是发音人）。采集员代录时两者不同，不能合并成一列';
@@ -726,7 +726,7 @@ CREATE TRIGGER trg_audio_speaker_qualified
 --   类型是**建条目时定下的，之后不改**：录错了删掉重录，不要原地改类型
 --   （改类型会让已有的异读、构词、中古音落在不该在的地方）。
 --
---   字段适用性见需求文档 §7.7.2：
+--   字段适用性见需求文档 §7.5.2：
 --     · 中古音、古字 → 只有单字有效
 --     · 异读 → 只有单字有；异形、替代字 → 两类都适用
 -- =====================================================================
@@ -806,7 +806,7 @@ COMMENT ON TABLE  dict_character IS '条目：全部条目共表，靠 character
 COMMENT ON COLUMN dict_character.character_type IS 'single 单字 / multi 多字（含成语、惯用语、歇后语）。**只有两档**：熟语在结构上就是多字，靠 section_name 分栏目；整句谚语进例句或语料，不是条目。**建条目时定下，之后不改**，录错请删除重录';
 COMMENT ON COLUMN dict_character.section_name IS '栏目：一级字表 / 二级字表 / 词表 / 熟语表…。这是**编排**属性，与 character_type 的**结构**属性分开：熟语所以是熟语，是因为它在熟语表里，不是因为它有个 phrase 类型';
 COMMENT ON COLUMN dict_character.standard_character_t IS '字头固定繁体为显示主形，简体并列显示（不参与繁简切换）';
-COMMENT ON COLUMN dict_character.homoform_order IS '同形字/同形词序号（艙[1] / 艙[2]）。只在本辞典内有效，不跨辞典对齐。**分合判据两类不同**：单字看中古音韵是否相同（异韵或借用字才另立），多字看读音是否别义（异音异义才另立）——见文档 §7.7.1 与视图 v_homoform_suspect';
+COMMENT ON COLUMN dict_character.homoform_order IS '同形字/同形词序号（艙[1] / 艙[2]）。只在本辞典内有效，不跨辞典对齐。**分合判据两类不同**：单字看中古音韵是否相同（异韵或借用字才另立），多字看读音是否别义（异音异义才另立）——见文档 §7.5.1 与视图 v_homoform_suspect';
 COMMENT ON COLUMN dict_character.char_key IS '跨辞典对齐键，保存时由应用层算：OpenCC 归整为繁体规范形 → dict_char_key() → 去空白。**标点保留**——熟语里的逗号是内容不是噪声；宽度差异（全角/半角）不算差异。对照查询只认这一列';
 COMMENT ON COLUMN dict_character.char_origin_type IS 'benzi 本字 / borrowed 借用字（两档，不设「当代惯用字」）';
 COMMENT ON COLUMN dict_character.borrow_method IS '借用必填：phonetic 假借 / phono_semantic 形声 / semantic_reading 训读。它决定中古音能否用于同源比较';
@@ -881,7 +881,7 @@ CREATE TABLE dict_variant_reading (
     created_by             bigint  REFERENCES dict_user(id),
     UNIQUE (character_id, region_id, variant_reading_serial)
 );
-COMMENT ON TABLE  dict_variant_reading IS '异读：**只有单字使用**。异读＝**同一中古音来源下的读法层**（文/白/旁/惯），不是「意义不同」的标记——单字按中古音韵定同形，同韵之下才分层。多字条目不分异读，每个（条目 × 方言区）只有一条 variant_reading_type=none 的默认行，由触发器 trg_variant_reading_scope 保证（文档 §7.7.1）';
+COMMENT ON TABLE  dict_variant_reading IS '异读：**只有单字使用**。异读＝**同一中古音来源下的读法层**（文/白/旁/惯），不是「意义不同」的标记——单字按中古音韵定同形，同韵之下才分层。多字条目不分异读，每个（条目 × 方言区）只有一条 variant_reading_type=none 的默认行，由触发器 trg_variant_reading_scope 保证（文档 §7.5.1）';
 COMMENT ON COLUMN dict_variant_reading.variant_reading_type IS 'none 无 / literary 文读 / colloquial 白读 / peripheral 旁读（外地方言借入）/ habitual 惯读。**多字只能是 none**：同义异念记作又音（dict_pron.pron_serial），异义拆成同形条目';
 COMMENT ON COLUMN dict_variant_reading.note_t IS '异读整体说明（不是某个方言点的读音说明）。读音级的说明在 dict_pron.note_t，两层不要混';
 
@@ -889,9 +889,9 @@ CREATE INDEX idx_variant_reading ON dict_variant_reading (character_id, region_i
 
 
 -- ---------------------------------------------------------------------
--- 异读的适用范围：**只有单字有异读，多字没有**（文档 §7.7.1 / Q17）。
+-- 异读的适用范围：**只有单字有异读，多字没有**（文档 §7.5.1 / Q17）。
 --
---   判据分两套，单字与多字不能共用一条（文档 §7.7.1）：
+--   判据分两套，单字与多字不能共用一条（文档 §7.5.1）：
 --     单字：先看中古音韵（定同形）→ 再看读法成不成层（定异读）→
 --           最后看同一层内有没有自由变读（定又音）。
 --           同韵即同一个字：多义并列多条释义，文读/白读/旁读/惯读
@@ -974,7 +974,7 @@ CREATE TABLE dict_pron (
 );
 COMMENT ON TABLE  dict_pron IS '读音：一个词在一个方言点的一种念法。**同一读音组下可以有多行**（pron_serial 区分），那是又音——无意义区别的自由变读；有意义区别的已在上一层分成异读（单字）或同形条目（多字）。整词拼音是权威值（连读变调无法由单字拼出）';
 COMMENT ON COLUMN dict_pron.roman_complete IS '完整拼音（含调）。**一律记本调**：多字的每个音节取 dict_pron_syllable.tone_id（本调），不取 sandhi_tone_id——拼音不设计变调写法，读者看到的拼写就是字的本调。多字用连字符连接，如 zyoe-tshaon';
-COMMENT ON COLUMN dict_pron.pron_serial IS '又音序号。同一（异读 × 方言点）下有几种念法就有几行，1 为主读音。文白两读用在同一个词里而不区别意义，就落在这里，不另建异读行（§7.7.1）';
+COMMENT ON COLUMN dict_pron.pron_serial IS '又音序号。同一（异读 × 方言点）下有几种念法就有几行，1 为主读音。文白两读用在同一个词里而不区别意义，就落在这里，不另建异读行（§7.5.1）';
 COMMENT ON COLUMN dict_pron.ipa IS '**记变调后的实际读音**，与 roman_complete（本调）分工：多字按连读变调、轻声、合音的实际调值写，单字则与拼音同形。逐字的实际调值另见 dict_pron_syllable.sandhi_value';
 COMMENT ON COLUMN dict_pron.source_type IS '这条念法的凭据类型：document 文献书证 / fieldwork 田野采集 / original 本站首发 / unknown 待考。**与 dict_variant_reading.source_type 不是一回事**：异读那一层说的是「这个字在本点有文读」这个判断的来源，读音这一层说的是「这个念法本身」的出处——同一个异读层下的两个又音可以一条来自方志、一条来自录音。类型与具体凭据分开：类型只是声明，具体指针见 dict_citation（文献）与 dict_pron_corpus（语料）。**不阻断提交**：unknown 也合法（§6.4），缺口由 v_pron_source_gap 摊开';
 
@@ -994,7 +994,7 @@ CREATE INDEX idx_pron_roman_trgm ON dict_pron USING gin (roman_no_tone gin_trgm_
 --   ⚠ 这里**没有音频列，也不要加**。单字音频是孤立念的，进了词已经连读
 --     变调（sandhi_value 记的就是变过的调），播单字音频等于教一个错的念法。
 --     示範音頻只挂 dict_pron 整行（4.2），逐字音节在界面上只有拼音与调值
---     两个字段，不出播放键（文档 §7.7.3）。
+--     两个字段，不出播放键（文档 §7.5.3）。
 --
 --   ⚠ 这四个外键只保证「这个 id 存在」，不保证「是本方言点实际生效的那一项」：
 --     裸外键允许 硖石 的读音引用 许村 的韵母，也允许声母列指向一条调类，
@@ -1224,16 +1224,17 @@ COMMENT ON COLUMN dict_audio_import_item.matched_pron_id IS '唯一命中时填�
 --       一个字条只采信一部书，只有一条。
 --   所以这里没有「主条」概念：一条就是全部。
 --
---   这一栏只有两段：**哪本书** + **书上怎么写**。正文原文照录，不解析。
---   （v1.42 之前还拆了 fanqie_upper/lower，删掉了——理由见下）
+--   这一栏分三段：**哪本书** + **书上怎么写** + **底字**（正文括号里那个）。
+--   正文原文照录，不解析；底字另存外键，只为点得进那个字条。
+--   （早先还拆过 fanqie_upper/lower，已删——理由见下）
 --
 --   正文的句式**无法穷尽**，常见三种：
---     《廣韻》七岡切，平唐，清（倉）  → 书=廣韻，正文=七岡切，平唐，清（倉）
---     《字彙》音媚                    → 书=字彙，正文=音媚（不是反切，是「音某」式）
+--     《廣韻》七岡切，平唐，清（倉）  → 书=廣韻，正文=七岡切，平唐，清（倉），底字=倉
+--     《字彙》音媚                    → 书=字彙，正文=音媚（不是反切，是「音某」式），底字空
 --     无                              → not_found + 正文='无' + searched_scope
---   而书 + 反切这一句式里，各书写法差别只在切语本身：
+--   而书 + 反切这一句式里，各书写法差别只在切语与底字：
 --     《正字通》安敢切、《玉篇》於韋切、《龍龕手鑒》五各切 —— 同一种句式，不是三种格式
---   借用字不进本表：char_origin_type=borrowed（§7.8）
+--   借用字不进本表：char_origin_type=borrowed（§7.6）
 --
 --   为什么不拆反切上下字：拆的前提是「句式固定为 X切」，而「音媚」这类写法根本
 --   没有上下字，拆完只能留空，还会让导入脚本把「音媚」硬塞进上字栏。反切要能
@@ -1271,8 +1272,8 @@ CREATE TABLE dict_char_mc (
     deng           smallint CHECK (deng BETWEEN 1 AND 4),      -- 等：1–4
     chongniu       text CHECK (chongniu IN ('A', 'B')),        -- 重纽：A＝重纽四等，B＝重纽三等；非重纽韵留空
 
-    from_char_id   bigint  REFERENCES dict_character(id),   -- 「（倉）」的倉，可点进字条
-    from_char_text text,                                    -- 该字尚未建条时的退路
+    from_char_id   bigint  REFERENCES dict_character(id),   -- 底字：「清（倉）」的倉，一般是异体字或古字，可点进字条
+    from_char_text text,                                    -- 底字尚未建条时的退路（存字面）
     searched_scope text,                      -- 查证范围：《廣韻》《集韻》《洪武正韻》… not_found 时必填
 
     mc_text        text    NOT NULL,          -- 书上怎么写就怎么存：七岡切，平唐，清（倉）／安敢切／音媚／无
@@ -1294,7 +1295,7 @@ COMMENT ON COLUMN dict_char_mc.mc_final_id IS '中古韵母，指向 dict_mc_pho
 COMMENT ON COLUMN dict_char_mc.mc_tone_id IS '中古调类（平 / 上 / 去 / 入），指向 dict_mc_phonology(type=tone)。检索「平声」走这一列';
 COMMENT ON COLUMN dict_char_mc.rhyme_scheme IS 'guangyun 广韵 206 韵 / pingshui 平水 106 韵。跟着 rhyme_book_id 走，不由编辑另选：「平唐」是广韵韵目，两套混用会让按韵检索直接出错';
 COMMENT ON COLUMN dict_char_mc.mc_text IS '**书后的正文，原文照录，不解析**：七岡切，平唐，清（倉）／安敢切／音媚／无。此前拆过反切上下字（v1.42 删除）：句式不固定，「音媚」这类没有上下字，拆了既会留空又会诱使脚本硬塞。页面上「书名 + 正文」直接拼出来显示，不做自动拼装——拼不出来的，说明正文本身没写全，那就该看见它没写全';
-COMMENT ON COLUMN dict_char_mc.from_char_id IS '取音所依据的字，不等于「古字」字段：取音字有时是异体字或同源字而非古字，所以单独存';
+COMMENT ON COLUMN dict_char_mc.from_char_id IS '底字：正文括号里那个取音依据字（清（倉）的倉），一般是本条的异体字或古字。正文照录它、这里另存一次，只为点得进那个字条；不从正文解析括号（括注格式不固定，有的只写「清」不带底字）';
 COMMENT ON COLUMN dict_char_mc.kaihe IS '呼（开合）：open 开口 / closed 合口。**必须存在字这一层，不能存到韵目上**——同一个韵里开合常常两收（支韵有开口字也有合口字）。空＝尚未标，不等于「无」';
 COMMENT ON COLUMN dict_char_mc.deng IS '等：1 / 2 / 3 / 4。同样属于字，不属于韵目：东韵有一等（東）也有三等（中），麻韵有二等（麻）也有三等（遮）。给一个韵目只填一个「等」，等于替它撒谎';
 COMMENT ON COLUMN dict_char_mc.chongniu IS '重纽：A＝重纽四等（如支韵「卑」），B＝重纽三等（如支韵「陂」）。只在支脂祭真仙宵侵盐八个重纽韵里出现，其余韵留空。它决定同韵同声母的两类字该不该合并（v_homoform_suspect 的判据要看它）';
@@ -1607,7 +1608,7 @@ CREATE INDEX idx_report_open ON dict_report (status, created_at) WHERE status = 
 -- 八、文献 / 引用 / 语料 / 计量
 -- =====================================================================
 
--- 文献著录 + 授权五字段（§7.4）。授权不写进备注，全部结构化
+-- 文献著录 + 授权五字段（§6.4.1）。授权不写进备注，全部结构化
 CREATE TABLE dict_document (
     id              bigserial PRIMARY KEY,
     dictionary_id   bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
@@ -1734,7 +1735,7 @@ CREATE INDEX idx_corpus_character_char ON dict_corpus_character (character_id);
 
 
 -- ---------------------------------------------------------------------
--- 读音行 ↔ 语料：这条念法的**出处是哪段录音的哪几秒**（§7.7.5）。
+-- 读音行 ↔ 语料：这条念法的**出处是哪段录音的哪几秒**（§7.5.5）。
 --
 --   为什么不用 dict_citation：那张表的定位单位是**页码**（page_from /
 --   page_to）。语料的定位单位是**毫秒**——一条十分钟的语料里，这个词
@@ -1749,7 +1750,7 @@ CREATE INDEX idx_corpus_character_char ON dict_corpus_character (character_id);
 --
 --   为什么不下到音节：读音行是「整词的念法」，出处就是「这个词在哪听
 --   到的」。拆到音节就变成「这个字的音从哪本书来」，那是中古音
---   （dict_char_mc）在做的事，两件事不能混（§7.7.5）。
+--   （dict_char_mc）在做的事，两件事不能混（§7.5.5）。
 -- ---------------------------------------------------------------------
 CREATE TABLE dict_pron_corpus (
     pron_id       bigint  NOT NULL REFERENCES dict_pron(id) ON DELETE CASCADE,
@@ -2444,7 +2445,7 @@ COMMENT ON VIEW v_syllable_phonology_stale IS '引用了基准音系行、但本
 
 -- ---------------------------------------------------------------------
 -- 示例视图：跨辞典对照的取数口径
---   文档 §7.6 明确「对照是查询时算出来的，不建冗余对照表」。
+--   文档 §7.4 明确「对照是查询时算出来的，不建冗余对照表」。
 --   这个视图只定义「一个条目对外的摘要口径」：
 --   首读音 = 第一个异读下的第一个方言点的第一个读音；
 --   首义   = 同一个异读下的第一条释义。
@@ -2515,7 +2516,7 @@ COMMENT ON VIEW v_char_mc_non_guangyun IS '《廣韻》未收、改引他书的�
 
 
 -- ---------------------------------------------------------------------
--- 校对视图：没有释义的条目（单字可空、多字必填，§7.7.2 / Q18）
+-- 校对视图：没有释义的条目（单字可空、多字必填，§7.5.2 / Q18）
 --
 --   单字释义允许留空：多数字与普通话同义，写一条「同普通话」不加信息，
 --   却要占掉编纂时间；而编纂的先后必然是先把有特点的字写完（本字考、
@@ -2550,7 +2551,7 @@ WHERE NOT EXISTS (
         JOIN dict_meaning m ON m.variant_reading_id = vr.id
         WHERE vr.character_id = c.id
       );
-COMMENT ON VIEW v_entry_missing_meaning IS '没有释义的条目。blocks_submit=true 只出现在多字条目上（多字必填释义）；单字为 false，页面显示「释义待补」但不拦提交。用视图不用触发器：草稿与导入需要先立骨架（§7.7.2、Q18）';
+COMMENT ON VIEW v_entry_missing_meaning IS '没有释义的条目。blocks_submit=true 只出现在多字条目上（多字必填释义）；单字为 false，页面显示「释义待补」但不拦提交。用视图不用触发器：草稿与导入需要先立骨架（§7.5.2、Q18）';
 
 
 -- ---------------------------------------------------------------------
@@ -2590,7 +2591,7 @@ COMMENT ON VIEW v_entry_region_gap IS '条目 × 方言点的**缺口**：该点
 
 
 -- ---------------------------------------------------------------------
--- 校对视图：可能该合并的同形条目（单字按中古音韵分，§7.7.1 / Q17）
+-- 校对视图：可能该合并的同形条目（单字按中古音韵分，§7.5.1 / Q17）
 --
 --   单字的分合判据是**中古音韵是否相同**，不是意义：
 --     同韵 → 同一个字（多义并列多条释义、文白成层记异读、层内自由变读记又音）
@@ -2657,7 +2658,7 @@ JOIN single_mc b
  AND a.mc_status        <> 'not_found'
  AND b.mc_status        <> 'not_found'
  AND COALESCE(a.mc_sig, '') = COALESCE(b.mc_sig, '');
-COMMENT ON VIEW v_homoform_suspect IS '可能该合并（或该改中古音）的单字同形条目：同一个 char_key 下两条例目的中古音签名相同。reason=same_mc 为「同音却分了两条」，both_missing 为「两条都没填，无法区分」。只列不改——合并与否是编纂判断（§7.7.1、Q17）';
+COMMENT ON VIEW v_homoform_suspect IS '可能该合并（或该改中古音）的单字同形条目：同一个 char_key 下两条例目的中古音签名相同。reason=same_mc 为「同音却分了两条」，both_missing 为「两条都没填，无法区分」。只列不改——合并与否是编纂判断（§7.5.1、Q17）';
 
 
 -- ---------------------------------------------------------------------
@@ -2821,7 +2822,7 @@ WHERE CASE
         ELSE false
       END;
 
-COMMENT ON VIEW v_pron_source_gap IS '读音行「说了来源、却没有那个来源」的清单（§7.7.5）：document 无引用 / fieldwork 无语料 / original 无首发记录 / unknown 且两条凭据皆空。只提示不拦提交。修法通常是回读音行补一条引用或一条语料，而不是把 source_type 改成 unknown';
+COMMENT ON VIEW v_pron_source_gap IS '读音行「说了来源、却没有那个来源」的清单（§7.5.5）：document 无引用 / fieldwork 无语料 / original 无首发记录 / unknown 且两条凭据皆空。只提示不拦提交。修法通常是回读音行补一条引用或一条语料，而不是把 source_type 改成 unknown';
 
 
 -- =====================================================================

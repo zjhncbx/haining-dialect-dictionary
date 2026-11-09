@@ -60,7 +60,7 @@ INSERT INTO dict_rhyme_book (code, name_t, name_s, era, sort_order, note) VALUES
 ON CONFLICT (code) DO NOTHING;
 
 -- ---------- 中古调类：平上去入 ----------
--- 中古拼音（roman）留空：四声在这套方案里怎么写由底本定，抄到再补
+-- 不设中古拼音列（v1.40 起）：中古音靠反切与原文串著录，不强迫先定一套转写方案
 INSERT INTO dict_mc_phonology (type, code, name_t, name_s, sort_order) VALUES
     ('tone', 'T1', '平', '平', 10),
     ('tone', 'T2', '上', '上', 20),
@@ -69,24 +69,25 @@ INSERT INTO dict_mc_phonology (type, code, name_t, name_s, sort_order) VALUES
 ON CONFLICT (type, code) DO NOTHING;
 
 -- ---------- 声母（待录入） ----------
--- 录入模板（对照底本逐条填，code 建议用 P01…P40 这样稳定的编号，
--- 名称改动不影响引用；parent_code 填组代号（见文件开头的 dict_mc_group），如 ini_bang；
--- roman 填中古拼音（**不是拟音**，方案跟底本一致，没有就留空））：
+-- 录入模板（对照底本逐条填，code 用 P01…P41 这样稳定的编号，名称改动不影响引用；
+-- parent_code 填组代号（见文件开头的 dict_mc_group），如 ini_bang。
+-- 四十一音类：三十六字母 + 非敷奉微分立 + 莊初崇生俟与章昌船书禅分立；
+-- 來归端組、日归章組，与 10 表「所含」一致）：
 --
--- INSERT INTO dict_mc_phonology (type, code, name_t, name_s, roman, parent_code, sort_order) VALUES
---     ('initial', 'P01', '幫', '帮', 'p',   'ini_bang', 10),
---     ('initial', 'P02', '滂', '滂', 'ph',  'ini_bang', 20),
---     ('initial', 'P03', '並', '并', 'b',   'ini_bang', 30),
---     ('initial', 'P04', '明', '明', 'm',   'ini_bang', 40)
+-- INSERT INTO dict_mc_phonology (type, code, name_t, name_s, parent_code, sort_order) VALUES
+--     ('initial', 'P01', '幫', '帮', 'ini_bang', 10),
+--     ('initial', 'P02', '滂', '滂', 'ini_bang', 20),
+--     ('initial', 'P03', '並', '并', 'ini_bang', 30),
+--     ('initial', 'P04', '明', '明', 'ini_bang', 40)
 --     ...
 -- ON CONFLICT (type, code) DO NOTHING;
 
 -- ---------- 韵母（待录入） ----------
 -- 录入模板（206 韵，code 建议 M001…M206，parent_code 填摄代号，如 fin_tong）：
 --
--- INSERT INTO dict_mc_phonology (type, code, name_t, name_s, roman, parent_code, sort_order) VALUES
---     ('final', 'M001', '東', '东', 'ung',  'fin_tong', 10),
---     ('final', 'M002', '冬', '冬', 'uong', 'fin_tong', 20)
+-- INSERT INTO dict_mc_phonology (type, code, name_t, name_s, parent_code, sort_order) VALUES
+--     ('final', 'M001', '東', '东', 'fin_tong', 10),
+--     ('final', 'M002', '冬', '冬', 'fin_tong', 20)
 --     ...
 -- ON CONFLICT (type, code) DO NOTHING;
 

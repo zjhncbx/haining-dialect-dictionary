@@ -18,6 +18,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
+from mc_initials import MC_INITIALS_41
 from mc_rhymes import MC_RHYMES_206
 
 
@@ -143,9 +144,9 @@ rows_def = [
     ("03-韵母", "全书韵母表：拼音字母 + IPA", "dict_phonology（type=final，基准行）", "拼音的第二段"),
     ("04-调类", "调号、调名、调值", "dict_phonology（type=tone，基准行）", "拼音的第三段；调值另行进声调表"),
     ("05-方言点差异", "某个点跟基准不一样的地方：音值不同，或者这个点根本没有这一项", "dict_phonology（差异行）", "只记改写与缺席；改写填本点 IPA（或调值），留空＝完全继承"),
-    ("06-中古音-声母", "《廣韻》四十声母：名称 + 组 + 中古拼音", "dict_mc_phonology", "单字条目按「清母」「幫母」检索靠它"),
-    ("07-中古音-韵母", "《廣韻》二〇六韵：名称 + 摄 + 中古拼音", "dict_mc_phonology", "按「唐韵」「平声」检索靠它"),
-    ("08-中古音-调类", "平、上、去、入四声，各配中古拼音（名称已填好）", "dict_mc_phonology", "与声母、韵母合起来定位一个中古音"),
+    ("06-中古音-声母", "《廣韻》四十一声类：名称 + 所属组（已全部填好）", "dict_mc_phonology", "单字条目按「清母」「幫母」检索靠它"),
+    ("07-中古音-韵母", "《廣韻》二〇六韵：名称 + 所属摄（已全部填好）", "dict_mc_phonology", "按「唐韵」「平声」检索靠它"),
+    ("08-中古音-调类", "平、上、去、入四声（已填好，只需核对）", "dict_mc_phonology", "与声母、韵母合起来定位一个中古音"),
     ("09-韵书清单", "条目引哪几本韵书/字书（已填四本，确认或增补）", "dict_rhyme_book", "决定中古音条目里能选哪些书名"),
     ("10-中古音分组", "声母九組、韵十六攝的繁简名（已填好，核对即可）", "dict_mc_group", "06/07 两表的「组」「摄」从这张表里选，名字只在这里维护一次"),
 ]
@@ -178,7 +179,7 @@ order_rows = [
     ("第 1 步", "填 01 方言点清单。这是地基——现代音系要按点分套，发音人、语料、示范音频也都要挂到点上。"),
     ("第 2 步", "填 02/03/04 声母、韵母、调类。这一套是全书基准，取各点的并集：别的点有、主点没有的音也要收进来。"),
     ("第 3 步", "填 05 方言点差异。拿基准表逐项对本点：一样的留空（完全继承），音值不同的填「改写」+ 本点值，没有的标「缺席」。"),
-    ("第 4 步", "填 06/07/08 中古音表。对着底本抄：名称、中古拼音，组/摄从下拉选。10 表已填好，先核对一遍再选。可以跟前面并行做。"),
+    ("第 4 步", "核对 06/07/08 中古音表。三张表都已预填（四十一声类、206 韵、四声），连同 10 表的分组，一道跟底本对一遍，不一样就改——这一步是「核对」，不是「填」。"),
 ]
 for tag, text in order_rows:
     ws.cell(row=r, column=1, value=tag)
@@ -208,7 +209,7 @@ rules = [
     "⑤ 现代音系不设「名称」：声母、韵母只填两样——拼音字母与 IPA（如 ts / tsʰ、aon / ɑ̃），这两样就足以认出是哪一项。调类填三样：调号（1、2、3…）、调名（陰平 / 阳平）、调值（44、24…）。调值只出现在调类上。",
     "⑥ 差异表只写两种「处理」：改写（拼音字母/调号不变，IPA 或调值不同）、缺席（这个点没有这一项）。跟基准完全一样的，这一行不用填——留空就是完全继承。本点音值只有一列「本点 IPA/调值」：声母、韵母填 IPA，调类填调值，拼音字母与调号跟基准一致、不重写。缺席行除了方言点、类别、音系项、处理，其余一律留空。",
     "⑦ 想给某个点加一项基准里没有的音——不行。先把它补进 02/03/04 基准表，再让别的点逐项标「缺席」。这是库里触发器的硬规则，绕不过去。",
-    "⑧ 中古音表只照底本抄。中古拼音要跟底本用同一套方案，全表一致，别一半用甲方案一半用乙方案；没把握就留空，别自己造。抄错一个，挂在这一项下的整批字全错。",
+    "⑧ 中古音三张表已按学术通例预填，编号（P07、M102、T1）是库里引用的锚点，改名称可以，删行、调顺序、改编号都不行。这一版不采集中古拼音——中古音靠反切与原文串著录就够了，不必先拼出一套转写方案；哪天要用，再整列补，别一半甲方案一半乙方案。",
     "⑨ 组、摄不要手打，从下拉里选。「幫組」和「帮组」在库里是两个组，按组统计立刻散成两半，页面上还看不出来——所以名字只在 10 表里写一次，06/07 只选不写。",
     "⑩ 行不够就往下插，插在最后一行之后，别插在中间（会打断数据验证的下拉）。插完把第一列编号接着往下编即可。",
 ]
@@ -560,28 +561,34 @@ ws.auto_filter.ref = f"A1:G{1 + ROWS_05}"
 # ============================================================
 ws = wb.create_sheet("06-中古音-声母")
 ws.sheet_properties.tabColor = xl_color("#7C9BC9")
-head = ["编号", "名称（繁）", "名称（简）", "中古拼音", "组", "备注"]
-widths = [10, 14, 14, 16, 14, 40]
+head = ["编号", "名称（繁）", "名称（简）", "组", "备注"]
+widths = [10, 14, 14, 14, 44]
 set_widths(ws, widths)
 for i, h in enumerate(head, start=1):
     ws.cell(row=1, column=i, value=h)
 style_header(ws, 1, len(head))
 
-ROWS_04 = 40
-for r in range(2, 2 + ROWS_04):
-    ws.cell(row=r, column=1, value=f"P{r - 1:02d}")
-style_body(ws, 2, 1 + ROWS_04, len(head), input_cols={2, 3, 4, 5, 6}, wrap_cols={6}, center_cols={1})
+# 四十一音类全部预填（繁简名 + 所属組）。这不是「替你做学术判断」——声母表是全
+# 书最早定型、最少变数的一张，各家底本差别只在是否分「俟」「娘」；照抄一遍四十行
+# 只有抄错的风险，没有判断的余地。要改就改，核对一遍比默写一遍快。
+ROWS_04 = len(MC_INITIALS_41)
+for i, (trad, simp, grp) in enumerate(MC_INITIALS_41):
+    r = 2 + i
+    ws.cell(row=r, column=1, value=f"P{i + 1:02d}")
+    ws.cell(row=r, column=2, value=trad)
+    ws.cell(row=r, column=3, value=simp)
+    ws.cell(row=r, column=4, value=grp)
+style_body(ws, 2, 1 + ROWS_04, len(head), input_cols={2, 3, 4, 5}, wrap_cols={5}, center_cols={1, 4})
 for r in range(2, 2 + ROWS_04):
     ws.cell(row=r, column=1).fill = PatternFill("solid", fgColor=XL_LIGHT)
     ws.cell(row=r, column=1).number_format = "@"
 
 add_comments(ws, 1, {
-    1: "已预填 P01–P40，不要改。底本若只用三十六字母，填到 P36 后把剩下的空行删掉即可。",
-    2: "繁体名，如「幫」「滂」「並」「明」。",
-    3: "简体名，如「帮」「滂」「并」「明」。",
-    4: "这一声母的中古拼音写法，照你用的那套方案填，如 p、ph、b、m。三类合起来能拼出中古音；没有把握就留空，别自己造。",
-    5: "从下拉里选组名（帮组、端组…）。组名只在「10-中古音分组」里维护，这里只选不写，免得 40 行里抄出「幫組/帮组」两种写法人。",
-    6: "备注。",
+    1: "已按《廣韻》四十一声类预填 P01–P41，不要改。底本若合用「非敷奉微」或不分「俟」，删掉对应那几行即可。",
+    2: "繁体名，已填好（幫、滂、並、明…）。",
+    3: "简体名，已填好（帮、滂、并、明…）。",
+    4: "所属声母組，已填好，要改从下拉里选。組名只在「10-中古音分组」里维护，这里只选不写，免得 41 行里抄出「幫組/帮组」两种写法人。",
+    5: "备注：某一項在底本里的特殊说明（如「俟」只此一見、某家併入崇母）写这里。",
 })
 
 # 候选固定为九組 / 十六攝，直接写字面量列表，不引用任何单元格，也不依赖重算。
@@ -589,10 +596,10 @@ dv_grp4 = DataValidation(type="list", formula1=MC_GROUPS_LITERAL, allow_blank=Tr
                          showInputMessage=True, promptTitle="声母组（九組）",
                          prompt="帮组、非组、端组、知组、精组、庄组、章组、见组、影组")
 ws.add_data_validation(dv_grp4)
-dv_grp4.add(f"E2:E{1 + ROWS_04}")
+dv_grp4.add(f"D2:D{1 + ROWS_04}")
 
 ws.freeze_panes = "B2"
-ws.auto_filter.ref = f"A1:F{1 + ROWS_04}"
+ws.auto_filter.ref = f"A1:E{1 + ROWS_04}"
 
 # ============================================================
 # 07 中古音-韵母
@@ -600,13 +607,13 @@ ws.auto_filter.ref = f"A1:F{1 + ROWS_04}"
 #   让人从零写 206 行纯属白费力气。要改就改，核对一遍比抄一遍快得多。
 # ============================================================
 # (繁体韵目, 简体韵目, 十六摄之一) —— 顺序即《广韵》206 韵次序，编号 M001–M206
-# 206 韵数据在 mc_rhymes.py（与 backfill.py 共用）
+# 206 韵数据在 mc_rhymes.py（与 migrate.py 共用）
 assert len(MC_RHYMES_206) == 206, f"206 韵表长度不对：{len(MC_RHYMES_206)}"
 
 ws = wb.create_sheet("07-中古音-韵母")
 ws.sheet_properties.tabColor = xl_color("#7C9BC9")
-head = ["编号", "名称（繁）", "名称（简）", "中古拼音", "摄", "备注"]
-widths = [10, 14, 14, 16, 12, 40]
+head = ["编号", "名称（繁）", "名称（简）", "摄", "备注"]
+widths = [10, 14, 14, 12, 44]
 set_widths(ws, widths)
 for i, h in enumerate(head, start=1):
     ws.cell(row=1, column=i, value=h)
@@ -618,8 +625,8 @@ for i, (trad, simp, she) in enumerate(MC_RHYMES_206):
     ws.cell(row=r, column=1, value=f"M{i + 1:03d}")
     ws.cell(row=r, column=2, value=trad)
     ws.cell(row=r, column=3, value=simp)
-    ws.cell(row=r, column=5, value=she)
-style_body(ws, 2, 1 + ROWS_05, len(head), input_cols={2, 3, 4, 5, 6}, wrap_cols={6}, center_cols={1})
+    ws.cell(row=r, column=4, value=she)
+style_body(ws, 2, 1 + ROWS_05, len(head), input_cols={2, 3, 4, 5}, wrap_cols={5}, center_cols={1, 4})
 for r in range(2, 2 + ROWS_05):
     ws.cell(row=r, column=1).fill = PatternFill("solid", fgColor=XL_LIGHT)
     ws.cell(row=r, column=1).number_format = "@"
@@ -628,12 +635,9 @@ add_comments(ws, 1, {
     1: "已按《广韵》206 韵预填 M001–M206，不要改。",
     2: "繁体韵目，已按 206 韵顺序填好（東、冬、鍾、江…）。跟你的底本对一遍，不一样就改。",
     3: "简体韵目，同上，已填好。",
-    4: ("这一韵的中古拼音写法，照你用的那套方案填，如 ung、iong、jwang。\n"
-        "整列空着也能用：中古音还能靠反切与原文串著录，不必等这一列填完才动工。\n"
-        "真要填，建议一次定一套方案填满——一半甲方案一半乙方案，拼出来的音没法比。"),
-    5: "已按 206 韵预填好（通摄、江摄…），跟底本对一遍即可。要改就从下拉里选。",
-    6: ("开合、等、同用独用的说明写这里（自由文本）。\n"
-        "注意：「开合」「等」「重纽」不是韵目的属性，是**每个字**的属性——\n"
+    4: "所属摄，已填好（通摄、江摄…），要改就从下拉里选。",
+    5: ("开合、等、同用独用的说明写这里（自由文本）。\n"
+        "注意：「开合」「等」「重纽」不是韵目的属性，是每个字的属性——\n"
         "东韵有一等也有三等、麻韵有二等也有三等、支脂祭真仙宵侵盐八韵还分重纽 A/B。\n"
         "给一个韵目填一个「等」，等于替它撒谎。这三项在录入时按字标，不在这张表。"),
 })
@@ -643,18 +647,18 @@ dv_grp5 = DataValidation(type="list", formula1=MC_RHYMES_LITERAL, allow_blank=Tr
                          showInputMessage=True, promptTitle="韵摄（十六攝）",
                          prompt="通、江、止、遇、蟹、臻、山、效、果、假、宕、梗、流、深、曾、咸（各加「摄」）")
 ws.add_data_validation(dv_grp5)
-dv_grp5.add(f"E2:E{1 + ROWS_05}")
+dv_grp5.add(f"D2:D{1 + ROWS_05}")
 
 ws.freeze_panes = "B2"
-ws.auto_filter.ref = f"A1:F{1 + ROWS_05}"
+ws.auto_filter.ref = f"A1:E{1 + ROWS_05}"
 
 # ============================================================
 # 08 中古音-调类
 # ============================================================
 ws = wb.create_sheet("08-中古音-调类")
 ws.sheet_properties.tabColor = xl_color("#7C9BC9")
-head = ["编号", "名称（繁）", "名称（简）", "中古拼音", "备注"]
-widths = [10, 14, 14, 16, 52]
+head = ["编号", "名称（繁）", "名称（简）", "备注"]
+widths = [10, 14, 14, 60]
 set_widths(ws, widths)
 for i, h in enumerate(head, start=1):
     ws.cell(row=1, column=i, value=h)
@@ -666,21 +670,20 @@ for i, (code, t) in enumerate(tones):
     ws.cell(row=r, column=1, value=code)
     ws.cell(row=r, column=2, value=t)
     ws.cell(row=r, column=3, value=t)
-style_body(ws, 2, 5, len(head), input_cols={2, 3, 4, 5}, wrap_cols={5}, center_cols={1})
+style_body(ws, 2, 5, len(head), input_cols={2, 3, 4}, wrap_cols={4}, center_cols={1})
 for r in range(2, 6):
     ws.cell(row=r, column=1).number_format = "@"
 
-ws.cell(row=2, column=5, value="名称已按学术通例填好。若你的底本分阴阳八声，那是现代音系的事（填 04-调类），中古音只有四声。中古拼音填这四声各自的写法，照同一套方案，如 ping / shang / qu / ru。")
-ws.merge_cells("E2:E5")
-ws.cell(row=2, column=5).alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+ws.cell(row=2, column=4, value="名称已按学术通例填好。若你的底本分阴阳八声，那是现代音系的事（填 04-调类），中古音只有四声。底本对这四声另有叫法（如「平声」「上声」）的，直接改名称列即可。")
+ws.merge_cells("D2:D5")
+ws.cell(row=2, column=4).alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
 ws.row_dimensions[2].height = 46
 
 add_comments(ws, 1, {
     1: "T1–T4，已填好，不要改。",
     2: "平、上、去、入。",
     3: "与繁体相同。",
-    4: "中古拼音：平上去入各自在这套方案里的写法。留空则中古音只能拼出声母韵母、不带调。",
-    5: "备注。",
+    4: "备注：底本对四声的别称、说明写这里。",
 })
 
 ws.freeze_panes = "B2"
@@ -745,11 +748,11 @@ style_header(ws, 1, len(head))
 groups = [
     ("ini_bang",   "声母组", "幫組", "帮组", "幫 滂 並 明（重唇）"),
     ("ini_fei",    "声母组", "非組", "非组", "非 敷 奉 微（轻唇）"),
-    ("ini_duan",   "声母组", "端組", "端组", "端 透 定 泥"),
+    ("ini_duan",   "声母组", "端組", "端组", "端 透 定 泥 來（半舌归此）"),
     ("ini_zhi",    "声母组", "知組", "知组", "知 徹 澄 娘"),
     ("ini_jing",   "声母组", "精組", "精组", "精 清 從 心 邪"),
     ("ini_zhuang", "声母组", "莊組", "庄组", "莊 初 崇 生 俟"),
-    ("ini_zhang",  "声母组", "章組", "章组", "章 昌 船 書 禪"),
+    ("ini_zhang",  "声母组", "章組", "章组", "章 昌 船 書 禪 日（半齒归此）"),
     ("ini_jian",   "声母组", "見組", "见组", "見 溪 羣 疑"),
     ("ini_ying",   "声母组", "影組", "影组", "影 曉 匣 喻"),
     ("fin_tong",   "韵摄",   "通攝", "通摄", "東 冬 鍾"),

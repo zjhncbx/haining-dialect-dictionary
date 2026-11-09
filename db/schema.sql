@@ -1,12 +1,12 @@
 -- =====================================================================
 -- 潮人语 · 方言辞典协作平台  schema.sql
 -- 目标库：PostgreSQL 16（需 pg_trgm；UNIQUE NULLS NOT DISTINCT 需 PG15+）
--- 对应文档：1.0需求说明书.md v1.35-draft
+-- 对应文档：1.0需求说明书.md v1.36-draft
 -- 用法：psql -v ON_ERROR_STOP=1 -d dict -f schema.sql
 --
 -- 【实测】
 --   2026-11-08 在 PostgreSQL 16.2（Windows x64，initdb --locale=C）上
---   整份脚本一次执行通过：300 余条语句、54 表、13 视图、40 个触发器
+--   整份脚本一次执行通过：317 条语句、54 表、13 视图、42 个触发器
 --   （11 个显式 + updated_at 批量挂的 29 个）、10 个函数、pg_trgm 已装。
 --   v1.28 的结构性改动：音频改多对多（dict_pron_audio）、新增中古音系
 --   两张表（dict_mc_phonology / dict_rhyme_book）、新增音频批次暂存两张表、
@@ -509,7 +509,11 @@ CREATE TABLE dict_region (
     region_name_t  text    NOT NULL,
     region_name_s  text    NOT NULL DEFAULT '',
     parent_id      bigint  REFERENCES dict_region(id),
-    region_level   int     NOT NULL CHECK (region_level >= 1),
+    -- 这一级「能挂什么」：只有 point 能挂读音。与深度无关。
+    region_kind    text    NOT NULL DEFAULT 'point'
+                   CHECK (region_kind IN ('point', 'county', 'group')),
+    -- 树有多深。由父链自动算，**不接受手填**（见 trg_region_depth）。
+    depth          int     NOT NULL DEFAULT 1 CHECK (depth >= 1),
     longitude      numeric(9, 6) CHECK (longitude BETWEEN -180 AND 180),
     latitude       numeric(9, 6) CHECK (latitude BETWEEN -90 AND 90),
     note           text,
@@ -517,12 +521,15 @@ CREATE TABLE dict_region (
     updated_at     timestamptz NOT NULL DEFAULT now(),
     created_by     bigint  REFERENCES dict_user(id)
 );
-COMMENT ON TABLE  dict_region IS '地域树。region_level：1＝读音变体层（村镇方言点）/ 2＝用字释义变体层（县级）/ 3 起只作分片归类';
+COMMENT ON TABLE  dict_region IS '地域树。两件事分开：region_kind 说这一级能挂什么（point＝方言点、county＝用字释义变体层、group＝纯分组），depth 说树有多深（1、2、3…不限）。**原来合成一列 region_level，把「3 级以上只作归类」写成了看起来「最多三层」**，而吴语→太湖片→海宁→硖石本来就是 4 层';
+COMMENT ON COLUMN dict_region.region_kind IS 'point＝读音变体层，读音/发音人/语料/示范音频只能挂这一档（trg_region_must_be_point 统一校验）；county＝用字释义相对上级有变体的那一层（如海宁），不挂读音；group＝只作分片归类（吴语、太湖片），什么都不挂。**与 depth 无关**：一个点挂在第 4 层照样是 point';
+COMMENT ON COLUMN dict_region.depth IS '树深度，根为 1。由 trg_region_depth 按 parent_id 自动维护，改挂上级会级联重算整棵子树。**不是手填项**：手填必错（插子节点时还不知道父节点的深度），而且改挂上级时旧值不会自动跟着变';
 COMMENT ON COLUMN dict_region.longitude IS '经度。原 Excel 经纬度填反了（经度 30、纬度 120）；有 CHECK 后反填会被库直接拒掉，不必靠人眼发现';
 COMMENT ON COLUMN dict_region.latitude IS '纬度。中国境内大致 18–54，若填成 120 说明两列写反了';
 
 CREATE INDEX idx_region_parent ON dict_region (dictionary_id, parent_id);
-CREATE INDEX idx_region_level  ON dict_region (dictionary_id, region_level);
+CREATE INDEX idx_region_kind   ON dict_region (dictionary_id, region_kind);
+CREATE INDEX idx_region_depth  ON dict_region (dictionary_id, depth);
 
 CREATE TABLE dict_picture (
     id                 bigserial PRIMARY KEY,
@@ -594,7 +601,7 @@ CREATE TABLE dict_speaker (
         CHECK (claim_status = 'unclaimed' OR user_id IS NOT NULL)
 );
 COMMENT ON TABLE  dict_speaker IS '发音人库，语料与示範音頻共用。与 dict_user 无强制关联：账号是账号，声音是声音（文档 §3.3）';
-COMMENT ON COLUMN dict_speaker.home_region_id IS '归属方言点（region_level=1），**必填**。语料采集同样要写：只知道年龄性别，没法判断这条语料该记在哪个点。示范音频在此基础上再比对一次——音频挂哪个点，就必须由归属该点的人念（4.2）';
+COMMENT ON COLUMN dict_speaker.home_region_id IS '归属方言点（region_kind=''point''），**必填**。语料采集同样要写：只知道年龄性别，没法判断这条语料该记在哪个点。示范音频在此基础上再比对一次——音频挂哪个点，就必须由归属该点的人念（4.2）';
 COMMENT ON COLUMN dict_speaker.consent_status IS 'signed 书面 / verbal 口头 / unknown 未取得。unknown 的人其录音不得作为示範音頻（4.2 触发器拦），但仍可作为语料保存（仅内部）';
 COMMENT ON COLUMN dict_speaker.is_active IS '不再使用此人材料时置 false，不删行——历史语料与音频还指着他，删了就成了无主录音';
 
@@ -1702,7 +1709,7 @@ CREATE TABLE dict_corpus (
 COMMENT ON TABLE  dict_corpus IS '语料。四件套：整段转写（繁简双份）+ 整段 IPA + 普通话译文 + 时间戳';
 COMMENT ON COLUMN dict_corpus.license_status IS 'signed 已签署 / verbal 口头同意 / unknown 不明。unknown 不得公开展示，仅内部可见（6.5.4）';
 COMMENT ON COLUMN dict_corpus.segments IS '分段结构。1.0 不做对齐编辑界面，只支持粘贴导入与按段查看（6.5.7）';
-COMMENT ON COLUMN dict_corpus.region_id IS '语料所属方言点（region_level=1），必填。采集时就得定下来：一条不知道是哪个点的录音，事后无法补判——听的人不是本地人，判不了';
+COMMENT ON COLUMN dict_corpus.region_id IS '语料所属方言点（region_kind=''point''），必填。采集时就得定下来：一条不知道是哪个点的录音，事后无法补判——听的人不是本地人，判不了';
 COMMENT ON COLUMN dict_corpus.speaker_id IS '发音人，指向共享发音人库（4.1）。本表只要求「有档案」，不要求这个人的归属点与本条语料一致——采集现场常有口音混杂的发音合作人（如本地人的外地配偶），如实记下比拒收有用；不一致由视图 v_corpus_speaker_region_mismatch 摊开可见';
 
 CREATE INDEX idx_corpus_region ON dict_corpus (dictionary_id, region_id);
@@ -2029,19 +2036,98 @@ CREATE TRIGGER trg_pron_region_recheck
 
 
 -- ---------------------------------------------------------------------
--- 「属于哪个方言点」这件事，只能填方言点（region_level = 1）
+-- 树深度由父链算出来，不接受手填
+--   手填必错，而且是那种当场看不出、事后才知道错的错：
+--     · 插子节点时，父节点的深度未必已经定下来（批量导入的顺序不保证）；
+--     · 改挂上级（把一个点从「许村」挪到「长安」名下）时，它的 depth 该变，
+--       它自己下面整棵子树的 depth 也都该变，手填的人只会改那一行。
+--   所以 BEFORE 里按 parent 算自己，AFTER 里级联重算子树。
+--
+--   防环放在 BEFORE：上级不能是自己、也不能是自己的后代。
+--   parent_id 只有外键，成环时外键一路都成立，insert 不报错，
+--   而任何依赖递归的查询（面包屑、按层统计、导出）都会挂死。
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION trg_region_depth() RETURNS trigger AS $$
+DECLARE
+    v_parent_depth int;
+BEGIN
+    IF NEW.parent_id IS NULL THEN
+        NEW.depth := 1;
+        RETURN NEW;
+    END IF;
+
+    IF NEW.id IS NOT NULL THEN
+        IF NEW.parent_id = NEW.id THEN
+            RAISE EXCEPTION '地域「%」的上级不能是自己', NEW.region_name_t;
+        END IF;
+        IF EXISTS (
+            WITH RECURSIVE up AS (
+                SELECT r.id, r.parent_id FROM dict_region r WHERE r.id = NEW.parent_id
+                UNION ALL
+                SELECT r.id, r.parent_id FROM dict_region r JOIN up ON r.id = up.parent_id
+            )
+            SELECT 1 FROM up WHERE id = NEW.id
+        ) THEN
+            RAISE EXCEPTION '不能把「%」挂到自己的后代「%」下面：地域树会成环',
+                NEW.region_name_t,
+                (SELECT region_name_t FROM dict_region WHERE id = NEW.parent_id);
+        END IF;
+    END IF;
+
+    SELECT depth INTO v_parent_depth FROM dict_region WHERE id = NEW.parent_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION '上级地域 id=% 不存在', NEW.parent_id;
+    END IF;
+    NEW.depth := v_parent_depth + 1;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_region_depth
+    BEFORE INSERT OR UPDATE OF parent_id ON dict_region
+    FOR EACH ROW EXECUTE FUNCTION trg_region_depth();
+
+CREATE OR REPLACE FUNCTION trg_region_depth_cascade() RETURNS trigger AS $$
+BEGIN
+    IF NEW.parent_id IS DISTINCT FROM OLD.parent_id THEN
+        WITH RECURSIVE sub AS (
+            SELECT id, parent_id, NEW.depth AS d FROM dict_region WHERE id = NEW.id
+            UNION ALL
+            SELECT r.id, r.parent_id, sub.d + 1
+            FROM dict_region r JOIN sub ON r.parent_id = sub.id
+        )
+        UPDATE dict_region r
+           SET depth = sub.d
+          FROM sub
+         WHERE r.id = sub.id
+           AND r.depth <> sub.d;
+    END IF;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_region_depth_cascade
+    AFTER UPDATE OF parent_id ON dict_region
+    FOR EACH ROW EXECUTE FUNCTION trg_region_depth_cascade();
+
+
+-- ---------------------------------------------------------------------
+-- 「属于哪个方言点」这件事，只能填方言点（region_kind = 'point'）
 --   四个地方要填点：音系行、拼写规则行、发音人的归属点、语料的所属点。
---   挂在县级（level 2）上不会报错，但 v_phonology_effective 只展开 level 1，
+--   挂在县级（county）上不会报错，但 v_phonology_effective 只展开 point，
 --   于是音系那几行永远不生效——写了等于没写，而且看不出来。
---   读音挂在 level 1（dict_pron.region_id），两边必须同一层，否则
+--   读音挂在 point（dict_pron.region_id），两边必须同一档，否则
 --   「这个点的音系」和「这个点的读音」永远对不上。
 --   发音人与语料同理：归属点填成县级，4.2 的「人 × 点」比对就永远不等，
---   而报错会说「两个点不一致」——查半天才发现是层级填错了。
+--   而报错会说「两个点不一致」——查半天才发现是类型填错了。
+--
+--   注意判的是 region_kind 而不是 depth：一个点可以在第 4 层（吴语→太湖片
+--   →海宁→硖石），它仍然是 point。深度与「能不能挂读音」是两件事。
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION trg_region_must_be_point() RETURNS trigger AS $$
 DECLARE
     v_region bigint;
-    v_level  int;
+    v_kind   text;
     v_col    text;
 BEGIN
     -- 列名不统一：音系/拼写/读音用 region_id，发音人用 home_region_id。
@@ -2057,9 +2143,10 @@ BEGIN
         RETURN NEW;          -- 只有音系与拼写规则有基准集行（region_id 为空＝全辞典基准）
     END IF;
 
-    SELECT region_level INTO v_level FROM dict_region WHERE id = v_region;
-    IF v_level IS DISTINCT FROM 1 THEN
-        RAISE EXCEPTION '% 的 % = % 不是方言点（region_level=%，应为 1）', TG_TABLE_NAME, v_col, v_region, v_level;
+    SELECT region_kind INTO v_kind FROM dict_region WHERE id = v_region;
+    IF v_kind IS DISTINCT FROM 'point' THEN
+        RAISE EXCEPTION '% 的 % = % 不是方言点（region_kind=%，应为 point）：读音、发音人、语料只能挂在方言点上',
+            TG_TABLE_NAME, v_col, v_region, v_kind;
     END IF;
     RETURN NEW;
 END;
@@ -2106,9 +2193,9 @@ BEGIN
     -- 所以层级检查本来排在后面；一条挂错层级的行会先撞上「基准集没有这一项」，
     -- 报错把人指向错误的方向（去补基准集），而真正的问题是层级填错。
     -- 这里前置一次同样的检查，纯粹为了让报错落在正确的因上。
-    PERFORM 1 FROM dict_region WHERE id = NEW.region_id AND region_level = 1;
+    PERFORM 1 FROM dict_region WHERE id = NEW.region_id AND region_kind = 'point';
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'region_id % 不是方言点（region_level 应为 1）：音系差异行只能挂在村镇方言点上，挂到县级永远不生效', NEW.region_id;
+        RAISE EXCEPTION 'region_id % 不是方言点（region_kind 应为 point）：音系差异行只能挂在方言点上，挂到县级或归类层永远不生效', NEW.region_id;
     END IF;
 
     PERFORM 1
@@ -2219,7 +2306,7 @@ SELECT
 FROM dict_phonology b
 JOIN dict_region r
   ON r.dictionary_id = b.dictionary_id
- AND r.region_level = 1
+ AND r.region_kind = 'point'
 LEFT JOIN dict_phonology o
   ON o.dictionary_id = b.dictionary_id
  AND o.region_id = r.id
@@ -2483,7 +2570,7 @@ SELECT
 FROM dict_character c
 JOIN dict_region r
   ON r.dictionary_id = c.dictionary_id
- AND r.region_level = 1
+ AND r.region_kind = 'point'
 WHERE NOT EXISTS (
         SELECT 1
         FROM dict_variant_reading vr

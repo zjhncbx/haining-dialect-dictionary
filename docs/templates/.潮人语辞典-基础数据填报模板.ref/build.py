@@ -192,8 +192,8 @@ r += 1
 rules = [
     "① 浅蓝底色的格子是要你填的，白底的是说明或已填好的，别改。中古音与韵书的编号（P07、M102、T1）已经给好，改名字可以，改编号不行——库里所有引用都认编号。",
     "② 不知道就留空，不要写「无」「?」「待定」。留空在库里是「还没查」，写了字就变成「查过、结论是没有」，两件事完全不同。",
-    "③ 方言点名称繁体、简体各填一遍。简体列可以跟繁体一样。层级填 1 表示这是真正的方言点（读音只能挂这一级）；2 是县级，3 及以上只作归类。",
-    "④ 「上级」填上一级的名称，要和 01 表里某一行的名称一字不差，否则挂不上。县级（海宁市）没有上级，留空。",
+    "③ 方言点名称繁体、简体各填一遍。类型三选一：方言点（读音、发音人、音频只能挂这一级）、县级（用字释义的变体层）、归类（只作分组）。层数不限——吴语→太湖片→海宁→硖石就是 4 层，层深列自动算给你看。",
+    "④ 「上级」填上一级的简体名，要和 01 表 C 列一字不差，否则挂不上（层深列会显示「上级没对上」并标红）。顶层（如「吴语」）留空。",
     "⑤ 现代音系不设「名称」：声母、韵母只填两样——拼音字母与 IPA（如 ts / tsʰ、aon / ɑ̃），这两样就足以认出是哪一项。调类填三样：调号（1、2、3…）、调名（陰平 / 阳平）、调值（44、24…）。调值只出现在调类上。",
     "⑥ 差异表只写两种「处理」：改写（拼音字母/调号不变，IPA 或调值不同）、缺席（这个点没有这一项）。跟基准完全一样的，这一行不用填——留空就是完全继承。本点音值只有一列「本点 IPA/调值」：声母、韵母填 IPA，调类填调值，拼音字母与调号跟基准一致、不重写。缺席行除了方言点、类别、音系项、处理，其余一律留空。",
     "⑦ 想给某个点加一项基准里没有的音——不行。先把它补进 02/03/04 基准表，再让别的点逐项标「缺席」。这是库里触发器的硬规则，绕不过去。",
@@ -277,49 +277,83 @@ ws.freeze_panes = "A3"
 # ============================================================
 ws = wb.create_sheet("01-方言点清单")
 ws.sheet_properties.tabColor = XL_PRIMARY
-head = ["序号", "名称（繁）", "名称（简）", "上级", "层级", "所属行政区", "经度", "纬度", "备注"]
-widths = [6, 18, 18, 16, 7, 18, 11, 11, 42]
+#   两件事分开：**层深**是树有多深（吴语→太湖片→海宁→硖石 是 4 层，层数不限），
+#   **类型**是这一级能挂什么（只有「方言点」能挂读音）。原来合成一列「层级」，
+#   于是「3 级以上只作归类」被读成「最多三层」——其实归类可以有任意多层。
+head = ["序号", "名称（繁）", "名称（简）", "上级", "类型", "层深（自动）", "所属行政区", "经度", "纬度", "备注"]
+widths = [6, 18, 18, 16, 11, 11, 18, 11, 11, 40]
 set_widths(ws, widths)
 for i, h in enumerate(head, start=1):
     ws.cell(row=1, column=i, value=h)
 style_header(ws, 1, len(head))
 
 ROWS_01 = 40
+LAST_01 = 1 + ROWS_01
 for r in range(2, 2 + ROWS_01):
     ws.cell(row=r, column=1, value=r - 1)
     ws.cell(row=r, column=1).alignment = Alignment(horizontal="center", vertical="center")
-style_body(ws, 2, 1 + ROWS_01, len(head), input_cols={2, 3, 4, 5, 6, 7, 8, 9}, wrap_cols={9}, center_cols={1, 5})
+style_body(ws, 2, LAST_01, len(head), input_cols={2, 3, 4, 5, 7, 8, 9, 10},
+           wrap_cols={10}, center_cols={1, 5, 6})
 for r in range(2, 2 + ROWS_01):
-    ws.cell(row=r, column=7).number_format = "0.000000"
     ws.cell(row=r, column=8).number_format = "0.000000"
+    ws.cell(row=r, column=9).number_format = "0.000000"
     ws.cell(row=r, column=1).number_format = "0"
+    # 层深：按「上级」递归算，灰底 = 不用填
+    c = ws.cell(row=r, column=6)
+    c.value = (f'=IF($D{r}="",1,'
+               f'IFERROR(VLOOKUP($D{r},$C$2:$F${LAST_01},4,FALSE)+1,"上级没对上"))')
+    c.number_format = "0"
+    c.font = Font(name=FONT_NAME, size=10.5, color=XL_GRAY)
+    c.fill = PatternFill("solid", fgColor=XL_LIGHT)
 
 add_comments(ws, 1, {
     2: "繁体名，如「硤石」。库里两条名称都存，显示时优先繁体。",
-    3: "简体名，如「硖石」。可跟繁体一样。",
-    4: "上一级名称，必须与 01 表中某行的名称完全一致。县级「海宁市」留空。",
-    5: "1 = 方言点（读音、发音人、音频只能挂这一级）\n2 = 县级（用字释义层）\n3 及以上 = 只作归类",
-    6: "行政区划归属，如「海宁市硖石街道」。仅作参考，不参与逻辑。",
-    7: "WGS84 十进制度，可空。填了以后地图上能定位。",
-    8: "WGS84 十进制度，可空。",
-    9: "口音特点、与邻点关系、资料来源等。宽列，随便写。",
+    3: "简体名，如「硖石」。可跟繁体一样。「上级」列要填这一列的名字，层深公式按它对。",
+    4: ("上一级的名称（填简体名，与 C 列一字不差），顶层留空。\n"
+        "例：吴语 ← 空；太湖片 ← 吴语；海宁 ← 太湖片；硖石 ← 海宁。\n"
+        "层数不限，四层五层都行；挂不上就是名称对不齐，看层深列是否显示「上级没对上」。"),
+    5: ("三选一，说的是「这一级能挂什么」，不是「第几层」：\n"
+        "方言点＝读音、发音人、语料、示范音频只能挂这一级；\n"
+        "县级＝用字释义相对全县有变体的那一层（如海宁），不挂读音；\n"
+        "归类＝只作分组（吴语、太湖片…），什么都不挂。"),
+    6: ("自动算的，不用填，也别删。＝上级层深 + 1，顶层为 1。\n"
+        "只是让你看清树有多深：吴语 1 → 太湖片 2 → 海宁 3 → 硖石 4。"),
+    7: "行政区划归属，如「海宁市硖石街道」。仅作参考，不参与逻辑。",
+    8: "WGS84 十进制度，可空。填了以后地图上能定位。",
+    9: "WGS84 十进制度，可空。",
+    10: "口音特点、与邻点关系、资料来源等。宽列，随便写。",
 })
 
-dv_level = DataValidation(type="list", formula1='"1,2,3"', allow_blank=True,
-                          showErrorMessage=True, errorTitle="层级只能填 1/2/3",
-                          error="1 = 方言点，2 = 县级，3 = 归类。不填的话默认按方言点处理。")
-ws.add_data_validation(dv_level)
-dv_level.add(f"E2:E{1 + ROWS_01}")
+dv_kind = DataValidation(type="list", formula1='"方言点,县级,归类"', allow_blank=True,
+                         showErrorMessage=True, errorTitle="类型只能三选一",
+                         error="方言点 = 能挂读音；县级 = 用字释义的变体层；归类 = 只作分组。不填按方言点处理。")
+ws.add_data_validation(dv_kind)
+dv_kind.add(f"E2:E{LAST_01}")
 
 dv_lon = DataValidation(type="decimal", operator="between", formula1="-180", formula2="180", allow_blank=True)
 dv_lat = DataValidation(type="decimal", operator="between", formula1="-90", formula2="90", allow_blank=True)
 ws.add_data_validation(dv_lon)
 ws.add_data_validation(dv_lat)
-dv_lon.add(f"G2:G{1 + ROWS_01}")
-dv_lat.add(f"H2:H{1 + ROWS_01}")
+dv_lon.add(f"H2:H{LAST_01}")
+dv_lat.add(f"I2:I{LAST_01}")
+
+# 归类层填了经纬度 → 淡黄（归类不定位；填了也无害，多半是填错行）
+ws.conditional_formatting.add(
+    f"H2:I{LAST_01}",
+    FormulaRule(formula=['AND($E2="归类",COUNTA($H2:$I2)>0)'],
+                fill=PatternFill("solid", fgColor=xl_color("#FFEB9C")),
+                font=Font(name=FONT_NAME, size=10.5, color=xl_color("#9C6500")), stopIfTrue=False),
+)
+# 没有上级却不是层深 1 → 多半是上级名写岔了（层深列显示「上级没对上」）
+ws.conditional_formatting.add(
+    f"F2:F{LAST_01}",
+    FormulaRule(formula=['$F2="上级没对上"'],
+                fill=PatternFill("solid", fgColor=XL_RED_BG),
+                font=Font(name=FONT_NAME, size=10.5, color=XL_RED_FG), stopIfTrue=False),
+)
 
 ws.freeze_panes = "B2"
-ws.auto_filter.ref = f"A1:I{1 + ROWS_01}"
+ws.auto_filter.ref = f"A1:J{LAST_01}"
 
 # ============================================================
 # 02 声母 / 03 韵母

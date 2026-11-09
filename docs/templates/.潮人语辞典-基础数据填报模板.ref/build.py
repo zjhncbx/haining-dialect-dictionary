@@ -487,7 +487,9 @@ for r in range(2, 2 + ROWS_05):
     ws.cell(row=r, column=1).number_format = "0"
 
 add_comments(ws, 1, {
-    2: "只填类型＝方言点的那些（硖石、盐官…），县级与归类不填。候选由本表 H 列从 01 表带过来；若下拉是空的，直接把名称打进来也行，这一列不校验。",
+    2: ("只填类型＝方言点的那些（硖石、盐官、长安…），县级与归类不填。\n"
+        "没有下拉：01 表随时会增删点，做死的列表只会骗人（删掉的点还留在里面）。\n"
+        "做法是从 01 表把名称（简）直接复制过来，再往下拉。填的名字在 01 里找不到会标黄。"),
     3: "声母 / 韵母 / 调类。",
     4: "要处理的那一项：声母韵母填拼音字母（如 tsh、ioq），调类填调号（如 8）。必须与 02/03/04 表里已有的写法一字不差。",
     5: "只写两种：\n改写＝拼音字母/调号一样，IPA 或调值不同；\n缺席＝这个点根本没有这一项。\n留空就是完全继承，不用写。",
@@ -495,27 +497,19 @@ add_comments(ws, 1, {
     7: "为什么不同、资料来源。",
 })
 
-# 下拉源放在本表最后一列（H），再把这一列隐藏。
-# 原因：数据验证直接引用别的 sheet（如 '01-方言点清单'!$B$2:$B$41），在部分版本的
-# Excel / WPS 里会被存成 x14 扩展格式，或者干脆失效——表现就是点开下拉是空的、
-# 或者压根没有箭头。同表引用的兼容性最好，所以用公式把 01 表的名称拉到 H 列，
-# 下拉只认 $H$2:$H$41。01 表改名改字，H 列会跟着变。
-AUX05_FIRST, AUX05_LAST = 2, 41
-ws.cell(row=1, column=8, value="（下拉源，勿改勿删）")
-ws.cell(row=1, column=8).font = Font(name=FONT_NAME, size=9, color=XL_GRAY)
-for r in range(AUX05_FIRST, AUX05_LAST + 1):
-    # 简体优先，简体空着就退回繁体，两列都空则留空（避免下拉里冒出一个 0）
-    ws.cell(row=r, column=8, value=(
-        f"=IF('01-方言点清单'!$C{r}<>\"\",'01-方言点清单'!$C{r},"
-        f"IF('01-方言点清单'!$B{r}<>\"\",'01-方言点清单'!$B{r},\"\"))"))
-    ws.cell(row=r, column=8).font = Font(name=FONT_NAME, size=9, color=XL_GRAY)
-ws.column_dimensions["H"].hidden = True
-
-dv_point = DataValidation(type="list", formula1=f"$H${AUX05_FIRST}:$H${AUX05_LAST}", allow_blank=True,
-                          showInputMessage=True, promptTitle="方言点",
-                          prompt="只填类型＝方言点的那些（硖石、盐官…）。下拉若是空的，直接打名称也行，不校验。")
-ws.add_data_validation(dv_point)
-dv_point.add(f"B2:B{1 + ROWS_05}")
+# 这一列不做下拉。试过三种：跨表引用（Excel 存成 x14 扩展，WPS 读不到）、
+# 本表隐藏列 + 公式（要软件肯重算，不算就是空的）、字面量写死（01 增删点之后
+# 不会跟着变，删掉的点还留在下拉里）。前两种不可靠，第三种会骗人。
+# 01 表是活的，唯一不会说谎的做法就是手填 + 事后校验，所以改成标黄提示：
+# 填的名字在 01 的名称（简）里找不到 → 淡黄，不拦。
+ws.conditional_formatting.add(
+    f"B2:B{1 + ROWS_05}",
+    FormulaRule(
+        formula=['AND($B2<>"",COUNTIF(\'01-方言点清单\'!$C$2:$C$41,$B2)=0)'],
+        fill=PatternFill("solid", fgColor=xl_color("#FFEB9C")),
+        font=Font(name=FONT_NAME, size=10.5, color=xl_color("#9C6500")),
+        stopIfTrue=False),
+)
 
 dv_type2 = DataValidation(type="list", formula1='"声母,韵母,调类"', allow_blank=True)
 dv_act = DataValidation(type="list", formula1='"改写,缺席"', allow_blank=True,

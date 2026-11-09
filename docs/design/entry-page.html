@@ -300,13 +300,12 @@
 <header class="topbar">
   <div class="topbar-in">
     <div class="brand">吴语方言辞典<span>/ 海宁卷</span></div>
-    <div class="search"><input type="text" placeholder="输入汉字、拼音、释义或 IPA…"></div>
-    <div class="tools">
+    <div class="search"><input id="q" type="text" placeholder="输入汉字、拼音、释义或 IPA…"></div>    <div class="tools">
       <div class="seg" id="tsSeg">
         <button class="on" data-mode="t">繁體</button>
         <button data-mode="s">简体</button>
       </div>
-      <button class="btn" id="mapBtn">显示字段映射</button>
+      <button class="btn" id="mapBtn" data-no-ui>显示字段映射</button>
       <button class="btn primary">编辑</button>
     </div>
   </div>
@@ -398,10 +397,10 @@
             <tr><th>方言点（1 级）</th><th>完整拼音</th><th>国际音标</th><th>音频</th><th>说明</th></tr>
           </thead>
           <tbody>
-            <tr data-pt="xs"><td>硖石</td><td class="full">ue5</td><td class="ipa">[ue˦˦˥]</td><td><span class="none-txt">暂无</span></td>
-              <td class="note"><span class="zh-t">與鹽官同讀 ue5。</span><span class="zh-s">与盐官同读 ue5。</span><span class="fmap">note_t / note_s</span></td></tr>
-            <tr data-pt="yg"><td>盐官</td><td class="full">ue5</td><td class="ipa">[ue˦˦˥]</td><td><span class="none-txt">暂无</span></td>
-              <td class="note"><span class="zh-t">與硤石同讀 ue5。</span><span class="zh-s">与硖石同读 ue5。</span></td></tr>
+            <tr data-pt="xs"><td>硖石</td><td class="full">ue5</td><td class="ipa">[ue⁴⁴⁵]</td><td><span class="none-txt">暂无</span></td>
+              <td class="note"><span class="fmap">note_t / note_s</span></td></tr>
+            <tr data-pt="yg"><td>盐官</td><td class="full">ue5</td><td class="ipa">[ue⁴⁴⁵]</td><td><span class="none-txt">暂无</span></td>
+              <td class="note"><span class="fmap">note_t / note_s</span></td></tr>
           </tbody>
         </table>
       </div>
@@ -410,10 +409,10 @@
         <table class="pron">
           <thead><tr><th>方言点（1 级）</th><th>完整拼音</th><th>国际音标</th><th>音频</th><th>说明</th></tr></thead>
           <tbody>
-            <tr data-pt="xs"><td>硖石</td><td class="full">i5</td><td class="ipa">[i˦˦˥]</td><td><span class="none-txt">暂无</span></td>
-              <td class="note"><span class="zh-t">無介音，直接讀 i。</span><span class="zh-s">无介音，直接读 i。</span></td></tr>
-            <tr data-pt="yg"><td>盐官</td><td class="full">iu5</td><td class="ipa">[iu˦˦˥]</td><td><span class="none-txt">暂无</span></td>
-              <td class="note"><span class="zh-t">帶介音 i-，與硤石的白讀不同。</span><span class="zh-s">带介音 i-，与硖石的白读不同。</span></td></tr>
+            <tr data-pt="xs"><td>硖石</td><td class="full">i5</td><td class="ipa">[i⁴⁴⁵]</td><td><span class="none-txt">暂无</span></td>
+              <td class="note"><span class="fmap">note_t / note_s</span></td></tr>
+            <tr data-pt="yg"><td>盐官</td><td class="full">iu5</td><td class="ipa">[y⁴⁴⁵]</td><td><span class="none-txt">暂无</span></td>
+              <td class="note"><span class="fmap">note_t / note_s</span></td></tr>
           </tbody>
         </table>
       </div>
@@ -483,7 +482,7 @@
       <div class="sub" id="sub-sense">
         <div class="sub-h">
           <span class="ttl">释义</span>
-          <span class="sct" id="senseCnt">2 个义项</span>
+          <span class="sct" id="senseCnt" data-no-ui>2 个义项</span>
           <button class="fold" data-sub="sub-sense">收起</button>
         </div>
         <div class="sub-b">
@@ -510,7 +509,7 @@
               <span class="ex-tag">当代</span>
               <span class="fmap">sentence_main_t·s · sentence_type</span>
             </div>
-            <div class="ex-l2">喂养。<span class="fmap">explaination_t / _s</span></div>
+            <div class="ex-l2"><span class="zh-t">餵養。</span><span class="zh-s">喂养。</span><span class="fmap">explaination_t / _s</span></div>
           </div>
         </div>
 
@@ -550,7 +549,7 @@
                 <span class="gz zh-s">介大个人，还要～来喫。</span>
                 <span class="ex-tag">当代</span>
               </div>
-              <div class="ex-l2">这么大个人，吃饭还要别人喂。<span class="fmap">explaination_t / _s</span></div>
+              <div class="ex-l2"><span class="zh-t">這麼大個人，喫飯還要別人喂。</span><span class="zh-s">这么大个人，吃饭还要别人喂。</span><span class="fmap">explaination_t / _s</span></div>
             </div>
           </div>
           <div class="vulgar">
@@ -578,7 +577,7 @@
                 <span class="gz zh-s">～蚕。</span>
                 <span class="ex-tag">当代</span>
               </div>
-              <div class="ex-l2">养蚕。</div>
+              <div class="ex-l2"><span class="zh-t">養蠶。</span><span class="zh-s">养蚕。</span></div>
             </div>
           </div>
           <div class="vulgar">
@@ -661,9 +660,9 @@
       <div class="rel">
         <a href="#"><span class="g">餧</span> 异体字</a>
         <a href="#"><span class="g">餵</span> 异体字</a>
-        <a href="#"><span class="g">喂飯</span></a>
+        <a href="#"><span class="g zh-t">喂飯</span><span class="g zh-s">喂饭</span></a>
         <a href="#"><span class="g">喂奶</span></a>
-        <a href="#"><span class="g">喂養</span></a>
+        <a href="#"><span class="g zh-t">喂養</span><span class="g zh-s">喂养</span></a>
       </div>
     </div>
 
@@ -697,19 +696,136 @@
 </div>
 
 <script>
+// ===== 界面文案随繁简切换 =====
+// 语料（释义、例句、译文、注释）走 .zh-t / .zh-s 两套文本，CSS 直接切。
+// 界面文案没有两套：地名、栏目名、表头、按钮都只有一份，靠这张词表在两种模式间转。
+// 原文缓存在 uiNodes 里，每次从原文重新转，避免反复替换叠字。
+var UI_PAIRS = [
+  ['字表归属、普通话释义仅在编辑态显示，供校对参考','字表歸屬、普通話釋義僅在編輯態顯示，供校對參考'],
+  ['先选异读，再读读音、看分布、读义项','先選異讀，再讀讀音、看分布、讀義項'],
+  ['行 = 方言点（1 级地域）· 完整拼音含声调','行 = 方言點（1 級地域）· 完整拼音含聲調'],
+  ['标签随当前异读切换 · 悬停表格行可高亮对应点','標籤隨當前異讀切換 · 懸停表格行可高亮對應點'],
+  ['本条目只有硖石、盐官两点有读音，其余点不占位','本條目只有硤石、鹽官兩點有讀音，其餘點不佔位'],
+  ['2 个异读 · 4 条读音 · 2 个方言点','2 個異讀 · 4 條讀音 · 2 個方言點'],
+  ['异读 2 新增 2 个方言点','異讀 2 新增 2 個方言點'],
+  ['由「一级字表」导入','由「一級字表」導入'],
+  ['喂食场景（待补）。','餵食場景（待補）。'],
+  ['读音与释义','讀音與釋義'],
+  ['中古音韵','中古音韻'],
+  ['普通话读音','普通話讀音'],
+  ['同形字序号','同形字序號'],
+  ['国际音标','國際音標'],
+  ['方言点分布','方言點分布'],
+  ['方言点','方言點'],
+  ['读音表','讀音表'],
+  ['当前地域','當前地域'],
+  ['切换地域','切換地域'],
+  ['版本与审核','版本與審核'],
+  ['当前版本','當前版本'],
+  ['审核通过','審核通過'],
+  ['审核员','審核員'],
+  ['审核人','審核人'],
+  ['编辑员','編輯員'],
+  ['查看差异','查看差異'],
+  ['历史版本','歷史版本'],
+  ['贡献记录','貢獻記錄'],
+  ['补充白读','補充白讀'],
+  ['新建条目','新建條目'],
+  ['异读说明','異讀說明'],
+  ['释义序号','釋義序號'],
+  ['一级字表','一級字表'],
+  ['繁简同形','繁簡同形'],
+  ['已通过','已通過'],
+  ['显示字段映射','顯示字段映射'],
+  ['简体','簡體'],
+  ['编辑','編輯'],
+  ['首页','首頁'],
+  ['释义','釋義'],
+  ['义项','義項'],
+  ['动词','動詞'],
+  ['名词','名詞'],
+  ['量词','量詞'],
+  ['异读','異讀'],
+  ['文读','文讀'],
+  ['白读','白讀'],
+  ['旁读','旁讀'],
+  ['惯读','慣讀'],
+  ['单字','單字'],
+  ['异体字','異體字'],
+  ['音频','音頻'],
+  ['说明','說明'],
+  ['暂无','暫無'],
+  ['配图','配圖'],
+  ['当代','當代'],
+  ['导入','導入'],
+  ['辞典','辭典'],
+  ['更新于','更新於'],
+  ['海宁','海寧'],
+  ['吴语','吳語'],
+  ['硖石','硤石'],
+  ['盐官','鹽官'],
+  ['长安','長安'],
+  ['钱塘江','錢塘江'],
+  ['陈','陳']
+];
+var UI_MAP = {};
+UI_PAIRS.forEach(function(p){ if (p[0] !== p[1]) UI_MAP[p[0]] = p[1]; });
+var UI_KEYS = Object.keys(UI_MAP).sort(function(a,b){ return b.length - a.length; });
+function toTrad(s){
+  for (var i=0;i<UI_KEYS.length;i++){
+    var k = UI_KEYS[i];
+    if (s.indexOf(k) !== -1) s = s.split(k).join(UI_MAP[k]);
+  }
+  return s;
+}
+
+var uiNodes = [];
+(function collectUI(){
+  var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: function(n){
+      for (var p = n.parentElement; p; p = p.parentElement){
+        if (p.tagName === 'SCRIPT' || p.tagName === 'STYLE') return NodeFilter.FILTER_REJECT;
+        if (p.hasAttribute && p.hasAttribute('data-no-ui')) return NodeFilter.FILTER_REJECT;
+        var c = p.classList;
+        if (c && (c.contains('zh-t') || c.contains('zh-s') || c.contains('mapsec') ||
+                  c.contains('demo-bar') || c.contains('fmap'))) return NodeFilter.FILTER_REJECT;
+      }
+      return NodeFilter.FILTER_ACCEPT;
+    }
+  });
+  var n; while ((n = walker.nextNode())){ if (n.nodeValue.trim()) uiNodes.push([n, n.nodeValue]); }
+})();
+
+function isS(){ return document.body.classList.contains('mode-s'); }
+function applyUI(trad){
+  uiNodes.forEach(function(p){ p[0].nodeValue = trad ? toTrad(p[1]) : p[1]; });
+  document.getElementById('q').placeholder = trad
+    ? '輸入漢字、拼音、釋義或 IPA…'
+    : '输入汉字、拼音、释义或 IPA…';
+}
+
   document.getElementById('tsSeg').addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b) return;
     this.querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); });
     b.classList.add('on');
     var s = b.dataset.mode === 's';
     document.body.classList.toggle('mode-s', s);
+    applyUI(!s);          // 界面文案、地名、栏目名跟着换
+    setMapLabel();
+    var cur = document.querySelector('#tabs .tab.on');
+    if (cur) syncSense(cur.dataset.panel);
   });
 
   var mapBtn = document.getElementById('mapBtn');
+  function setMapLabel(){
+    var on = document.body.classList.contains('map');
+    mapBtn.textContent = on ? (isS() ? '隐藏字段映射' : '隱藏字段映射')
+                            : (isS() ? '显示字段映射' : '顯示字段映射');
+  }
   mapBtn.addEventListener('click', function(){
     var on = document.body.classList.toggle('map');
     mapBtn.classList.toggle('on', on);
-    mapBtn.textContent = on ? '隐藏字段映射' : '显示字段映射';
+    setMapLabel();
   });
 
   // 地图标签随异读切换
@@ -744,7 +860,7 @@
     var s = SENSE[panel]; if(!s) return;
     ['m1','m2'].forEach(function(id){ document.getElementById(id).hidden = true; });
     document.getElementById(s.id).hidden = false;
-    document.getElementById('senseCnt').textContent = s.n + ' 个义项';
+    document.getElementById('senseCnt').textContent = s.n + (isS() ? ' 个义项' : ' 個義項');
   }
 
   document.getElementById('tabs').addEventListener('click', function(e){
@@ -776,6 +892,11 @@
     g.addEventListener('mouseenter', function(){ hlPoint(g.id.replace('pt-', ''), true); });
     g.addEventListener('mouseleave', function(){ hlPoint(g.id.replace('pt-', ''), false); });
   });
+
+  // 默认繁体模式：语料本来就取 _t，界面的地名/栏目名/表头也一起转过去
+  applyUI(true);
+  setMapLabel();
+  syncSense('p1');
 </script>
 </body>
 </html>

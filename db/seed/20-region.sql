@@ -27,21 +27,23 @@
 --   同一行政区里可能分几个点，不同行政区也可能并成一个点，只能人来定。
 --   下方列出的镇/街道是行政区划，不是方言点清单——未经确认不要直接启用。
 --
---   待确认后，把注释里的 INSERT 取消注释、按真实清单改写再执行。
+--   真实清单在填报表 01 里填，用 `python db/import.py 填报.xlsx --apply` 灌库。
 -- ============================================================
 
 BEGIN;
 
 -- ---------- 第一步：用字释义层（county） ----------
 -- 只有一个县级单位时也必须建，因为它是方言点的父节点。
-INSERT INTO dict_region (dictionary_id, region_name_t, region_name_s, parent_id, region_kind, note)
-SELECT d.id, '海宁市', '海宁市', NULL, 'county', '县级：用字释义变体层，不作读音点'
-FROM dict_dictionary d
-WHERE d.slug = 'haining'
-  AND NOT EXISTS (
-      SELECT 1 FROM dict_region r
-      WHERE r.dictionary_id = d.id AND r.region_name_t = '海宁市'
-  );
+-- **但本文件不建它**：地域树以填报表 01 为唯一入口，由 db/import.py 灌库。
+-- 这里留过一条启用的「海宁市」示例，结果与 01 表里的「海宁」并排成了两个县级节点
+-- （一个 depth 1、一个 depth 3），页面上看不出错，统计口径却是坏的。
+-- 教训：同一份数据只能有一个入口，示例行不能是「启用」状态。
+--
+-- 需要手工建时照这个格式写：
+-- INSERT INTO dict_region (dictionary_id, region_name_t, region_name_s, parent_id, region_kind, note)
+-- SELECT d.id, '海宁市', '海宁市', NULL, 'county', '县级：用字释义变体层，不作读音点'
+-- FROM dict_dictionary d
+-- WHERE d.slug = 'haining';
 
 -- ---------- 第二步：方言点（point） ----------
 -- 模板：parent_id 取上面那个县级行；经纬度可空，填了就按 WGS84 十进制度。

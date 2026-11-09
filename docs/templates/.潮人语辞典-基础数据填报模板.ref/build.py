@@ -2,6 +2,7 @@
 """生成《潮人语辞典 · 基础数据填报模板》工作簿。"""
 import math
 import os
+import sys
 
 try:
     import openpyxl
@@ -16,6 +17,8 @@ from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
+
+from mc_rhymes import MC_RHYMES_206
 
 
 def xl_color(css_hex: str) -> str:
@@ -593,7 +596,13 @@ ws.auto_filter.ref = f"A1:F{1 + ROWS_04}"
 
 # ============================================================
 # 07 中古音-韵母
+#   206 韵的韵目名与所属摄都已预填：这是《广韵》的固定框架，全世界的表都一样，
+#   让人从零写 206 行纯属白费力气。要改就改，核对一遍比抄一遍快得多。
 # ============================================================
+# (繁体韵目, 简体韵目, 十六摄之一) —— 顺序即《广韵》206 韵次序，编号 M001–M206
+# 206 韵数据在 mc_rhymes.py（与 backfill.py 共用）
+assert len(MC_RHYMES_206) == 206, f"206 韵表长度不对：{len(MC_RHYMES_206)}"
+
 ws = wb.create_sheet("07-中古音-韵母")
 ws.sheet_properties.tabColor = xl_color("#7C9BC9")
 head = ["编号", "名称（繁）", "名称（简）", "中古拼音", "摄", "备注"]
@@ -604,20 +613,29 @@ for i, h in enumerate(head, start=1):
 style_header(ws, 1, len(head))
 
 ROWS_05 = 206
-for r in range(2, 2 + ROWS_05):
-    ws.cell(row=r, column=1, value=f"M{r - 1:03d}")
+for i, (trad, simp, she) in enumerate(MC_RHYMES_206):
+    r = 2 + i
+    ws.cell(row=r, column=1, value=f"M{i + 1:03d}")
+    ws.cell(row=r, column=2, value=trad)
+    ws.cell(row=r, column=3, value=simp)
+    ws.cell(row=r, column=5, value=she)
 style_body(ws, 2, 1 + ROWS_05, len(head), input_cols={2, 3, 4, 5, 6}, wrap_cols={6}, center_cols={1})
 for r in range(2, 2 + ROWS_05):
     ws.cell(row=r, column=1).fill = PatternFill("solid", fgColor=XL_LIGHT)
     ws.cell(row=r, column=1).number_format = "@"
 
 add_comments(ws, 1, {
-    1: "已按 206 韵预填 M001–M206，不要改。照底本顺序往下填韵目名即可。",
-    2: "繁体韵目，如「東」「冬」「鍾」「江」。",
-    3: "简体韵目，如「东」「冬」「钟」「江」。",
-    4: "这一韵的中古拼音写法，照你用的那套方案填，如 ung、iong、jwang。三类合起来能拼出中古音；没把握就留空。",
-    5: "从下拉里选摄名（十六摄）。名字只在「10-中古音分组」里维护，这里只选不写。",
-    6: "开合、等、同用独用等说明，写这里。",
+    1: "已按《广韵》206 韵预填 M001–M206，不要改。",
+    2: "繁体韵目，已按 206 韵顺序填好（東、冬、鍾、江…）。跟你的底本对一遍，不一样就改。",
+    3: "简体韵目，同上，已填好。",
+    4: ("这一韵的中古拼音写法，照你用的那套方案填，如 ung、iong、jwang。\n"
+        "整列空着也能用：中古音还能靠反切与原文串著录，不必等这一列填完才动工。\n"
+        "真要填，建议一次定一套方案填满——一半甲方案一半乙方案，拼出来的音没法比。"),
+    5: "已按 206 韵预填好（通摄、江摄…），跟底本对一遍即可。要改就从下拉里选。",
+    6: ("开合、等、同用独用的说明写这里（自由文本）。\n"
+        "注意：「开合」「等」「重纽」不是韵目的属性，是**每个字**的属性——\n"
+        "东韵有一等也有三等、麻韵有二等也有三等、支脂祭真仙宵侵盐八韵还分重纽 A/B。\n"
+        "给一个韵目填一个「等」，等于替它撒谎。这三项在录入时按字标，不在这张表。"),
 })
 
 # 候选固定为九組 / 十六攝，直接写字面量列表，不引用任何单元格，也不依赖重算。

@@ -46,3 +46,6 @@ pgdata/
 
 # 模板生成时的临时副本（原文件被 Excel/预览占用时落这个名）
 docs/templates/*-v2.xlsx
+# 填报副本与迭代过程中生成的版本文件（含个人数据，不进版本库）
+docs/templates/*-测试填报*.xlsx
+docs/templates/*-v[0-9].xlsx

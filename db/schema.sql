@@ -1260,9 +1260,10 @@ CREATE TABLE dict_char_mc (
     mc_final_id    bigint  REFERENCES dict_mc_phonology(id),
     mc_tone_id     bigint  REFERENCES dict_mc_phonology(id),
 
-    she            text,                     -- 摄（1.0 不填，留列；需要时从 mc_final.parent_code 取）
-    kaihe          text,                     -- 开合（1.0 不填，留列）
-    deng           text,                     -- 等（1.0 不填，留列）
+    she            text,                     -- 摄（一般留空：从 mc_final 所属攝取即可）
+    kaihe          text CHECK (kaihe IN ('open', 'closed')),   -- 呼：open 开口 / closed 合口
+    deng           smallint CHECK (deng BETWEEN 1 AND 4),      -- 等：1–4
+    chongniu       text CHECK (chongniu IN ('A', 'B')),        -- 重纽：A＝重纽四等，B＝重纽三等；非重纽韵留空
 
     from_char_id   bigint  REFERENCES dict_character(id),   -- 「（倉）」的倉，可点进字条
     from_char_text text,                                    -- 该字尚未建条时的退路
@@ -1289,6 +1290,9 @@ COMMENT ON COLUMN dict_char_mc.mc_tone_id IS '中古调类（平 / 上 / 去 / �
 COMMENT ON COLUMN dict_char_mc.rhyme_scheme IS 'guangyun 广韵 206 韵 / pingshui 平水 106 韵。跟着 rhyme_book_id 走，不由编辑另选：「平唐」是广韵韵目，两套混用会让按韵检索直接出错';
 COMMENT ON COLUMN dict_char_mc.raw_text IS '编辑者写了什么就存什么。自动拼装只是 display_text 的兜底，不能反过来覆盖原文';
 COMMENT ON COLUMN dict_char_mc.from_char_id IS '取音所依据的字，不等于「古字」字段：取音字有时是异体字或同源字而非古字，所以单独存';
+COMMENT ON COLUMN dict_char_mc.kaihe IS '呼（开合）：open 开口 / closed 合口。**必须存在字这一层，不能存到韵目上**——同一个韵里开合常常两收（支韵有开口字也有合口字）。空＝尚未标，不等于「无」';
+COMMENT ON COLUMN dict_char_mc.deng IS '等：1 / 2 / 3 / 4。同样属于字，不属于韵目：东韵有一等（東）也有三等（中），麻韵有二等（麻）也有三等（遮）。给一个韵目只填一个「等」，等于替它撒谎';
+COMMENT ON COLUMN dict_char_mc.chongniu IS '重纽：A＝重纽四等（如支韵「卑」），B＝重纽三等（如支韵「陂」）。只在支脂祭真仙宵侵盐八个重纽韵里出现，其余韵留空。它决定同韵同声母的两类字该不该合并（v_homoform_suspect 的判据要看它）';
 
 -- 一个词只有一个中古音（又音按同形字另立字条）。约束写在库里：
 -- 从导入脚本、批量 SQL、并发保存进来的第二条，一律拒掉。

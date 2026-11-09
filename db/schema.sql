@@ -980,7 +980,7 @@ COMMENT ON COLUMN dict_pron.source_type IS '这条念法的凭据类型：docume
 
 CREATE INDEX idx_pron_variant ON dict_pron (variant_reading_id);
 CREATE INDEX idx_pron_region  ON dict_pron (dictionary_id, region_id);
--- 拼音检索：roman_complete 与 roman_no_tone 双列 + trgm（文档 §7.1 第 6 条）
+-- 拼音检索：roman_complete 与 roman_no_tone 双列 + trgm（文档 §7.2.2 第 6 条）
 CREATE INDEX idx_pron_roman_trgm ON dict_pron USING gin (roman_no_tone gin_trgm_ops);
 
 
@@ -2823,7 +2823,7 @@ COMMENT ON VIEW v_pron_source_gap IS '读音行「说了来源、却没有那个
 
 
 -- =====================================================================
--- 统计：9 张原有表（全部按 §7.1 的 18 处修正重建）
+-- 统计：9 张原有表（已按 1.0 结构重建，与 db/schema.sql 一致）
 --      + 45 张新增表 = 54 张表
 --      + 13 个视图（音系合并与校对 4 个、条目摘要 1 个、中古音校对 1 个、
 --        发音人 3 个、语料点校对 1 个、释义必填性 1 个、同形嫌疑 1 个、

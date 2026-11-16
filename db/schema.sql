@@ -6,7 +6,7 @@
 --
 -- 【实测】
 --   2026-11-09 在 PostgreSQL 16.2（Windows x64，initdb --locale=C）上
---   整份脚本在干净库一次执行通过：54 表、13 视图、43 个触发器
+--   整份脚本在干净库一次执行通过：55 表、13 视图、43 个触发器
 --   （11 个显式 + updated_at 批量挂的 29 个）、10 个函数、pg_trgm 已装。
 --   语句总数不在文档里标——按分号数会受函数体影响，口径对不上；以表/视图/触发器数为准。
 --   v1.28 的结构性改动：音频改多对多（dict_pron_audio）、新增中古音系
@@ -822,9 +822,9 @@ COMMENT ON TABLE  dict_character IS '条目：全部条目共表，靠 character
 COMMENT ON COLUMN dict_character.character_type IS 'single 单字 / multi 多字（含成语、惯用语、歇后语）。**只有两档**：熟语在结构上就是多字，靠 section_name 分栏目；整句谚语进例句或语料，不是条目。**建条目时定下，之后不改**，录错请删除重录';
 COMMENT ON COLUMN dict_character.section_name IS '栏目：一级字表 / 二级字表 / 词表 / 熟语表…。这是**编排**属性，与 character_type 的**结构**属性分开：熟语所以是熟语，是因为它在熟语表里，不是因为它有个 phrase 类型';
 COMMENT ON COLUMN dict_character.standard_character_t IS '字头固定繁体为显示主形，简体并列显示（不参与繁简切换）';
-COMMENT ON COLUMN dict_character.homoform_order IS '同形字/同形词序号。只在本辞典内有效，不跨辞典对齐。**按 char_key（繁体字头组）编号，不管简体**——繁体正字相同的一组内连续（夥[1]、夥[2]）；繁体正字不同的（發/髮、臺/檯/颱）各自从 1 起，互不连续；简体视图不另行编号，靠括注繁体正字区分。**分合判据两类不同**：单字分条只有三种情况（① 字形即繁体正字不同；② 字形相同而中古音不同；③ 字形相同且中古音相同而简化字或异体字不同），多字看读音是否别义——见文档 §7.5.1 与视图 v_homoform_suspect';
+COMMENT ON COLUMN dict_character.homoform_order IS '同形字/同形词序号。只在本辞典内有效，不跨辞典对齐。**按 char_key（繁体字头组）编号，不管简体**——繁体正字相同的一组内连续（夥[1]、夥[2]）；繁体正字不同的（發/髮、臺/檯/颱）各自从 1 起，互不连续；简体视图不另行编号，字头照繁体本位显示「髮（发）」「發（发）」。**分合判据两类不同**：单字分条四种情况（① 字形即繁体正字不同；② 字形相同而中古音不同；③ 字形相同且中古音相同而简化字或异体字不同——这三条按顺序比；④ 借用字额外单立），多字看读音是否别义——见文档 §7.5.1 与视图 v_homoform_suspect';
 COMMENT ON COLUMN dict_character.char_key IS '跨辞典对齐键，保存时由应用层算：OpenCC t2hn 归整为修订版大陆标准繁体 → dict_char_key() → 去空白。**标点保留**——熟语里的逗号是内容不是噪声；宽度差异（全角/半角）不算差异。对照查询只认这一列。注意 t2hn 会让「个/個/箇」三分（个＝助词、個＝量词名词、箇＝指示代词），这是用字约定不是 bug，跨辞典遇到时走 dict_character_alias';
-COMMENT ON COLUMN dict_character.char_key_s IS '简体形归一键：char_key 经 OpenCC hn2s 转简后再走 dict_char_key()。用途只有一个——把「读者看到的同一个字头」聚起来：发（發）与发（髮）char_key 不同、char_key_s 相同，页面显示「同字头另有 N 条」。**同形序号不按这一列编**（见 homoform_order 注），跨辞典对齐**不用**这一列';
+COMMENT ON COLUMN dict_character.char_key_s IS '简体形归一键：char_key 经 OpenCC hn2s 转简后再走 dict_char_key()。用途——同字头聚合、按简体输入检索时归组，页面显示「同字头另有 N 条」。**本辞典繁体本位**：即便在简体视图，字头也显示「髮（发）」「發（发）」，繁体主字在前、简体括注在后。**同形序号不按这一列编**（见 homoform_order 注），跨辞典对齐**不用**这一列';
 COMMENT ON COLUMN dict_character.char_origin_type IS 'benzi 本字 / borrowed 借用字（两档，不设「当代惯用字」）';
 COMMENT ON COLUMN dict_character.borrow_method IS '借用必填：phonetic 假借 / phono_semantic 形声 / semantic_reading 训读。它决定中古音能否用于同源比较';
 COMMENT ON COLUMN dict_character.borrow_note IS '选填：为什么挑这个字（意义有联系 / 当下多见 / 两者兼有）。为空时审核台标黄提示，不阻断';
@@ -864,7 +864,7 @@ CREATE TRIGGER trg_character_unicode
 CREATE UNIQUE INDEX uq_character_key ON dict_character (dictionary_id, char_key, homoform_order);
 -- 序号只按 char_key（繁体字头）编，简体不另设唯一约束：臺/檯/颱 三条
 -- char_key_s 都是「台」、序号都是 1，简体视角的唯一性在新编号方案下不成立，
--- 也不需要——简体视图靠括注繁体正字区分（发（發）／发（髮））。
+-- 也不需要——简体视图也按繁体本位显示「髮（发）」「發（发）」，简体只是括注。
 
 -- 检索：字头（繁/简）、拼音、释义走不同索引
 CREATE INDEX idx_character_t_trgm ON dict_character USING gin (standard_character_t gin_trgm_ops);
@@ -1736,11 +1736,13 @@ CREATE TABLE dict_citation (
                    CHECK (quote_type IN ('direct', 'cross_reference', 'disputed')),
     excerpt_t      text,
     excerpt_s      text,
+    note           text,
     sort_order     int     NOT NULL DEFAULT 0,
     created_at     timestamptz NOT NULL DEFAULT now(),
     created_by     bigint  REFERENCES dict_user(id)
 );
-COMMENT ON TABLE  dict_citation IS '文献引用。target_type 区分引用落在哪一类对象上；**读音（pron）也在这张表**——读音的书证按页定位。语料不出处在这里（见 dict_pron_corpus），两者可以同时存在。「同一事实引两部文献、页码不同」就插两行，按 sort_order 排列';
+COMMENT ON TABLE  dict_citation IS '文献引用。target_type 区分引用落在哪一类对象上；**读音（pron）也在这张表**——读音的书证按页定位。语料不出处在这里（见 dict_pron_corpus），两者可以同时存在。「同一事实引两部文献、页码不同」就插两行，按 sort_order 排列。图片附件见 dict_source_attachment';
+COMMENT ON COLUMN dict_citation.note IS '编辑者文字注释：引这条书证时想说的内部备注——版本取舍、疑误、田野背景。与 excerpt_t/excerpt_s 不同：excerpt 是原文摘录，note 是编辑者自己的话。**内部可见**：公开页是否显示跟随该引用的授权级别（L1/L2/L3）';
 COMMENT ON COLUMN dict_citation.quote_type IS 'direct 直接引用 / cross_reference 参校 / disputed 存疑待证（6.4.3）';
 
 CREATE INDEX idx_citation_target   ON dict_citation (target_type, target_id);
@@ -1848,6 +1850,32 @@ CREATE INDEX ix_pron_corpus_corpus ON dict_pron_corpus (corpus_id);
 COMMENT ON TABLE  dict_pron_corpus IS '读音行 ↔ 语料：这一条念法的**直接书证**。与 dict_corpus_character（条目 ↔ 语料，「这段录音里提到了这个词」）分工不同：那里是提及，这里是证据。带毫秒区间，因为语料的定位单位是时间，不是页码';
 COMMENT ON COLUMN dict_pron_corpus.time_start_ms IS '词起始毫秒。空＝整段都是。起止都不填也允许（先挂上去、回头再标），此时界面显示「整段」，不猜时间';
 COMMENT ON COLUMN dict_pron_corpus.is_primary IS '首选书证。条目页读音旁直接显示「据 2019 硖石录音 3:12」这一条，其余收在展开里。至多一条（部分唯一索引）';
+
+-- 凭据附件：编辑者在引用上上传的图片——书影、扫描页、田野笔记照片。
+-- 为什么一张表挂两种引用：文献引用（dict_citation）与语料引用（dict_pron_corpus）
+-- 都可能要传图，附件结构一样（文件 + 图注），合一张省两张；
+-- target_type 区分指向，检索走 (target_type, target_id)。
+-- 文字注释不在这张表——注释是文本，直接存 dict_citation.note / dict_pron_corpus.note。
+-- **内部可见**：未授权文献、授权不明语料的原件图片只有编辑者团队能看，
+-- 公开页是否渲染跟随所挂引用的授权级别，挡的是读者不是编辑者。
+CREATE TABLE dict_source_attachment (
+    id             bigserial PRIMARY KEY,
+    dictionary_id  bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
+    target_type    text    NOT NULL
+                   CHECK (target_type IN ('citation', 'pron_corpus')),
+    target_id      bigint  NOT NULL,
+    file_name      text    NOT NULL,            -- 原始文件名，保留原样用于回溯
+    storage_key    text    NOT NULL,            -- 对象存储路径（平台内部存储）
+    mime_type      text,
+    caption_t      text,                        -- 图注（繁），随修订提交
+    caption_s      text,                        -- 图注（简）
+    sort_order     int     NOT NULL DEFAULT 0,
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    created_by     bigint  REFERENCES dict_user(id)
+);
+COMMENT ON TABLE  dict_source_attachment IS '凭据附件：引用上的图片（书影、扫描页、田野笔记照片）。target_type 区分挂在文献引用还是语料引用上；文字注释不在这里（见 dict_citation.note / dict_pron_corpus.note）。**内部可见**：编辑端完全可见，公开页按所挂引用的授权级别决定是否渲染';
+
+CREATE INDEX idx_source_attachment_target ON dict_source_attachment (target_type, target_id);
 
 
 -- 分层标注【留接口】：建表不建界面
@@ -2670,9 +2698,10 @@ COMMENT ON VIEW v_entry_region_gap IS '条目 × 方言点的**缺口**：该点
 -- ---------------------------------------------------------------------
 -- 校对视图：可能该合并的同形条目（单字按字形／中古音／简化字分，§7.5.1 / Q17）
 --
---   单字分条只有三种情况：① 字形（繁体正字）不同；② 字形相同而中古音不同；
---   ③ 字形相同、中古音相同而简化字或异体字不同。三条都不成立才是同一个字
---   （多义并列多条释义、文白成层记异读、层内自由变读记又音）。
+--   单字分条四种情况：① 字形（繁体正字）不同；② 字形相同而中古音不同；
+--   ③ 字形相同、中古音相同而简化字或异体字不同——这三条按顺序比；
+--   ④ 借用字额外单立（性质判定，不在比较之列）。①②③ 都不成立才是
+--   同一个字（多义并列多条释义、文白成层记异读、层内自由变读记又音）。
 --   本视图查的是第②条的反面：同一个 char_key（同字形）下两条例目而中古音
 --   完全一样——要么该并成一条多义字，要么其中一条中古音填错了，要么它们其实
 --   属于第③条（同形同音、简化字不同），需要人工补上区分依据。
@@ -2906,7 +2935,7 @@ COMMENT ON VIEW v_pron_source_gap IS '读音行「说了来源、却没有那个
 
 -- =====================================================================
 -- 统计：9 张原有表（已按 1.0 结构重建，与 db/schema.sql 一致）
---      + 45 张新增表 = 54 张表
+--      + 46 张新增表 = 55 张表
 --      + 13 个视图（音系合并与校对 4 个、条目摘要 1 个、中古音校对 1 个、
 --        发音人 3 个、语料点校对 1 个、释义必填性 1 个、同形嫌疑 1 个、
 --        **读音缺口 1 个**、**读音凭据缺口 1 个**）

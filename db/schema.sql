@@ -6,7 +6,7 @@
 --
 -- 【实测】
 --   2026-11-09 在 PostgreSQL 16.2（Windows x64，initdb --locale=C）上
---   整份脚本在干净库一次执行通过：54 表、13 视图、42 个触发器
+--   整份脚本在干净库一次执行通过：54 表、13 视图、43 个触发器
 --   （11 个显式 + updated_at 批量挂的 29 个）、10 个函数、pg_trgm 已装。
 --   语句总数不在文档里标——按分号数会受函数体影响，口径对不上；以表/视图/触发器数为准。
 --   v1.28 的结构性改动：音频改多对多（dict_pron_audio）、新增中古音系
@@ -744,12 +744,14 @@ CREATE TRIGGER trg_audio_speaker_qualified
 --   同一条，不会因为输入法不同而把一条拆成两条——这也是上一版想解决而
 --   没解决的真正问题（[:punct:] 按 locale 展开，C locale 下只认 ASCII）。
 --
--- 注意：真正的「统一到繁体规范形」要用 OpenCC(t2gov 逆规整)，在应用层算完再传入。
+-- 注意：真正的「统一到繁体规范形」要用潮人语专用 OpenCC 方案 t2hn 在应用层算完再传入
+-- （仓库 zjhncbx/opencc-haining-wu-traditional，不是上游 t2gov——那一版会把「个/個/箇」
+-- 并成一个，也会把「吃/喫」并成一个，都不是我们要的用字约定）。
 -- 这个函数只保证「同一份输入必得同一个键」。
 CREATE OR REPLACE FUNCTION dict_char_key(p_text text) RETURNS text AS $$
     SELECT lower(regexp_replace(normalize(coalesce(p_text, ''), NFKC), '[[:space:]]+', '', 'g'));
 $$ LANGUAGE sql IMMUTABLE;
-COMMENT ON FUNCTION dict_char_key(text) IS '归一键的规范化：NFKC 折平全半角（含全角空格）→ 去空白 → 英文小写。**保留标点**：熟语里的标点是内容。宽度差异不算差异，内容差异交给 dict_character_alias。真正的繁体归一在应用层用 OpenCC 做';
+COMMENT ON FUNCTION dict_char_key(text) IS '归一键的规范化：NFKC 折平全半角（含全角空格）→ 去空白 → 英文小写。**保留标点**：熟语里的标点是内容。宽度差异不算差异，内容差异交给 dict_character_alias。真正的繁体归一（t2hn）与简体归一（hn2s）在应用层用潮人语专用 OpenCC 方案做（zjhncbx/opencc-haining-wu-traditional）';
 
 CREATE TABLE dict_character (
     id                    bigserial PRIMARY KEY,
@@ -767,6 +769,12 @@ CREATE TABLE dict_character (
     standard_character_s_status text NOT NULL DEFAULT 'auto'
                           CHECK (standard_character_s_status IN ('auto', 'checked', 'edited')),
 
+    -- Unicode 码位：单字才有，由触发器从 standard_character_t 自动算，人不用填。
+    -- 格式 U+5582（大写十六进制、固定四位起）。**多字为 NULL 不是空串**——
+    -- 「一个词没有单一码位」与「这个字还没查到码位」是两件事，空串会把它们混成一件。
+    -- 用途：排版核对（这个字到底是不是我以为的那个字）、向字体/输入法反馈缺字、导出时给外部系统认字。
+    unicode_codepoint     text,
+
     homoform_order        int     NOT NULL DEFAULT 1 CHECK (homoform_order >= 1),
 
     replace_character_t   text,
@@ -775,6 +783,12 @@ CREATE TABLE dict_character (
     ancient_character_s   text,
 
     char_key              text    NOT NULL,
+    -- 简体形归一键：char_key 转简体（OpenCC hn2s）后再走 dict_char_key()。
+    -- 为什么需要两个键：简化字是一对多的（发＝發/髮、干＝干/乾/幹），分条之后
+    -- 两条例目的 char_key 不同（繁体不同），但读者看到的字头是同一个「发」。
+    -- 跨辞典对齐认 char_key（同一个字），同字头聚合与序号认 char_key_s（同一个写法）。
+    -- 由应用层算；空串表示还没算（部分索引不参与唯一约束），不是「没有简体」。
+    char_key_s            text    NOT NULL DEFAULT '',
     char_origin_type      text    NOT NULL DEFAULT 'benzi'
                           CHECK (char_origin_type IN ('benzi', 'borrowed')),
     borrow_method         text
@@ -806,8 +820,9 @@ COMMENT ON TABLE  dict_character IS '条目：全部条目共表，靠 character
 COMMENT ON COLUMN dict_character.character_type IS 'single 单字 / multi 多字（含成语、惯用语、歇后语）。**只有两档**：熟语在结构上就是多字，靠 section_name 分栏目；整句谚语进例句或语料，不是条目。**建条目时定下，之后不改**，录错请删除重录';
 COMMENT ON COLUMN dict_character.section_name IS '栏目：一级字表 / 二级字表 / 词表 / 熟语表…。这是**编排**属性，与 character_type 的**结构**属性分开：熟语所以是熟语，是因为它在熟语表里，不是因为它有个 phrase 类型';
 COMMENT ON COLUMN dict_character.standard_character_t IS '字头固定繁体为显示主形，简体并列显示（不参与繁简切换）';
-COMMENT ON COLUMN dict_character.homoform_order IS '同形字/同形词序号（艙[1] / 艙[2]）。只在本辞典内有效，不跨辞典对齐。**分合判据两类不同**：单字看中古音韵是否相同（异韵或借用字才另立），多字看读音是否别义（异音异义才另立）——见文档 §7.5.1 与视图 v_homoform_suspect';
-COMMENT ON COLUMN dict_character.char_key IS '跨辞典对齐键，保存时由应用层算：OpenCC 归整为繁体规范形 → dict_char_key() → 去空白。**标点保留**——熟语里的逗号是内容不是噪声；宽度差异（全角/半角）不算差异。对照查询只认这一列';
+COMMENT ON COLUMN dict_character.homoform_order IS '同形字/同形词序号（发[1] / 发[2]）。只在本辞典内有效，不跨辞典对齐。**按 char_key_s（简体字头组）编号**——读者看到的是同一个字头，序号就在这一组里连续。**分合判据两类不同**：单字看字形来源（中古音／繁体正字／异体来源任一不同即另立），多字看读音是否别义——见文档 §7.5.1 与视图 v_homoform_suspect';
+COMMENT ON COLUMN dict_character.char_key IS '跨辞典对齐键，保存时由应用层算：OpenCC t2hn 归整为修订版大陆标准繁体 → dict_char_key() → 去空白。**标点保留**——熟语里的逗号是内容不是噪声；宽度差异（全角/半角）不算差异。对照查询只认这一列。注意 t2hn 会让「个/個/箇」三分（个＝助词、個＝量词名词、箇＝指示代词），这是用字约定不是 bug，跨辞典遇到时走 dict_character_alias';
+COMMENT ON COLUMN dict_character.char_key_s IS '简体形归一键：char_key 经 OpenCC hn2s 转简后再走 dict_char_key()。用途只有一个——把「读者看到的同一个字头」聚起来：发¹（發）与发²（髮）char_key 不同、char_key_s 相同，序号在这组里编，页面显示「同字头另有 N 条」。跨辞典对齐**不用**这一列';
 COMMENT ON COLUMN dict_character.char_origin_type IS 'benzi 本字 / borrowed 借用字（两档，不设「当代惯用字」）';
 COMMENT ON COLUMN dict_character.borrow_method IS '借用必填：phonetic 假借 / phono_semantic 形声 / semantic_reading 训读。它决定中古音能否用于同源比较';
 COMMENT ON COLUMN dict_character.borrow_note IS '选填：为什么挑这个字（意义有联系 / 当下多见 / 两者兼有）。为空时审核台标黄提示，不阻断';
@@ -815,8 +830,40 @@ COMMENT ON COLUMN dict_character.char_era IS '字的年代，独立的字源判�
 COMMENT ON COLUMN dict_character.status IS 'normal 正常 / doubt 存疑 / pending_verification 待考证 / protected 受保护（普通编辑者不可提交修订）';
 COMMENT ON COLUMN dict_character.putonghua_pron IS '普通话读音，公开页展示（条目信息区、中古音韵下一行）。两个参照系之一：中古音说「它原来怎么读」，普通话说「官话里怎么读」，方言读音夹在中间。**格式：带调号的规范拼音（wèi），不用 wei4**——读者拿它对的是字典与输入法里的写法。普通话释义（putonghua_meaning_t/_s）不上公开页，属编辑校对参考';
 
+
+-- ---------------------------------------------------------------------
+-- Unicode 码位：系统自动填，编者的表单里没有这一栏
+--
+--   ascii() 在 UTF8 库上返回首字符的 Unicode 码点（不是首字节），所以单字一行
+--   一句就够，不需要另存一列数字再去拼「U+」。用触发器而不是生成列，是因为
+--   要跟着 standard_character_t 的每一次修改走，而生成列在 PG 16 里对多字节
+--   字符串的表达式支持不如触发器直白；也不让应用层算——应用层算的东西，
+--   换一个写入方（导入脚本、修数据的 SQL）就会漏。
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION trg_character_unicode() RETURNS trigger AS $$
+BEGIN
+    IF NEW.character_type = 'single' AND coalesce(NEW.standard_character_t, '') <> '' THEN
+        NEW.unicode_codepoint := 'U+' || upper(to_hex(ascii(NEW.standard_character_t)));
+    ELSE
+        NEW.unicode_codepoint := NULL;   -- 多字没有单一码位
+    END IF;
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+COMMENT ON FUNCTION trg_character_unicode() IS '从 standard_character_t 自动算单字 Unicode 码位（U+5582）；多字置 NULL。不信任调用方传值——导入、改库、接口三条写入路径都要同一结果';
+
+-- 一个触发器管两条路：INSERT 与任何 UPDATE。纯字符串运算，不做列过滤也够快；
+-- 拆成两个（INSERT / UPDATE OF ...）只会让「改字头忘了重算」多一种可能。
+CREATE TRIGGER trg_character_unicode
+    BEFORE INSERT OR UPDATE ON dict_character
+    FOR EACH ROW EXECUTE FUNCTION trg_character_unicode();
+
 -- 同一辞典内：归一键 + 同形序号唯一。这是「艙[1]」「艙[2]」能共存的原因
 CREATE UNIQUE INDEX uq_character_key ON dict_character (dictionary_id, char_key, homoform_order);
+-- 同简体字组内的序号也不许重：发¹ 与 发² 必须是一号一条。
+-- 空串（应用层还没算出来）不参与，避免迁移期一次全量插入互相撞。
+CREATE UNIQUE INDEX uq_character_key_s ON dict_character (dictionary_id, char_key_s, homoform_order)
+    WHERE char_key_s <> '';
 
 -- 检索：字头（繁/简）、拼音、释义走不同索引
 CREATE INDEX idx_character_t_trgm ON dict_character USING gin (standard_character_t gin_trgm_ops);
@@ -955,7 +1002,7 @@ CREATE TABLE dict_pron (
     pron_serial        int     NOT NULL CHECK (pron_serial >= 1),
     roman_complete     text    NOT NULL,          -- 含声调：tshaon1（多字：zyoe-tshaon）。**一律记本调**
     roman_no_tone      text    NOT NULL,          -- 无声调：tshaon（供检索与 Rime）
-    ipa                text,                      -- **记变调后的实际读音**（多字按连读变调、轻声、合音写）；单字与拼音同形
+    ipa                text,                      -- 实际读音；**空则由音节拼**（本调与变调各一段），非空才是人工覆盖
     note_t             text    NOT NULL DEFAULT '',
     note_s             text    NOT NULL DEFAULT '',
     note_t_status      text    NOT NULL DEFAULT 'auto' CHECK (note_t_status IN ('auto', 'checked', 'edited')),
@@ -975,7 +1022,7 @@ CREATE TABLE dict_pron (
 COMMENT ON TABLE  dict_pron IS '读音：一个词在一个方言点的一种念法。**同一读音组下可以有多行**（pron_serial 区分），那是又音——无意义区别的自由变读；有意义区别的已在上一层分成异读（单字）或同形条目（多字）。整词拼音是权威值（连读变调无法由单字拼出）';
 COMMENT ON COLUMN dict_pron.roman_complete IS '完整拼音（含调）。**一律记本调**：多字的每个音节取 dict_pron_syllable.tone_id（本调），不取 sandhi_tone_id——拼音不设计变调写法，读者看到的拼写就是字的本调。多字用连字符连接，如 zyoe-tshaon';
 COMMENT ON COLUMN dict_pron.pron_serial IS '又音序号。同一（异读 × 方言点）下有几种念法就有几行，1 为主读音。文白两读用在同一个词里而不区别意义，就落在这里，不另建异读行（§7.5.1）';
-COMMENT ON COLUMN dict_pron.ipa IS '**记变调后的实际读音**，与 roman_complete（本调）分工：多字按连读变调、轻声、合音的实际调值写，单字则与拼音同形。逐字的实际调值另见 dict_pron_syllable.sandhi_value';
+COMMENT ON COLUMN dict_pron.ipa IS '整词 IPA。**空着是常态**：由各音节按 initial/final 的 ipa + 本调调值拼出，有变调的音节再拼成「本调⁻变调」（如 ɕi⁴⁴ dɛ¹¹³⁻⁴⁴）。只有拼不出来、或实际读音偏离音系表时才手填——手填即覆盖，系统不再拼。与 roman_complete 分工：拼音记本调，IPA 记实际读法（含变调）';
 COMMENT ON COLUMN dict_pron.source_type IS '这条念法的凭据类型：document 文献书证 / fieldwork 田野采集 / original 本站首发 / unknown 待考。**与 dict_variant_reading.source_type 不是一回事**：异读那一层说的是「这个字在本点有文读」这个判断的来源，读音这一层说的是「这个念法本身」的出处——同一个异读层下的两个又音可以一条来自方志、一条来自录音。类型与具体凭据分开：类型只是声明，具体指针见 dict_citation（文献）与 dict_pron_corpus（语料）。**不阻断提交**：unknown 也合法（§6.4），缺口由 v_pron_source_gap 摊开';
 
 CREATE INDEX idx_pron_variant ON dict_pron (variant_reading_id);
@@ -1030,6 +1077,22 @@ COMMENT ON TABLE  dict_pron_audio IS '读音行 ↔ 示范音频，多对多。�
 COMMENT ON COLUMN dict_pron_audio.is_primary IS '主音频。条目页/检索结果里的播放键放这一条；其余收在「还有 N 条」里。为空表示该行有音频但没指定主音频，界面按 sort_order 取第一条';
 
 
+-- ---------------------------------------------------------------------
+-- 5.4 逐字音节：IPA 与声韵调是同一件事的两种写法
+--
+--   一个音节 = 声母 + 韵母 + 本调（+ 可选的连读变调）。音系表里这三项各自带
+--   ipa 与 roman（声母 tsʰ、韵母 ɑ̃、调值 445），所以：
+--     选了三项  → 拼音与 IPA 都能拼出来，不需要手打；
+--     输入 IPA  → 按本点生效音系做最长匹配，反推出三项。
+--   **两个方向用同一张表，不存在「录入时匹配一套、显示时再拼一套」的分叉。**
+--
+--   连读变调单独一格：sandhi_tone_id（能归入本点已有调类时）或 sandhi_value
+--   （归不进时写调值）。展示时把本调与变调同时给出，中间用上标减号连接：
+--     ɕi⁴⁴          本调 44，无变调
+--     dɛ¹¹³⁻⁴⁴      本调 113，变调 44
+--   拼音不写变调（6.10.7b）：读者看到的拼写是字的本调，实际怎么念由 IPA 与音频回答。
+--   这种写法比「只显示变调」信息多，比「两列并排」省地方，也不需要读者自己减。
+-- ---------------------------------------------------------------------
 CREATE TABLE dict_pron_syllable (
     id              bigserial PRIMARY KEY,
     dictionary_id   bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
@@ -1042,8 +1105,8 @@ CREATE TABLE dict_pron_syllable (
     final_id        bigint  REFERENCES dict_phonology(id),   -- 必须是 type=final
     tone_id         bigint  REFERENCES dict_phonology(id),   -- 本调，必须是 type=tone
     sandhi_tone_id  bigint  REFERENCES dict_phonology(id),   -- 连读后归入的调类
-    sandhi_value     text,                                    -- 连读实际调值，如 '44'
-    ipa             text,
+    sandhi_value    text,                                    -- 连读实际调值，如 '44'；显示作 本调⁻变调
+    ipa             text,                                    -- 空则由声韵调拼；非空为手工覆盖
     roman           text,                                     -- 该音节完整拼音，如 tshaon1
     roman_no_tone   text,
     note            text,
@@ -1051,11 +1114,13 @@ CREATE TABLE dict_pron_syllable (
     updated_at      timestamptz NOT NULL DEFAULT now(),
     UNIQUE (pron_id, seq)
 );
-COMMENT ON TABLE  dict_pron_syllable IS '逐字音节。单字条目＝seq=1 的特例；多字允许只填整词串、音节留空后补（6.2.14）';
+COMMENT ON TABLE  dict_pron_syllable IS '逐字音节。单字条目＝seq=1 的特例；多字允许只填整词串、音节留空后补（6.2.14）。声母/韵母/本调三项是主数据，拼音与 IPA 都可由它们拼出；ipa / roman 两列留空即为「按音系表拼」，非空为人工覆盖';
 COMMENT ON COLUMN dict_pron_syllable.char_id IS '指向词条内的单字条目，可空。为空表示该音节有音无字或为借字，此时靠 surface_t 显示';
 COMMENT ON COLUMN dict_pron_syllable.initial_id IS '声母，必须指向 type=initial、同辞典、且 region 为空或等于本读音方言点的音系项。由触发器校验，裸外键拦不住跨方言点误用';
 COMMENT ON COLUMN dict_pron_syllable.tone_id IS '本调，引用 dict_phonology(type=tone)。调类条数不设上限，10 调以上不改代码';
-COMMENT ON COLUMN dict_pron_syllable.sandhi_value IS '连读实际调值。与 sandhi_tone_id 二选一或并存：调值能归入本调清单就用 id，归不进就写调值';
+COMMENT ON COLUMN dict_pron_syllable.sandhi_value IS '连读实际调值，如 44。与 sandhi_tone_id 二选一或并存：变调能归入本点已有调类就用 id，归不进就写调值。展示时与本调调值用上标减号连接（113⁻44），两者都要给——只给变调读者会以为那是本调';
+COMMENT ON COLUMN dict_pron_syllable.ipa IS '该音节 IPA。**空着是常态**：由 initial_id / final_id 的 ipa 加本调调值拼出，有变调再拼成「本调⁻变调」。手填即覆盖（音系表缺 IPA、或实际音值偏离基准时用）。与 roman 的关系：IPA 是音值，roman 是拼写，两者都由同三项推出，互不换算';
+COMMENT ON COLUMN dict_pron_syllable.roman IS '该音节完整拼音，如 tshaon1。由 initial.roman + final.roman + tone.roman 按序拼成（零声母跳过第一段），**记本调**；留空则由系统拼';
 
 CREATE INDEX idx_syllable_pron ON dict_pron_syllable (pron_id, seq);
 CREATE INDEX idx_syllable_char ON dict_pron_syllable (char_id);
@@ -2460,10 +2525,16 @@ SELECT
     c.id                    AS character_id,
     c.dictionary_id,
     c.char_key,
+    c.char_key_s,
+    c.unicode_codepoint,
     c.standard_character_t,
     c.standard_character_s,
     c.homoform_order,
     c.character_type,
+    -- 中古音签名：跨辞典匹配的第二条路径（§6.3.7 ①、§7.4 ③）。
+    -- 三项齐全才算签名；只有正文的不参与——「七岡切」与「音媚」不是同一个坐标系。
+    COALESCE(NULLIF(concat_ws('/', mc.mc_initial_id::text, mc.mc_final_id::text, mc.mc_tone_id::text), ''), '') AS mc_sig,
+    mc.rhyme_scheme,
     (
         SELECT p.roman_complete
         FROM dict_variant_reading vr
@@ -2480,9 +2551,10 @@ SELECT
         ORDER BY vr.variant_reading_serial, m.meaning_serial
         LIMIT 1
     ) AS first_meaning_t
-FROM dict_character c;
+FROM dict_character c
+LEFT JOIN dict_char_mc mc ON mc.character_id = c.id;
 
-COMMENT ON VIEW v_character_summary IS '跨辞典对照取数口径示例。按 char_key 分组后并排，不合并、不做字段级对齐';
+COMMENT ON VIEW v_character_summary IS '跨辞典对照取数口径示例。主匹配 char_key，char_key_s 供同字头聚合（简体查「发」能带出 發/髮 两条）；中古音签名（mc_sig + rhyme_scheme）供辅助匹配，空签名不参与。只并排，不合并、不做字段级对齐';
 
 
 -- ---------------------------------------------------------------------

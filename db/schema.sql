@@ -788,7 +788,7 @@ CREATE TABLE dict_character (
     -- 简体形归一键：char_key 转简体（OpenCC hn2s）后再走 dict_char_key()。
     -- 为什么需要两个键：简化字是一对多的（发＝發/髮、干＝干/乾/幹），分条之后
     -- 两条例目的 char_key 不同（繁体不同），但读者看到的字头是同一个「发」。
-    -- 跨辞典对齐认 char_key（同一个字），同字头聚合与序号认 char_key_s（同一个写法）。
+    -- 跨辞典对齐认 char_key（同一个字），同字头聚合（简体检索归组）认 char_key_s（同一个写法）；同形序号只按 char_key 编，不管简体（见 homoform_order 注）。
     -- 由应用层算；空串表示还没算（部分索引不参与唯一约束），不是「没有简体」。
     char_key_s            text    NOT NULL DEFAULT '',
     char_origin_type      text    NOT NULL DEFAULT 'benzi'
@@ -822,9 +822,9 @@ COMMENT ON TABLE  dict_character IS '条目：全部条目共表，靠 character
 COMMENT ON COLUMN dict_character.character_type IS 'single 单字 / multi 多字（含成语、惯用语、歇后语）。**只有两档**：熟语在结构上就是多字，靠 section_name 分栏目；整句谚语进例句或语料，不是条目。**建条目时定下，之后不改**，录错请删除重录';
 COMMENT ON COLUMN dict_character.section_name IS '栏目：一级字表 / 二级字表 / 词表 / 熟语表…。这是**编排**属性，与 character_type 的**结构**属性分开：熟语所以是熟语，是因为它在熟语表里，不是因为它有个 phrase 类型';
 COMMENT ON COLUMN dict_character.standard_character_t IS '字头固定繁体为显示主形，简体并列显示（不参与繁简切换）';
-COMMENT ON COLUMN dict_character.homoform_order IS '同形字/同形词序号（发[1] / 发[2]）。只在本辞典内有效，不跨辞典对齐。**按 char_key_s（简体字头组）编号**——读者看到的是同一个字头，序号就在这一组里连续。**分合判据两类不同**：单字分条只有三种情况（① 字形即繁体正字不同；② 字形相同而中古音不同；③ 字形相同且中古音相同而简化字或异体字不同），多字看读音是否别义——见文档 §7.5.1 与视图 v_homoform_suspect。**已知缺口**：第③类（如「夥」一条简作伙、一条仍作夥）两条 char_key 相同而 char_key_s 不同，按 char_key_s 编号会各自从 1 起、撞上 uq_character_key——序号需要两套（简体/繁体各一）或渲染时现算，1.0 未定，见文档 §7.5.1';
+COMMENT ON COLUMN dict_character.homoform_order IS '同形字/同形词序号。只在本辞典内有效，不跨辞典对齐。**按 char_key（繁体字头组）编号，不管简体**——繁体正字相同的一组内连续（夥[1]、夥[2]）；繁体正字不同的（發/髮、臺/檯/颱）各自从 1 起，互不连续；简体视图不另行编号，靠括注繁体正字区分。**分合判据两类不同**：单字分条只有三种情况（① 字形即繁体正字不同；② 字形相同而中古音不同；③ 字形相同且中古音相同而简化字或异体字不同），多字看读音是否别义——见文档 §7.5.1 与视图 v_homoform_suspect';
 COMMENT ON COLUMN dict_character.char_key IS '跨辞典对齐键，保存时由应用层算：OpenCC t2hn 归整为修订版大陆标准繁体 → dict_char_key() → 去空白。**标点保留**——熟语里的逗号是内容不是噪声；宽度差异（全角/半角）不算差异。对照查询只认这一列。注意 t2hn 会让「个/個/箇」三分（个＝助词、個＝量词名词、箇＝指示代词），这是用字约定不是 bug，跨辞典遇到时走 dict_character_alias';
-COMMENT ON COLUMN dict_character.char_key_s IS '简体形归一键：char_key 经 OpenCC hn2s 转简后再走 dict_char_key()。用途只有一个——把「读者看到的同一个字头」聚起来：发¹（發）与发²（髮）char_key 不同、char_key_s 相同，序号在这组里编，页面显示「同字头另有 N 条」。跨辞典对齐**不用**这一列';
+COMMENT ON COLUMN dict_character.char_key_s IS '简体形归一键：char_key 经 OpenCC hn2s 转简后再走 dict_char_key()。用途只有一个——把「读者看到的同一个字头」聚起来：发（發）与发（髮）char_key 不同、char_key_s 相同，页面显示「同字头另有 N 条」。**同形序号不按这一列编**（见 homoform_order 注），跨辞典对齐**不用**这一列';
 COMMENT ON COLUMN dict_character.char_origin_type IS 'benzi 本字 / borrowed 借用字（两档，不设「当代惯用字」）';
 COMMENT ON COLUMN dict_character.borrow_method IS '借用必填：phonetic 假借 / phono_semantic 形声 / semantic_reading 训读。它决定中古音能否用于同源比较';
 COMMENT ON COLUMN dict_character.borrow_note IS '选填：为什么挑这个字（意义有联系 / 当下多见 / 两者兼有）。为空时审核台标黄提示，不阻断';
@@ -862,10 +862,9 @@ CREATE TRIGGER trg_character_unicode
 
 -- 同一辞典内：归一键 + 同形序号唯一。这是「艙[1]」「艙[2]」能共存的原因
 CREATE UNIQUE INDEX uq_character_key ON dict_character (dictionary_id, char_key, homoform_order);
--- 同简体字组内的序号也不许重：发¹ 与 发² 必须是一号一条。
--- 空串（应用层还没算出来）不参与，避免迁移期一次全量插入互相撞。
-CREATE UNIQUE INDEX uq_character_key_s ON dict_character (dictionary_id, char_key_s, homoform_order)
-    WHERE char_key_s <> '';
+-- 序号只按 char_key（繁体字头）编，简体不另设唯一约束：臺/檯/颱 三条
+-- char_key_s 都是「台」、序号都是 1，简体视角的唯一性在新编号方案下不成立，
+-- 也不需要——简体视图靠括注繁体正字区分（发（發）／发（髮））。
 
 -- 检索：字头（繁/简）、拼音、释义走不同索引
 CREATE INDEX idx_character_t_trgm ON dict_character USING gin (standard_character_t gin_trgm_ops);

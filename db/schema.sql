@@ -60,8 +60,10 @@
 --      若仍在 dict_pron 存 tone_id，多字要么留空要么只存首字调，都是错的。
 --   C. dict_char_mc 由 1:N 收为 1:1（UNIQUE character_id）。
 --      原设计假设「一个字可能有多条中古音」，实为误判：
---        · 又音（《廣韻》「長」直良切 又 知丈切）不是「一字多音」，
---          而是同形的两个词，各立一条字条（char_serial 区分）。
+--        · 韵书里的「一字多切」（《廣韻》「長」直良切 又 知丈切）不是「一字多音」：
+--          中古音不同即分条（§7.5.1 判据①），各立一条字条（char_serial 区分）。
+--          注意这里的「又音」指韵书的又切，不是方言里同一切语下的另一种念法——
+--          后者不另立条目，记 dict_pron.pron_serial。
 --        · 异书互见（《廣韻》七岡切 /《集韻》千岡切）是同一个音的不同著录，
 --          而编纂实际是「有《廣韻》就只写《廣韻》，没有再看别的书」，
 --          因此一个字条只会采信一部书，也只有一条。
@@ -407,7 +409,7 @@ COMMENT ON COLUMN dict_phonology.region_id IS '可空。空＝本辞典的**基�
 COMMENT ON COLUMN dict_phonology.is_absent IS '显式缺席：该点没有这个音系项。**声母、韵母、调类都会有缺项**（某点无某声母、无某韵母、少一个调），所以这不是调类的特例。只对 region 非空的行有意义，此时名称与音值必须留空——缺席行只说「没有」，不描述音值。**没有这个标记时「该点没有这一行」会被读成「继承基准集」，于是本点并不存在的那一项又冒出来**';
 COMMENT ON COLUMN dict_phonology.name_t IS '调名，如「陰平」「陽入」——**只对调类有意义**，声母/韵母留空字符串（现代音系的声韵不设名称，认的是拼音字母 + IPA；名称是中古音那套幫/東的事）。显示名一律取此列，不在业务表里存冗余文本';
 COMMENT ON COLUMN dict_phonology.tone_value IS '调值，如 53 / 445 / 12。**调类与调值必须分开存**：同一调类在不同方言点调值不同，同一调值也可能是不同调类。不要塞进 ipa 列（53 不是 IPA）';
-COMMENT ON COLUMN dict_phonology.is_active IS '停用而非删除。音系项一旦被读音引用就不能删，但会被「发现记错了」「与另一项合并」淘汰；停用后不再出现在录入下拉，历史条目显示照旧';
+COMMENT ON COLUMN dict_phonology.is_active IS '停用而非删除。音系项一旦被读音引用就不能删，但会被「发现记错了」「与另一项合并」淘汰；停用后录入时按它拼不出来（报「已停用」），历史条目显示照旧';
 COMMENT ON COLUMN dict_phonology.merged_into_id IS '合并去向。两个韵母其实是同一个时，旧项 is_active=false + 指向新项，可追溯；不写映射就只剩一条对不上的历史数据';
 
 -- 同一辞典、同一套系统里，同类编号不得重复。
@@ -1035,8 +1037,8 @@ CREATE INDEX idx_pron_roman_trgm ON dict_pron USING gin (roman_no_tone gin_trgm_
 -- 5.4 音节（逐字读音）
 --   单字条目＝seq=1 的特例，一套代码处理两类。
 --   声母 / 韵母 / 本调 / 连读变调都在这里，指向 dict_phonology。
---   连读变调单独两列：sandhi_tone_id（若该调值已登记在音系表）
---   + sandhi_value（直接写调值，因为连读调值常常不在本调清单里）。
+--   连读变调单独两列：sandhi_value（人填的调值，如 44）+ sandhi_tone_id
+--   （调值与本点某个调类同值且唯一时由系统回填，人不选；否则留空）。
 --
 --   ⚠ 这里**没有音频列，也不要加**。单字音频是孤立念的，进了词已经连读
 --     变调（sandhi_value 记的就是变过的调），播单字音频等于教一个错的念法。
@@ -1082,12 +1084,15 @@ COMMENT ON COLUMN dict_pron_audio.is_primary IS '主音频。条目页/检索结
 --
 --   一个音节 = 声母 + 韵母 + 本调（+ 可选的连读变调）。音系表里这三项各自带
 --   ipa 与 roman（声母 tsʰ、韵母 ɑ̃、调值 445），所以：
---     选了三项  → 拼音与 IPA 都能拼出来，不需要手打；
---     输入 IPA  → 按本点生效音系做最长匹配，反推出三项。
---   **两个方向用同一张表，不存在「录入时匹配一套、显示时再拼一套」的分叉。**
+--     敲拼音（ci1） → 按本点生效音系最长匹配，切成三段回填三个外键；
+--     三段齐了       → 拼音与 IPA 都由音系表拼出，不需要手打。
+--   **录入是打字，不是下拉**（6.2.14 / 6.10.7c）；**IPA 不是输入项**——音标
+--   分段本身有歧义（tɕ 与 t+ɕ、ɛ 与 e），拿它反推三项等于让机器猜。两条路走
+--   同一张表，不存在「录入时匹配一套、显示时再拼一套」的分叉。
 --
---   连读变调单独一格：sandhi_tone_id（能归入本点已有调类时）或 sandhi_value
---   （归不进时写调值）。展示时把本调与变调同时给出，中间用上标减号连接：
+--   连读变调单独一格：人只填**调值**（sandhi_value，如 44）；该调值若与本点
+--   某个调类同值且唯一，系统回填 sandhi_tone_id，否则留空。展示时把本调与
+--   变调同时给出，中间用上标减号连接：
 --     ɕi⁴⁴          本调 44，无变调
 --     dɛ¹¹³⁻⁴⁴      本调 113，变调 44
 --   拼音不写变调（6.10.7b）：读者看到的拼写是字的本调，实际怎么念由 IPA 与音频回答。
@@ -1104,7 +1109,7 @@ CREATE TABLE dict_pron_syllable (
     initial_id      bigint  REFERENCES dict_phonology(id),   -- 必须是 type=initial
     final_id        bigint  REFERENCES dict_phonology(id),   -- 必须是 type=final
     tone_id         bigint  REFERENCES dict_phonology(id),   -- 本调，必须是 type=tone
-    sandhi_tone_id  bigint  REFERENCES dict_phonology(id),   -- 连读后归入的调类
+    sandhi_tone_id  bigint  REFERENCES dict_phonology(id),   -- 变调值对应的调类，系统回填
     sandhi_value    text,                                    -- 连读实际调值，如 '44'；显示作 本调⁻变调
     ipa             text,                                    -- 空则由声韵调拼；非空为手工覆盖
     roman           text,                                     -- 该音节完整拼音，如 tshaon1
@@ -1118,7 +1123,7 @@ COMMENT ON TABLE  dict_pron_syllable IS '逐字音节。单字条目＝seq=1 的
 COMMENT ON COLUMN dict_pron_syllable.char_id IS '指向词条内的单字条目，可空。为空表示该音节有音无字或为借字，此时靠 surface_t 显示';
 COMMENT ON COLUMN dict_pron_syllable.initial_id IS '声母，必须指向 type=initial、同辞典、且 region 为空或等于本读音方言点的音系项。由触发器校验，裸外键拦不住跨方言点误用';
 COMMENT ON COLUMN dict_pron_syllable.tone_id IS '本调，引用 dict_phonology(type=tone)。调类条数不设上限，10 调以上不改代码';
-COMMENT ON COLUMN dict_pron_syllable.sandhi_value IS '连读实际调值，如 44。与 sandhi_tone_id 二选一或并存：变调能归入本点已有调类就用 id，归不进就写调值。展示时与本调调值用上标减号连接（113⁻44），两者都要给——只给变调读者会以为那是本调';
+COMMENT ON COLUMN dict_pron_syllable.sandhi_value IS '连读实际调值，如 44。**这是人填的那一格**——本调必须填调类（tone_id），变调只填调值；该调值若与本点某个调类同值且唯一，系统回填 sandhi_tone_id，否则留空（连读调值常常不在本调清单里）。展示时与本调调值用上标减号连接（113⁻44），两者都要给——只给变调读者会以为那是本调';
 COMMENT ON COLUMN dict_pron_syllable.ipa IS '该音节 IPA。**空着是常态**：由 initial_id / final_id 的 ipa 加本调调值拼出，有变调再拼成「本调⁻变调」。手填即覆盖（音系表缺 IPA、或实际音值偏离基准时用）。与 roman 的关系：IPA 是音值，roman 是拼写，两者都由同三项推出，互不换算';
 COMMENT ON COLUMN dict_pron_syllable.roman IS '该音节完整拼音，如 tshaon1。由 initial.roman + final.roman + tone.roman 按序拼成（零声母跳过第一段），**记本调**；留空则由系统拼';
 
@@ -1284,7 +1289,7 @@ COMMENT ON COLUMN dict_audio_import_item.matched_pron_id IS '唯一命中时填�
 --        不必改表结构、不必拆列。
 --
 --   为什么不是 1:N（原设计的错判）：
---     · 又音 → 同形的两个词，各立字条，不占两行。
+--     · 又音 → 同一读音组下多行 dict_pron（pron_serial），不另立字条。
 --     · 异书互见 → 同一个音的不同著录，但编纂实际「有《廣韻》就只写《廣韻》」，
 --       一个字条只采信一部书，只有一条。
 --   所以这里没有「主条」概念：一条就是全部。
@@ -1365,7 +1370,8 @@ COMMENT ON COLUMN dict_char_mc.kaihe IS '呼（开合）：open 开口 / closed 
 COMMENT ON COLUMN dict_char_mc.deng IS '等：1 / 2 / 3 / 4。同样属于字，不属于韵目：东韵有一等（東）也有三等（中），麻韵有二等（麻）也有三等（遮）。给一个韵目只填一个「等」，等于替它撒谎';
 COMMENT ON COLUMN dict_char_mc.chongniu IS '重纽：A＝重纽四等（如支韵「卑」），B＝重纽三等（如支韵「陂」）。只在支脂祭真仙宵侵盐八个重纽韵里出现，其余韵留空。它决定同韵同声母的两类字该不该合并（v_homoform_suspect 的判据要看它）';
 
--- 一个词只有一个中古音（又音按同形字另立字条）。约束写在库里：
+-- 一个字条只有一个中古音：中古音不同即分条（§7.5.1 判据①），
+-- 所以一条字条不会有第二个音。约束写在库里：
 -- 从导入脚本、批量 SQL、并发保存进来的第二条，一律拒掉。
 -- 若将来要记异书著录对照，删掉这条约束即可，表结构不用动。
 CREATE UNIQUE INDEX uq_char_mc_char ON dict_char_mc (character_id);
@@ -2302,7 +2308,7 @@ CREATE TRIGGER trg_phonology_diff_base
 
 
 -- 音系项被停用后可以继续被历史读音引用，但「停用且已被合并」的项
--- 不应再出现在新录入里；这条靠应用层下拉过滤，不在库里拦——
+-- 不应再出现在新录入里；这条靠应用层解析过滤，不在库里拦——
 -- 库里拦会把「从旧数据复制一条读音」也一并挡死。
 
 -- 输出方案至少要指定一个范围，否则「导出全平台」这种危险默认值会悄悄生效
@@ -2334,11 +2340,11 @@ $$;
 -- 视图：某方言点实际生效的音系
 --   音系表里存的是「基准一套 + 各点的差异行」，界面要的却是
 --   「这个点到底有哪些声母 / 韵母 / 调类、各是什么音值」。
---   合并规则写在这里，只写一次——下拉框、声韵调表、导出、校验都取这个视图。
+--   合并规则写在这里，只写一次——录入解析、声韵调表、导出、校验都取这个视图。
 --   若把合并散在应用层各处，迟早在某一处漏掉 is_absent，
 --   于是「该点缺某项」这件事在某个页面上又冒出来。
 --
---   phonology_id 列是「该点该项实际应引用的行」，录入下拉直接用这一列，
+--   phonology_id 列是「该点该项实际应引用的行」，录入解析直接用这一列，
 --   不要用 dict_phonology.id——后者会让编辑器选到基准行，
 --   而这个点其实已经改写过它了。
 -- ---------------------------------------------------------------------

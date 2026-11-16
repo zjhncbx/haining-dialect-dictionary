@@ -928,7 +928,7 @@ CREATE TABLE dict_variant_reading (
     created_by             bigint  REFERENCES dict_user(id),
     UNIQUE (character_id, region_id, variant_reading_serial)
 );
-COMMENT ON TABLE  dict_variant_reading IS '异读：**只有单字使用**。异读＝**同一中古音来源下的读法层**（文/白/旁/惯），不是「意义不同」的标记——单字按中古音韵定同形，同韵之下才分层。多字条目不分异读，每个（条目 × 方言区）只有一条 variant_reading_type=none 的默认行，由触发器 trg_variant_reading_scope 保证（文档 §7.5.1）';
+COMMENT ON TABLE  dict_variant_reading IS '异读：**只有单字使用**。异读＝**同一字形来源下的读法层**（文/白/旁/惯），不是「意义不同」的标记——单字先按字形来源定同形（同形同源才是一条），同一条目内再分层。多字条目不分异读，每个（条目 × 方言区）只有一条 variant_reading_type=none 的默认行，由触发器 trg_variant_reading_scope 保证（文档 §7.5.1）';
 COMMENT ON COLUMN dict_variant_reading.variant_reading_type IS 'none 无 / literary 文读 / colloquial 白读 / peripheral 旁读（外地方言借入）/ habitual 惯读。**多字只能是 none**：同义异念记作又音（dict_pron.pron_serial），异义拆成同形条目';
 COMMENT ON COLUMN dict_variant_reading.note_t IS '异读整体说明（不是某个方言点的读音说明）。读音级的说明在 dict_pron.note_t，两层不要混';
 
@@ -939,9 +939,9 @@ CREATE INDEX idx_variant_reading ON dict_variant_reading (character_id, region_i
 -- 异读的适用范围：**只有单字有异读，多字没有**（文档 §7.5.1 / Q17）。
 --
 --   判据分两套，单字与多字不能共用一条（文档 §7.5.1）：
---     单字：先看中古音韵（定同形）→ 再看读法成不成层（定异读）→
+--     单字：先看字形来源（定同形）→ 再看读法成不成层（定异读）→
 --           最后看同一层内有没有自由变读（定又音）。
---           同韵即同一个字：多义并列多条释义，文读/白读/旁读/惯读
+--           同形同源即同一个字：多义并列多条释义，文读/白读/旁读/惯读
 --           成层记异读，层内的自由变读记 dict_pron.pron_serial。
 --     多字：按「读音 × 意义」2×2。音异且义异 → 拆两个同形条目；
 --           音异义同 → 同一个词的又音（pron_serial）；音同义异 → 多释义。
@@ -1351,7 +1351,7 @@ CREATE TABLE dict_char_mc (
     -- （「有音但没写书名」不设硬约束：偶尔漏写不该卡住录入，审核台提示即可）
     CONSTRAINT ck_char_mc_searched CHECK (mc_status <> 'not_found' OR searched_scope IS NOT NULL)
 );
-COMMENT ON TABLE  dict_char_mc IS '中古音著录，一个字条至多一条。多字条目不建记录（词无中古音），§6.3.11 的中古音检索只作用于单字。**它同时是单字同形判定的依据**：两条例目中古音相同即应合并为一字多义，中古音不同才叫同形字（v_homoform_suspect 列出可疑行）';
+COMMENT ON TABLE  dict_char_mc IS '中古音著录，一个字条至多一条。多字条目不建记录（词无中古音），§6.3.11 的中古音检索只作用于单字。**它只是同形判定的信号之一，不是判据**：判据是字形来源（繁体正字），因为「發／髮」同为方伐切、「干／乾」同为古寒切、「后／後」同为胡口切——同形同音却不同源，中古音在这一类上判不出来。中古音的作用是反向确认（同 char_key 却不同音 → 多半该分，v_homoform_suspect 列出可疑行）';
 COMMENT ON COLUMN dict_char_mc.mc_status IS 'attested 本字自有此音 / from_base 本字无音、取所从出字之音 / not_found 查证确无（编辑者写「无」）/ unknown 已建档但尚未查证。**not_found 与 unknown 必须分开**：前者是查过之后的结论，后者是还没查的缺口';
 COMMENT ON COLUMN dict_char_mc.searched_scope IS '查证范围，如「廣韻·集韻·洪武正韻」。mc_status=not_found 时必填：判定说明「查过哪些书都没有」，不记就没法复核，将来也无法判断该不该重查';
 COMMENT ON COLUMN dict_char_mc.rhyme_book_id IS '本条采信哪本韵书。优先顺序：廣韻 → 集韻 → 其餘（正字通、龍龕手鑒、玉篇…），有前者就不看后者。用外键而非自由文本：韵书是检索维度之一（§6.3.11），写「广韵」「《廣韻》」「廣韵」三样会让检索漏掉三分之二；扩充只是往 dict_rhyme_book 加行';
@@ -2663,15 +2663,16 @@ COMMENT ON VIEW v_entry_region_gap IS '条目 × 方言点的**缺口**：该点
 
 
 -- ---------------------------------------------------------------------
--- 校对视图：可能该合并的同形条目（单字按中古音韵分，§7.5.1 / Q17）
+-- 校对视图：可能该合并的同形条目（单字按字形来源分，§7.5.1 / Q17）
 --
---   单字的分合判据是**中古音韵是否相同**，不是意义：
---     同韵 → 同一个字（多义并列多条释义、文白成层记异读、层内自由变读记又音）
---     异韵或借用字 → 同形字（homoform_order 另立条目）
---   所以「同一个 char_key 下有两条例目，而它们的中古音完全一样」是一个
---   可由库直接判定的矛盾：要么该合并成一条多义字，要么其中一条的中古音
---   填错了。视图只列出来，不自动改——合并会动释义与读音的归属，是人的
---   判断，不是程序的判断。
+--   单字的分合判据是**字形来源**，不是中古音：来源不同 → 同形字（homoform_order
+--   另立条目）；来源相同 → 一条（多义并列多条释义、文白成层记异读、层内自由变读
+--   记又音）。中古音在来源相同的那一类上常常判不出来——「發／髮」同为方伐切、
+--   「干／乾」同为古寒切、「后／後」同为胡口切，同形同音却不同源。
+--   所以中古音只能做**反向**信号：同一个 char_key（同来源）下有两条例目，
+--   而它们的中古音完全一样，说明这里要么该合并成一条多义字，要么其中一条的
+--   中古音填错了——同一个来源不该出现两条。视图只列出来，不自动改——合并会动
+--   释义与读音的归属，是人的判断，不是程序的判断。
 --
 --   签名怎么算：优先「声母/韵/调」，退一步用正文（mc_text）。
 --   中古音字段很少填全，这个顺序保证「只写了切语」「只写了正文」的

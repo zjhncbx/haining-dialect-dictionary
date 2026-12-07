@@ -39,7 +39,7 @@
 
 ## 先看长什么样
 
-条目页长这样——**在线看**：<https://www.hncbx.org.cn/haining-dialect-dictionary/index.html>
+条目页长这样——**在线看**：<https://www.hncbx.org.cn/haining-dialect-dictionary/>
 
 也可以直接打开仓库里的 [`docs/design/entry-page.html`](docs/design/entry-page.html)，单文件、无外部依赖，浏览器双击就能看。
 

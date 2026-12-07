@@ -6,7 +6,7 @@
 --
 -- 【实测】
 --   2026-11-09 在 PostgreSQL 16.2（Windows x64，initdb --locale=C）上
---   整份脚本在干净库一次执行通过：54 表、13 视图、触发器待 v1.49 复验
+--   整份脚本在干净库一次执行通过：54 表、13 视图、43 个触发器（2026-12-07 v1.49 复验）
 --   （11 个显式 + updated_at 批量挂的 29 个）、10 个函数、pg_trgm 已装。
 --   语句总数不在文档里标——按分号数会受函数体影响，口径对不上；以表/视图/触发器数为准。
 --   v1.28 的结构性改动：音频改多对多（dict_pron_audio）、新增中古音系
@@ -2583,12 +2583,12 @@ SELECT
     c.id                    AS character_id,
     b.char_t                AS standard_character_t,
     c.char_origin_type,
-    mc.mc_status,
+    b.mc_status,
     rb.name_t               AS source_book,
     rb.code                 AS source_book_code,
-    mc.searched_scope,
-    mc.rhyme_scheme,
-    mc.mc_text
+    b.searched_scope,
+    b.rhyme_scheme,
+    b.mc_text
 FROM dict_base_character b
 JOIN dict_character c ON c.base_character_id = b.id AND c.char_origin_type = 'benzi'
 LEFT JOIN dict_rhyme_book rb ON rb.id = b.rhyme_book_id

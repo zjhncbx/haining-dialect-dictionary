@@ -6,7 +6,7 @@
 --
 -- 【实测】
 --   2026-11-09 在 PostgreSQL 16.2（Windows x64，initdb --locale=C）上
---   整份脚本在干净库一次执行通过：55 表、13 视图、43 个触发器
+--   整份脚本在干净库一次执行通过：54 表、13 视图、触发器待 v1.49 复验
 --   （11 个显式 + updated_at 批量挂的 29 个）、10 个函数、pg_trgm 已装。
 --   语句总数不在文档里标——按分号数会受函数体影响，口径对不上；以表/视图/触发器数为准。
 --   v1.28 的结构性改动：音频改多对多（dict_pron_audio）、新增中古音系
@@ -826,7 +826,7 @@ COMMENT ON TABLE dict_base_character IS '单字底座字位档案，v1.48：全�
 COMMENT ON COLUMN dict_base_character.mc_status IS 'attested 本字自有此音 / from_base 本字无音、取所从出字之音 / not_found 查证确无（「无」）/ unknown 已建档尚未查证。not_found 必填 searched_scope（ck 约束）';
 COMMENT ON COLUMN dict_base_character.mc_text IS '中古音正文，原文照录不解析：七岡切，平唐，清（倉）／安敢切／音媚／无。书名由 rhyme_book_id 回答，三者拼成页面上的「《玉篇》於韋切」';
 COMMENT ON COLUMN dict_base_character.from_char_t IS '底字字形：正文括号里那个取音依据字（清（倉）的倉），一般是异体或古字。from_base_id 是它已建字位时的外键，未建时用本列存字面';
-COMMENT ON COLUMN dict_base_character.variant_t IS '异体字清单（繁体），variant_s 为对应简体，下标一一对应（ck 约束）。客观字形；「等价/并存/弃用」的编纂判断留在辞典层 dict_variant_character';
+COMMENT ON COLUMN dict_base_character.variant_t IS '异体字清单（繁体），variant_s 为对应简体，下标一一对应（ck 约束）。客观字形、等价可互换；辞典层「其他写法」（dict_variant_character，挂释义）是另一回事，是编纂判断';
 COMMENT ON COLUMN dict_base_character.list_section IS '通用规范汉字表分级：level1 一级 / level2 二级 / level3 三级 / supplement 补充字表（不属前三级的都归此档，客观判定）。list_order 为表内序号';
 
 -- 一个字位一个客观身份：这五项任一不同即另起一行，库里只防「完全相同」的重复行。
@@ -974,32 +974,6 @@ CREATE INDEX idx_character_s_trgm ON dict_character USING gin (standard_characte
 CREATE INDEX idx_character_type   ON dict_character (dictionary_id, character_type);
 CREATE INDEX idx_character_section ON dict_character (dictionary_id, section_name, section_order);
 
-
--- ---------------------------------------------------------------------
--- 5.1 写法关系（原「异体字表」，语义扩为「写法关系表」）
---   单字条目下是异体字，多字条目下是异形词（弗要 / 勿要）。
---   加 relation_type：并非所有写法都等价——
---   「赫裏 / 哈裏」是并存竞争、尚未定于一，把它塞进备注等于让「还没定」消失。
--- ---------------------------------------------------------------------
-CREATE TABLE dict_variant_character (
-    id                       bigserial PRIMARY KEY,
-    dictionary_id            bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
-    character_id             bigint  NOT NULL REFERENCES dict_character(id) ON DELETE CASCADE,
-    variant_character_serial int     NOT NULL CHECK (variant_character_serial >= 1),
-    variant_character_t      text    NOT NULL,
-    variant_character_s      text    NOT NULL DEFAULT '',
-    relation_type            text    NOT NULL DEFAULT 'equivalent'
-                             CHECK (relation_type IN ('equivalent', 'competing', 'rejected')),
-    note                     text,
-    created_at               timestamptz NOT NULL DEFAULT now(),
-    updated_at               timestamptz NOT NULL DEFAULT now(),
-    created_by               bigint  REFERENCES dict_user(id),
-    UNIQUE (character_id, variant_character_serial)
-);
-COMMENT ON TABLE  dict_variant_character IS '写法关系表。表名沿用（改名要动外键，收益为零），语义已扩为「等价 / 并存竞争 / 已弃用」';
-COMMENT ON COLUMN dict_variant_character.relation_type IS 'equivalent 等价可互换 / competing 并存未统一（页面显示「另有写法：哈裏（并存，未统一）」）/ rejected 曾用现不推荐';
-
-CREATE INDEX idx_variant_character ON dict_variant_character (character_id);
 
 
 -- ---------------------------------------------------------------------
@@ -1291,22 +1265,31 @@ CREATE INDEX idx_sentence_meaning ON dict_sentence (meaning_id);
 
 
 -- ---------------------------------------------------------------------
--- 5.7 俗字（挂释义，随地域与异读变化）
+-- 5.7 其他写法（挂释义）
+--   辞典只推荐一种写法（＝字头本身），其余写法一律记这里，不分等价 /
+--   并存竞争 / 已弃用——「哈裏」和旧稿写法都只是「其他写法」（v1.49）。
+--   挂释义而非条目：写法随义项与用法变。单字也一样——「上」某义写「浪」、
+--   「無」白读在有些辞典写「嘸」，都是某条释义下的其他写法。
+--   异体字（等价可互换）是底座的客观字形清单，不在这里判断关系（§7.1.2）。
+--   表名沿用 dict_variant_character，改名要动外键，收益为零。
 -- ---------------------------------------------------------------------
-CREATE TABLE dict_vulgar_character (
-    id                      bigserial PRIMARY KEY,
-    dictionary_id           bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
-    meaning_id              bigint  NOT NULL REFERENCES dict_meaning(id) ON DELETE CASCADE,
-    vulgar_character_serial int     NOT NULL CHECK (vulgar_character_serial >= 1),
-    vulgar_character_t      text    NOT NULL,
-    vulgar_character_s      text    NOT NULL DEFAULT '',
-    note                    text,
-    created_at              timestamptz NOT NULL DEFAULT now(),
-    updated_at              timestamptz NOT NULL DEFAULT now(),
-    created_by              bigint  REFERENCES dict_user(id),
-    UNIQUE (meaning_id, vulgar_character_serial)
+CREATE TABLE dict_variant_character (
+    id                       bigserial PRIMARY KEY,
+    dictionary_id            bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
+    meaning_id               bigint  NOT NULL REFERENCES dict_meaning(id) ON DELETE CASCADE,
+    variant_character_serial int     NOT NULL CHECK (variant_character_serial >= 1),
+    variant_character_t      text    NOT NULL,
+    variant_character_s      text    NOT NULL DEFAULT '',
+    note                     text,
+    created_at               timestamptz NOT NULL DEFAULT now(),
+    updated_at               timestamptz NOT NULL DEFAULT now(),
+    created_by               bigint  REFERENCES dict_user(id),
+    UNIQUE (meaning_id, variant_character_serial)
 );
-COMMENT ON COLUMN dict_vulgar_character.vulgar_character_t IS '俗字：传统文献与当代社会中不同于规范字的写法，也不属于古字或异体字，一般随地域、异读变化';
+COMMENT ON TABLE  dict_variant_character IS '其他写法表。辞典只推荐一种写法（字头），其余写法记这里，不分等价/竞争/弃用；挂释义，随义项与用法变；单字多字一视同仁。表名沿用，改名要动外键';
+COMMENT ON COLUMN dict_variant_character.variant_character_t IS '其他写法的繁体字形；_s 为对应简体。不为「等价 / 并存 / 弃用」分类';
+
+CREATE INDEX idx_variant_character ON dict_variant_character (meaning_id);
 
 
 -- ---------------------------------------------------------------------
@@ -2619,7 +2602,7 @@ COMMENT ON VIEW v_char_mc_non_guangyun IS '《廣韻》未收、改引他书的�
 --
 --   单字释义允许留空：多数字与普通话同义，写一条「同普通话」不加信息，
 --   却要占掉编纂时间；而编纂的先后必然是先把有特点的字写完（本字考、
---   训读、俗字、义项与普通话有别的），普通字先立条目、录音、记中古音，
+--   训读、其他写法、义项与普通话有别的），普通字先立条目、录音、记中古音，
 --   释义慢慢补。若在这里硬拦，等于逼人给三万个「和普通话一样」各写一
 --   遍废话，进度卡在第一屏。
 --
@@ -2929,7 +2912,7 @@ COMMENT ON VIEW v_pron_source_gap IS '读音行「说了来源、却没有那个
 
 -- =====================================================================
 -- 统计：9 张原有表（已按 1.0 结构重建，与 db/schema.sql 一致）
---      + 46 张新增表 = 55 张表
+--      + 45 张新增表 = 54 张表
 --      + 13 个视图（音系合并与校对 4 个、条目摘要 1 个、中古音校对 1 个、
 --        发音人 3 个、语料点校对 1 个、释义必填性 1 个、同形嫌疑 1 个、
 --        **读音缺口 1 个**、**读音凭据缺口 1 个**）

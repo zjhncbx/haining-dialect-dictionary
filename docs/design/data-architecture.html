@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>海宁吴语辞典 · 内容数据架构（v1.50）</title>
+<style>
+  :root{
+    --bg:#f5f7fa; --card:#ffffff; --ink:#0f172a; --ink2:#475569; --muted:#94a3b8;
+    --line:#e5eaf1; --line2:#eef2f7;
+    --blue:#2563eb; --blue-bg:#eff6ff; --blue-line:#bfdbfe;
+    --amber:#d97706; --amber-bg:#fffbeb;
+    --violet:#7c3aed; --violet-bg:#f5f3ff;
+    --cyan:#0891b2; --cyan-bg:#ecfeff;
+    --green:#059669; --green-bg:#ecfdf5;
+    --rose:#e11d48; --rose-bg:#fff1f2;
+    --slate:#64748b; --slate-bg:#f8fafc;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,-apple-system,sans-serif;
+    font-size:14px; line-height:1.7; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1240px; margin:0 auto; padding:44px 28px 80px}
+  code,.mono{font-family:"SF Mono",Consolas,"Cascadia Mono",Menlo,monospace}
+
+  header{margin-bottom:36px}
+  .kicker{font-size:12px; letter-spacing:.14em; color:var(--blue); font-weight:600; text-transform:uppercase}
+  h1{font-size:30px; line-height:1.3; margin:10px 0 14px; font-weight:700; letter-spacing:-.3px}
+  .lede{font-size:15px; color:var(--ink2); max-width:880px; margin:0}
+  .lede b{color:var(--ink); font-weight:600}
+
+  section{margin-top:52px}
+  h2{font-size:19px; margin:0 0 6px; font-weight:700; display:flex; align-items:center; gap:10px}
+  h2 .no{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:24px; height:24px; border-radius:7px; background:var(--blue); color:#fff;
+    font-size:12.5px; font-weight:700; flex:none;
+  }
+  .sub{color:var(--muted); font-size:13px; margin:0 0 20px 34px}
+  .panel{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:26px 28px}
+
+  .diagram{padding:18px 18px 10px; overflow-x:auto}
+  .diagram svg{display:block; width:100%; min-width:1000px; height:auto}
+  .diagram-note{
+    display:flex; flex-wrap:wrap; gap:10px 22px; padding:10px 10px 4px; border-top:1px solid var(--line2);
+    margin-top:6px; font-size:12px; color:var(--ink2);
+  }
+  .diagram-note span{display:inline-flex; align-items:center; gap:7px}
+  .swatch{width:11px; height:11px; border-radius:3px; display:inline-block}
+  .dashkey{width:26px; height:0; border-top:1.5px dashed var(--slate); display:inline-block}
+
+  table.cx{width:100%; border-collapse:collapse; font-size:13px}
+  table.cx th{
+    text-align:left; font-weight:600; color:var(--ink2); font-size:12px; letter-spacing:.04em;
+    padding:0 12px 9px; border-bottom:1px solid var(--line);
+  }
+  table.cx td{padding:10px 12px; border-bottom:1px solid var(--line2); vertical-align:top}
+  table.cx tr:last-child td{border-bottom:none}
+  table.cx td:first-child{font-weight:600; white-space:nowrap}
+  table.cx .card-badge{
+    font-family:"SF Mono",Consolas,monospace; font-size:11.5px; background:#f1f5f9;
+    border-radius:5px; padding:1px 7px; color:var(--blue); font-weight:600; white-space:nowrap;
+  }
+  table.cx td:last-child{color:var(--ink2)}
+
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(430px,1fr)); gap:16px}
+  .tbl{background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden}
+  .tbl-head{padding:14px 18px 12px; border-bottom:1px solid var(--line2); position:relative}
+  .tbl-head::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--accent,var(--blue))}
+  .tbl-title{display:flex; align-items:baseline; gap:9px; flex-wrap:wrap}
+  .tbl-no{
+    font-size:11px; font-weight:700; color:#fff; background:var(--accent,var(--blue));
+    border-radius:5px; padding:1px 6px; letter-spacing:.02em;
+  }
+  .tbl-title h4{margin:0; font-size:15.5px; font-weight:700}
+  .tbl-mono{font-size:11.5px; color:var(--muted); margin-top:3px}
+  .tbl-count{margin-left:auto; font-size:11.5px; color:var(--muted); white-space:nowrap}
+  .flist{padding:6px 18px 14px}
+  .f{display:grid; grid-template-columns:auto 1fr; gap:3px 9px; padding:6px 0; border-bottom:1px dashed var(--line2); font-size:12.5px}
+  .f:last-child{border-bottom:none}
+  .f-top{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+  .f code{font-size:12px; color:#1e293b; font-weight:600}
+  .f .ft{font-size:10.5px; color:var(--muted); letter-spacing:.03em}
+  .f .fd{grid-column:2; color:var(--ink2); font-size:12px; line-height:1.55}
+  .b{font-size:9.5px; font-weight:700; padding:1px 4px; border-radius:3px; letter-spacing:.03em; line-height:1.5}
+  .b.pk{background:#fef3c7; color:#92400e}
+  .b.fk{background:#dbeafe; color:#1d4ed8}
+  .b.en{background:#ede9fe; color:#6d28d9}
+  .b.warn{background:#fee2e2; color:#b91c1c}
+  .b.t{background:#f1f5f9; color:#64748b}
+
+  .chain{display:flex; flex-direction:column; gap:0}
+  .step{display:grid; grid-template-columns:170px 1fr; gap:18px; padding:14px 0; border-bottom:1px solid var(--line2)}
+  .step:last-child{border-bottom:none}
+  .step-l{font-size:12px; font-weight:700; color:var(--accent,var(--blue)); padding-top:1px}
+  .step-l small{display:block; font-weight:500; color:var(--muted); font-size:11px; margin-top:2px}
+  .step-r{font-size:13px; color:var(--ink2)}
+  .step-r code{background:#f1f5f9; border-radius:4px; padding:1px 5px; font-size:12px; color:#0f172a}
+  .step-r b{color:var(--ink)}
+
+  .groups{display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:16px}
+  .grp{background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden}
+  .grp-head{padding:12px 18px; border-bottom:1px solid var(--line2); display:flex; align-items:center; gap:10px}
+  .grp-head .dot{width:9px; height:9px; border-radius:3px; background:var(--accent,var(--blue)); flex:none}
+  .grp-head h5{margin:0; font-size:14px; font-weight:700}
+  .grp-head .n{margin-left:auto; font-size:11.5px; color:var(--muted)}
+  .glist{padding:8px 18px 12px}
+  .gi{display:grid; grid-template-columns:auto 1fr; gap:3px 10px; padding:5px 0; border-bottom:1px dashed var(--line2); font-size:12.5px}
+  .gi:last-child{border-bottom:none}
+  .gi code{font-size:12px; color:#1e293b; font-weight:600; white-space:nowrap}
+  .gi .gd{color:var(--ink2); font-size:12px}
+
+  table.vx{width:100%; border-collapse:collapse; font-size:13px}
+  table.vx th{
+    text-align:left; font-weight:600; color:var(--ink2); font-size:12px; letter-spacing:.04em;
+    padding:0 12px 9px; border-bottom:1px solid var(--line);
+  }
+  table.vx td{padding:9px 12px; border-bottom:1px solid var(--line2); vertical-align:top}
+  table.vx tr:last-child td{border-bottom:none}
+  table.vx td:first-child{font-weight:600; white-space:nowrap; font-family:"SF Mono",Consolas,monospace; font-size:12px}
+  table.vx td:last-child{color:var(--ink2)}
+
+  .principles{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px}
+  .pr{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px}
+  .pr h5{margin:0 0 6px; font-size:14px; color:var(--ink)}
+  .pr p{margin:0; font-size:12.5px; color:var(--ink2); line-height:1.7}
+  .pr code{background:#f1f5f9; border-radius:3px; padding:0 4px; font-size:11.5px; color:#0f172a}
+
+  footer{margin-top:56px; padding-top:20px; border-top:1px solid var(--line); font-size:12px; color:var(--muted)}
+
+  @media print{
+    body{background:#fff}
+    .wrap{max-width:none; padding:0}
+    section{page-break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="kicker">Dialect Dictionary · Data Model · v1.50</div>
+    <h1>内容数据架构：一条主干链，一个底座，54 张表</h1>
+    <p class="lede">
+      数据库共 <b>54 张表、13 个视图、43 个触发器</b>，一条命令建起来。全部内容围绕三件事：
+      <b>客观信息只存一份</b>（字位与中古音进底座，全平台共享）、<b>编纂内容按辞典隔离</b>（每张内容表都带 dictionary_id）、
+      <b>缺项与出处只摊开不拦</b>（缺席是资料，缺口用视图摊开）。本页画的是内容主干；
+      完整定义以 <span class="mono">db/schema.sql</span> 的注释为准。
+    </p>
+  </header>
+
+  <!-- ========== 1. 全景关系图 ========== -->
+  <section>
+    <h2><span class="no">1</span>全景关系图</h2>
+    <p class="sub">箭头方向 = 外键引用方向。实线为主干链，虚线框为支撑与旁支。</p>
+
+    <div class="panel diagram">
+      <svg viewBox="0 0 1200 915" role="img" aria-label="辞典数据表关系图">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,1 L9,5 L0,9 z" fill="#94a3b8"/>
+          </marker>
+        </defs>
+
+        <!-- 连线 -->
+        <g fill="none" stroke="#94a3b8" stroke-width="1.6">
+          <path d="M830,95 H795" marker-end="url(#ar)"/>
+          <path d="M610,260 V215" marker-end="url(#ar)"/>
+          <path d="M175,141 V330 H425" stroke-dasharray="5 3" marker-end="url(#ar)"/>
+          <path d="M300,522 H425" marker-end="url(#ar)"/>
+          <path d="M175,575 V635" marker-end="url(#ar)"/>
+          <path d="M610,400 V455" marker-end="url(#ar)"/>
+          <path d="M470,575 V610 H205 V635" marker-end="url(#ar)"/>
+          <path d="M750,575 V610 H905 V635" marker-end="url(#ar)"/>
+          <path d="M190,760 V795" marker-end="url(#ar)"/>
+          <path d="M300,760 V780 H475 V795" marker-end="url(#ar)"/>
+          <path d="M860,760 V795" marker-end="url(#ar)"/>
+          <path d="M1000,760 V780 H1030 V795" marker-end="url(#ar)"/>
+        </g>
+
+        <!-- 连线标注 -->
+        <g font-size="9.5" fill="#94a3b8" font-family="monospace">
+          <text x="618" y="242">base_character_id 引用</text>
+          <text x="185" y="185">dictionary_id</text>
+          <text x="352" y="515">county</text>
+          <text x="185" y="608">point</text>
+          <text x="620" y="434">1:N 单字</text>
+          <text x="330" y="603">1:N</text>
+          <text x="838" y="603">1:N</text>
+          <text x="200" y="781">1:N</text>
+          <text x="480" y="790">N:M</text>
+          <text x="870" y="781">1:N</text>
+          <text x="1035" y="790">1:N</text>
+        </g>
+
+        <!-- ===== 01 辞典表 ===== -->
+        <g>
+          <rect x="50" y="36" width="250" height="105" rx="11" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+          <text x="66" y="61" font-size="14" font-weight="700" fill="#0f172a">01 · 辞典表</text>
+          <text x="66" y="78" font-size="10" fill="#64748b" font-family="monospace">dict_dictionary</text>
+          <text x="66" y="96" font-size="10.5" fill="#334155">一部独立辞书：数据隔离与权限的最小单位</text>
+          <text x="66" y="112" font-size="10.5" fill="#334155">成员角色 admin / reviewer / editor / viewer</text>
+          <text x="66" y="128" font-size="10.5" fill="#64748b">对外协议一律 CC BY-NC-SA 4.0</text>
+        </g>
+
+        <!-- ===== 04 底座 ===== -->
+        <g>
+          <rect x="430" y="30" width="360" height="175" rx="11" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+          <text x="446" y="55" font-size="14.5" font-weight="700" fill="#0f172a">04 · 底座 · 字位档案</text>
+          <text x="446" y="72" font-size="10" fill="#64748b" font-family="monospace">dict_base_character</text>
+          <text x="446" y="90" font-size="10" fill="#1d4ed8" font-family="monospace">PK id · 34 字段 · 全平台一份，无 dictionary_id</text>
+          <text x="446" y="112" font-size="10.5" fill="#334155">一行一个字位：繁体正字 / 简体规范字 / 中古音 /</text>
+          <text x="446" y="128" font-size="10.5" fill="#334155">异体 / 古字，任一不同即另起一行</text>
+          <text x="446" y="144" font-size="10.5" fill="#334155">异体·古字是繁简成对数组（下标一一对应）</text>
+          <text x="446" y="160" font-size="10.5" fill="#334155">status=pending 由平台级人员审核收录</text>
+          <text x="446" y="188" font-size="10" fill="#64748b">uq_base_identity：五项身份完全相同即拒绝</text>
+        </g>
+
+        <!-- ===== 中古音坐标 ===== -->
+        <g>
+          <rect x="830" y="36" width="320" height="110" rx="11" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 3"/>
+          <text x="846" y="61" font-size="14" font-weight="700" fill="#0f172a">中古音坐标</text>
+          <text x="846" y="78" font-size="9.5" fill="#64748b" font-family="monospace">dict_rhyme_book · dict_mc_phonology · dict_mc_group</text>
+          <text x="846" y="97" font-size="10.5" fill="#334155">全平台共用：《廣韻》40 声母 · 206 韵 · 4 调</text>
+          <text x="846" y="113" font-size="10.5" fill="#334155">底座按韵书 / 声母 / 韵 / 调四个外键引用</text>
+          <text x="846" y="133" font-size="10" fill="#64748b">跨辞典对照可用同一套坐标对齐</text>
+        </g>
+
+        <!-- ===== 05 条目表 ===== -->
+        <g>
+          <rect x="430" y="260" width="360" height="140" rx="11" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+          <text x="446" y="285" font-size="14" font-weight="700" fill="#0f172a">05 · 条目表</text>
+          <text x="446" y="302" font-size="10" fill="#64748b" font-family="monospace">dict_character</text>
+          <text x="446" y="320" font-size="10" fill="#1d4ed8" font-family="monospace">PK id · 33 字段</text>
+          <text x="446" y="342" font-size="10.5" fill="#334155">base_character_id 引底座：本字全引用 /</text>
+          <text x="446" y="358" font-size="10.5" fill="#334155">借用只取字形（char_origin_type 兼作引用范围）</text>
+          <text x="446" y="374" font-size="10.5" fill="#334155">char_key 跨辞典对齐 + homoform_order 同形序号</text>
+          <text x="446" y="390" font-size="10" fill="#64748b">借用字必填 borrow_method：假借 / 形声 / 训读</text>
+        </g>
+
+        <!-- ===== 02 地域表 ===== -->
+        <g>
+          <rect x="50" y="470" width="250" height="105" rx="11" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+          <text x="66" y="495" font-size="14" font-weight="700" fill="#0f172a">02 · 地域表</text>
+          <text x="66" y="512" font-size="10" fill="#64748b" font-family="monospace">dict_region</text>
+          <text x="66" y="530" font-size="10.5" fill="#334155">region_kind：point 方言点 / county 用字</text>
+          <text x="66" y="546" font-size="10.5" fill="#334155">释义层 / group 分组——与深度无关</text>
+          <text x="66" y="562" font-size="10" fill="#64748b">depth 由父链自动算，不接受手填</text>
+        </g>
+
+        <!-- ===== 06 异读表 ===== -->
+        <g>
+          <rect x="430" y="460" width="360" height="115" rx="11" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8"/>
+          <text x="446" y="485" font-size="14" font-weight="700" fill="#0f172a">06 · 异读表</text>
+          <text x="446" y="502" font-size="10" fill="#64748b" font-family="monospace">dict_variant_reading</text>
+          <text x="446" y="520" font-size="10.5" fill="#334155">文读 / 白读 / 旁读 / 惯读；none＝多字容器</text>
+          <text x="446" y="536" font-size="10.5" fill="#334155">只有单字有异读；多字每方言区恰一条 none 行</text>
+          <text x="446" y="560" font-size="10" fill="#64748b">挂 county 层（县级方言区）</text>
+        </g>
+
+        <!-- ===== 03 音系表 ===== -->
+        <g>
+          <rect x="830" y="440" width="320" height="130" rx="11" fill="#fffbeb" stroke="#d97706" stroke-width="1.5" stroke-dasharray="5 3"/>
+          <text x="846" y="465" font-size="14" font-weight="700" fill="#0f172a">03 · 音系表</text>
+          <text x="846" y="482" font-size="10" fill="#64748b" font-family="monospace">dict_phonology</text>
+          <text x="846" y="500" font-size="10.5" fill="#334155">维度＝辞典 × 方言点 × 声/韵/调 × 编号</text>
+          <text x="846" y="516" font-size="10.5" fill="#334155">基准集＝各方言点并集；差异三态：</text>
+          <text x="846" y="532" font-size="10.5" fill="#334155">继承不落行 / 改写 / 缺席（is_absent）</text>
+          <text x="846" y="556" font-size="10" fill="#64748b">调类不设上限——接新方言不用改表</text>
+        </g>
+
+        <!-- ===== 07 读音表 ===== -->
+        <g>
+          <rect x="60" y="640" width="290" height="120" rx="11" fill="#ecfeff" stroke="#0891b2" stroke-width="1.8"/>
+          <text x="76" y="665" font-size="14" font-weight="700" fill="#0f172a">07 · 读音表</text>
+          <text x="76" y="682" font-size="10" fill="#64748b" font-family="monospace">dict_pron</text>
+          <text x="76" y="700" font-size="10.5" fill="#334155">一行一种念法：pron_serial 区分又音</text>
+          <text x="76" y="716" font-size="10.5" fill="#334155">roman_complete 一律记本调；IPA 空则由音节拼</text>
+          <text x="76" y="740" font-size="10" fill="#64748b">出处两条路：dict_citation 文献 / dict_pron_corpus 语料</text>
+        </g>
+
+        <!-- ===== 10 释义表 ===== -->
+        <g>
+          <rect x="760" y="640" width="290" height="120" rx="11" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+          <text x="776" y="665" font-size="14" font-weight="700" fill="#0f172a">10 · 释义表</text>
+          <text x="776" y="682" font-size="10" fill="#64748b" font-family="monospace">dict_meaning</text>
+          <text x="776" y="700" font-size="10.5" fill="#334155">挂异读下，页面随异读 Tab 切换</text>
+          <text x="776" y="716" font-size="10.5" fill="#334155">meaning_class 15 类词性</text>
+          <text x="776" y="740" font-size="10" fill="#64748b">例句、其他写法、文献引用都挂这一层</text>
+        </g>
+
+        <!-- ===== 08 逐字音节 ===== -->
+        <g>
+          <rect x="60" y="800" width="260" height="95" rx="11" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 3"/>
+          <text x="76" y="822" font-size="13.5" font-weight="700" fill="#0f172a">08 · 逐字音节</text>
+          <text x="76" y="838" font-size="9.5" fill="#64748b" font-family="monospace">dict_pron_syllable</text>
+          <text x="76" y="855" font-size="10" fill="#334155">initial / final / tone → dict_phonology</text>
+          <text x="76" y="871" font-size="10" fill="#334155">变调：sandhi_value 人填，调类系统回填</text>
+          <text x="76" y="887" font-size="10" fill="#64748b">单字条目＝seq=1 的特例</text>
+        </g>
+
+        <!-- ===== 09 示范音频 · 发音人 ===== -->
+        <g>
+          <rect x="350" y="800" width="250" height="95" rx="11" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5" stroke-dasharray="5 3"/>
+          <text x="366" y="822" font-size="13.5" font-weight="700" fill="#0f172a">09 · 示范音频 · 发音人</text>
+          <text x="366" y="838" font-size="9.5" fill="#64748b" font-family="monospace">dict_reference_audio + dict_speaker</text>
+          <text x="366" y="855" font-size="10" fill="#334155">读音 ↔ 音频 N:M，至多一条 is_primary</text>
+          <text x="366" y="871" font-size="10" fill="#334155">一段录音可被多行读音共用</text>
+          <text x="366" y="887" font-size="10" fill="#64748b">音频必须由归属该点的发音人念（触发器拦）</text>
+        </g>
+
+        <!-- ===== 11 例句表 ===== -->
+        <g>
+          <rect x="640" y="800" width="240" height="95" rx="11" fill="#fff1f2" stroke="#e11d48" stroke-width="1.8"/>
+          <text x="656" y="822" font-size="13.5" font-weight="700" fill="#0f172a">11 · 例句表</text>
+          <text x="656" y="838" font-size="9.5" fill="#64748b" font-family="monospace">dict_sentence</text>
+          <text x="656" y="855" font-size="10" fill="#334155">挂释义：当代 / 用典</text>
+          <text x="656" y="871" font-size="10" fill="#334155">例句正文 + 例句释义，繁简双份</text>
+          <text x="656" y="887" font-size="10" fill="#64748b">UNIQUE (meaning_id, sentence_serial)</text>
+        </g>
+
+        <!-- ===== 12 其他写法 ===== -->
+        <g>
+          <rect x="910" y="800" width="240" height="95" rx="11" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 3"/>
+          <text x="926" y="822" font-size="13.5" font-weight="700" fill="#0f172a">12 · 其他写法</text>
+          <text x="926" y="838" font-size="9.5" fill="#64748b" font-family="monospace">dict_variant_character</text>
+          <text x="926" y="855" font-size="10" fill="#334155">挂释义而非条目：随义项与用法变</text>
+          <text x="926" y="871" font-size="10" fill="#334155">不分等价 / 并存竞争 / 已弃用</text>
+          <text x="926" y="887" font-size="10" fill="#64748b">单字也挂——「無」白读在有些辞典写「嘸」</text>
+        </g>
+      </svg>
+
+      <div class="diagram-note">
+        <span><i class="swatch" style="background:#fffbeb;border:1.5px solid #d97706"></i>01 / 02 / 03 维度与配置</span>
+        <span><i class="swatch" style="background:#eff6ff;border:1.5px solid #2563eb"></i>04 / 05 底座与条目</span>
+        <span><i class="swatch" style="background:#f5f3ff;border:1.5px solid #7c3aed"></i>06 异读</span>
+        <span><i class="swatch" style="background:#ecfeff;border:1.5px solid #0891b2"></i>07 / 08 读音</span>
+        <span><i class="swatch" style="background:#ecfdf5;border:1.5px solid #059669"></i>10 释义</span>
+        <span><i class="swatch" style="background:#fff1f2;border:1.5px solid #e11d48"></i>09 / 11 音频与例句</span>
+        <span><i class="dashkey"></i>虚线 = 支撑与旁支（03 / 08 / 09 / 12 / 中古音坐标）</span>
+        <span>文献与语料（dict_citation / dict_corpus）也挂读音与释义，见第 5 节分组</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 2. 层级与基数 ========== -->
+  <section>
+    <h2><span class="no">2</span>一条数据的层级与基数</h2>
+    <p class="sub">看懂这 10 行，主干就通了。箭头 = 外键方向。</p>
+    <div class="panel" style="padding:22px 24px 8px">
+      <table class="cx">
+        <thead>
+          <tr><th style="width:210px">链路</th><th style="width:70px">基数</th><th>含义</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>辞典 → 条目</td><td><span class="card-badge">1 : N</span></td><td>每张内容表都带 dictionary_id，数据与权限按辞典隔离</td></tr>
+          <tr><td>条目 → 底座</td><td><span class="card-badge">N : 1</span></td><td>本字全引用（字形＋中古音＋普通话参考＋异体古字）；借用只取字形</td></tr>
+          <tr><td>条目 → 异读</td><td><span class="card-badge">1 : N</span></td><td>只有单字有异读（文/白/旁/惯）；多字每个方言区恰一条 none 容器行（触发器拦）</td></tr>
+          <tr><td>异读 → 读音</td><td><span class="card-badge">1 : N</span></td><td>同一异读在每个方言点各落行；同一层内的自由变读用 pron_serial 记「又音」</td></tr>
+          <tr><td>读音 → 音节</td><td><span class="card-badge">1 : N</span></td><td>多字逐字落音节；单字条目＝seq=1 的特例。声韵调外键由触发器校验「本点实际生效」</td></tr>
+          <tr><td>读音 ↔ 示范音频</td><td><span class="card-badge">N : M</span></td><td>一行读音挂 0..N 条音频，至多一条 is_primary；一段录音可被多行读音共用</td></tr>
+          <tr><td>异读 → 释义</td><td><span class="card-badge">1 : N</span></td><td>释义挂在异读下，页面随异读 Tab 切换</td></tr>
+          <tr><td>释义 → 例句</td><td><span class="card-badge">1 : N</span></td><td>当代例句或用典例证，繁简双份</td></tr>
+          <tr><td>释义 → 其他写法</td><td><span class="card-badge">1 : N</span></td><td>辞典只推荐一种写法（字头本身），其余写法记这里；挂释义，随义项与用法变</td></tr>
+          <tr><td>地域 → 异读 / 读音</td><td><span class="card-badge">1 : N</span></td><td>异读挂 county 层、读音挂 point 层；region_kind 决定能挂什么，与树深无关</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ========== 3. 核心表逐表字段 ========== -->
+  <section>
+    <h2><span class="no">3</span>12 张核心表 · 主干字段</h2>
+    <p class="sub">只列主干字段；完整字段与每条约束上方注释的「它挡的是什么错」，以 <span class="mono">db/schema.sql</span> 为准。</p>
+
+    <div class="grid">
+
+      <!-- 01 -->
+      <div class="tbl" style="--accent:#d97706">
+        <div class="tbl-head">
+          <div class="tbl-title"><span class="tbl-no">01</span><h4>辞典表</h4><span class="tbl-count">17 字段</span></div>
+          <div class="tbl-mono mono">dict_dictionary</div>
+        </div>
+        <div class="flist">
+          <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">辞典标识。slug 全局唯一</div></div>
+          <div class="f"><div class="f-top"><code>tenant_id</code><span class="b fk">FK</span></div><div class="fd">租户；brand_id 可空——个人自办无品牌，不必造一个</div></div>
+          <div class="f"><div class="f-top"><code>license_code</code></div><div class="fd">对外协议不随品牌变，一律 CC BY-NC-SA 4.0；不同意则 is_public=false 只做内部使用</div></div>
+          <div class="f"><div class="f-top"><code>status</code><span class="b en">2 值</span></div><div class="fd">active 正常开放投稿 / archived 只读归档：不可提交新修订，但可读可导出</div></div>
+          <div class="f"><div class="f-top"><code>quota_soft_limit</code></div><div class="fd">条目数软上限，超过只提示管理员，不阻断编辑</div></div>
+        </div>
+      </div>
+
+      <!-- 02 -->
+      <div class="tbl" style="--accent:#d97706">
+        <div class="tbl-head">
+          <div class="tbl-title"><span class="tbl-no">02</span><h4>地域表</h4><span class="tbl-count">13 字段</span></div>
+          <div class="tbl-mono mono">dict_region</div>
+        </div>
+        <div class="flist">
+          <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">地域标识；parent_id 自关联成树（吴语 › 太湖片 › 海宁 › 硖石）</div></div>
+          <div class="f"><div class="f-top"><code>region_kind</code><span class="b en">3 值</span></div><div class="fd">point＝读音变体层（读音/发音人/语料只能挂这档，触发器统一校验）；county＝用字释义变体层；group＝纯分组。**与 depth 无关**</div></div>
+          <div class="f"><div class="f-top"><code>depth</code></div><div class="fd">树深度，由触发器按父链自动维护，改挂上级级联重算整棵子树——不是手填项</div></div>
+          <div class="f"><div class="f-top"><code>longitude / latitude</code></div><div class="fd">numeric + CHECK：经度限 ±180、纬度限 ±90，反填会被库直接拒掉</div></div>
+        </div>
+      </div>
+
+      <!-- 03 -->
+      <div class="tbl" style="--accent:#d97706">
+        <div class="tbl-head">
+          <div class="tbl-title"><span class="tbl-no">03</span><h4>音系表</h4><span class="tbl-count">17 字段</span></div>
+          <div class="tbl-mono mono">dict_phonology</div>
+        </div>
+        <div class="flist">
+          <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">音系项标识；维度＝辞典 × 方言点 × 类型 × 编号</div></div>
+          <div class="f"><div class="f-top"><code>region_id</code><span class="b fk">FK</span></div><div class="fd">可空。空＝本辞典**基准集**（各方言点的并集，不是「共同拥有」）；非空＝该点相对基准集的**差异行**。必须与 dict_pron.region_id 同层级</div></div>
+          <div class="f"><div class="f-top"><code>type / code</code><span class="b en">3×n</span></div><div class="fd">initial / final / tone。code 是短文本：声母韵母填拼音字母（tsh、aon），调类填调号（1、T1）——调类条数不设上限，接第二部方言不用改表</div></div>
+          <div class="f"><div class="f-top"><code>ipa / roman / tone_value</code></div><div class="fd">音值、拼写符号、调值分开存；调名（陰平）只有调类才填</div></div>
+          <div class="f"><div class="f-top"><code>is_absent</code><span class="b warn">三态</span></div><div class="fd">显式缺席：该点没有这一项。**没有它，「没有这一行」会被读成「继承基准」**，本点不存在的那一项又冒出来。缺席行只说「没有」，名称音值必须留空</div></div>
+          <div class="f"><div class="f-top"><code>is_active / merged_into_id</code></div><div class="fd">停用而非删除（历史读音还引用）；合并可追溯</div></div>
+        </div>
+      </div>
+
+      <!-- 04 -->
+      <div class="tbl" style="--accent:#2563eb">
+        <div class="tbl-head">
+          <div class="tbl-title"><span class="tbl-no">04</span><h4>字底座 · 字位档案</h4><span class="tbl-count">34 字段</span></div>
+          <div class="tbl-mono mono">dict_base_character</div>
+        </div>
+        <div class="flist">
+          <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">字位标识。**全平台一份，无 dictionary_id**——它是字的档案，不是某部辞典的条目</div></div>
+          <div class="f"><div class="f-top"><code>char_t / char_s</code></div><div class="fd">繁体正字（主键语义，繁体本位）+ 简体规范字；unicode_codepoint 由触发器从 char_t 自动算，不信任调用方传值</div></div>
+          <div class="f"><div class="f-top"><code>list_section</code><span class="b en">4 值</span></div><div class="fd">通用规范汉字表分级：一 / 二 / 三级字表 + 补充字表；list_order 表内序号</div></div>
+          <div class="f"><div class="f-top"><code>mc_status</code><span class="b en">4 值</span></div><div class="fd">attested 本字自有此音 / from_base 取所从出字之音 / not_found 查证确无（「无」也是一条）/ unknown 尚未查证；not_found 必填 searched_scope</div></div>
+          <div class="f"><div class="f-top"><code>rhyme_book_id</code><span class="b fk">FK</span></div><div class="fd">+ mc_initial / mc_final / mc_tone_id：中古音四外键，供按声韵调检索；mc_text **原文照录不解析**（七岡切，平唐，清（倉））；from_char_t / from_base_id 记底字</div></div>
+          <div class="f"><div class="f-top"><code>variant_t/_s · ancient_t/_s</code></div><div class="fd">异体字、古字：客观字形清单，繁简成对、下标一一对应（CHECK 约束）。等价可互换，是底座属性；编纂判断出的「其他写法」另存 12 号表</div></div>
+          <div class="f"><div class="f-top"><code>status</code><span class="b en">3 值</span></div><div class="fd">底座没有的字可申请添加：pending → 平台级人员审核 approved / rejected</div></div>
+          <div class="f"><div class="f-top"><code>uq_base_identity</code><span class="b t">唯一</span></div><div class="fd">繁体正字 / 简体规范字 / 中古音正文 / 韵书 / 底字——任一不同即另起一行，库里只防「完全相同」</div></div>
+        </div>
+      </div>
+
+      <!-- 05 -->
+      <div class="tbl" style="--accent:#2563eb">
+        <div class="tbl-head">
+          <div class="tbl-title"><span class="tbl-no">05</span><h4>条目表</h4><span class="tbl-count">33 字段</span></div>
+          <div class="tbl-mono mono">dict_character</div>
+        </div>
+        <div class="flist">
+          <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">条目标识，编纂内容的根节点</div></div>
+          <div class="f"><div class="f-top"><code>base_character_id</code><span class="b fk">FK</span></div><div class="fd">指底座字位。引用范围由 char_origin_type 表达（不另设一列）：benzi 本字全引用；borrowed 借用只取字形。多字条目无字位，为空</div></div>
+          <div class="f"><div class="f-top"><code>character_type</code><span class="b en">2 值</span></div><div class="fd">single 单字 / multi 多字（含熟语，靠 section_name 分栏目）。建条目时定下，之后不改</div></div>
+          <div class="f"><div class="f-top"><code>standard_character_t/_s</code></div><div class="fd">字头固定繁体为显示主形，简体并列对照（不参与繁简切换）；繁简转换状态 auto / checked / edited 各自留痕</div></div>
+          <div class="f"><div class="f-top"><code>homoform_order</code></div><div class="fd">同形序号，按 char_key（繁体字头组）编号：艙[1]、艙[2] 能共存的唯一约束就在 (dictionary_id, char_key, homoform_order)</div></div>
+          <div class="f"><div class="f-top"><code>char_key / char_key_s</code></div><div class="fd">跨辞典对齐键（OpenCC t2hn 归整 + 归一）；_s 供同字头聚合（简体查「发」带出 發/髮）</div></div>
+          <div class="f"><div class="f-top"><code>borrow_method</code><span class="b en">3 值</span></div><div class="fd">借用必填：phonetic 假借 / phono_semantic 形声 / semantic_reading 训读——决定中古音能否用于同源比较</div></div>
+          <div class="f"><div class="f-top"><code>status</code><span class="b en">4 值</span></div><div class="fd">normal / doubt 存疑 / pending_verification 待考证 / protected 受保护（普通编辑者不可提交修订）</div></div>
+        </div>
+      </div>
+
+      <!-- 06 -->
+      <div class="tbl" style="--accent:#7c3aed">
+        <div class="tbl-head">
+          <div class="tbl-title"><span class="tbl-no">06</span><h4>异读表</h4><span class="tbl-count">17 字段</span></div>
+          <div class="tbl-mono mono">dict_variant_reading</div>
+        </div>
+        <div class="flist">
+          <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">异读层标识；UNIQUE (character_id, region_id, variant_reading_serial)</div></div>
+          <div class="f"><div class="f-top"><code>region_id</code><span class="b fk">FK</span></div><div class="fd">county 层（县级方言区）：同一县级区共用一套用字释义</div></div>
+          <div class="f"><div class="f-top"><code>variant_reading_type</code><span class="b en">5 值</span></div><div class="fd">none 无 / literary 文读 / colloquial 白读 / peripheral 旁读 / habitual 惯读。「借用」不在枚举里——那是用字性质（char_origin_type），不是读法层</div></div>
+          <div class="f"><div class="f-top"><code>多字规则</code><span class="b warn">触发器</span></div><div class="fd">多字不区分异读：必须 none，且每个（条目 × 方言区）恰一条——同义异念记又音（pron_serial），异义拆同形条目；trg_variant_reading_scope 拦手滑</div></div>
+          <div class="f"><div class="f-top"><code>note_t / note_s</code></div><div class="fd">异读**整层**说明；某个方言点的读音说明在 dict_pron.note_t，两层不要混</div></div>
+        </div>
+      </div>
+
+      <!-- 07 -->
+      <div class="tbl" style="--accent:#0891b2">
+        <div class="tbl-head">
+          <div class="tbl-title"><span class="tbl-no">07</span><h4>读音表</h4><span class="tbl-count">17 字段</span></div>
+          <div class="tbl-mono mono">dict_pron</div>
+        </div>
+        <div class="flist">
+          <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">读音标识；UNIQUE (variant_reading_id, region_id, pron_serial)</div></div>
+          <div class="f"><div class="f-top"><code>region_id</code><span class="b fk">FK</span></div><div class="fd">point 层（村镇方言点）：一条念法属于一个点</div></div>
+          <div class="f"><div class="f-top"><code>pron_serial</code></div><div class="fd">又音序号：同一（异读 × 方言点）下几种念法就有几行，1 为主读音。文白两读同用不别义，落这里，不另建异读行</div></div>
+          <div class="f"><div class="f-top"><code>roman_complete</code></div><div class="fd">完整拼音，**一律记本调**（多字连字符连接 zyoe-tshaon）；roman_no_tone 供检索与输入法词库</div></div>
+          <div class="f"><div class="f-top"><code>ipa</code></div><div class="fd">**空着是常态**：由各音节按音系表拼出（含变调 113⁻⁴⁴）；非空才是人工覆盖</div></div>
+          <div class="f"><div class="f-top"><code>source_type</code><span class="b en">4 值</span></div><div class="fd">凭据有多硬的声明：document / fieldwork / original / unknown。类型与具体凭据分开——具体指针在 dict_citation 与 dict_pron_corpus；缺口由 v_pron_source_gap 摊开，不拦提交</div></div>
+        </div>
+      </div>
+
+      <!-- 08 -->
+      <div class="tbl" style="--accent:#0891b2">
+        <div class="tbl-head">
+          <div class="tbl-title"><span class="tbl-no">08</span><h4>逐字音节表</h4><span class="tbl-count">18 字段</span></div>
+          <div class="tbl-mono mono">dict_pron_syllable</div>
+        </div>
+        <div class="flist">
+          <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">音节标识；UNIQUE (pron_id, seq)。单字条目＝seq=1 的特例</div></div>
+          <div class="f"><div class="f-top"><code>initial_id / final_id / tone_id</code><span class="b fk">FK</span></div><div class="fd">指向 dict_phonology；裸外键只保证存在，触发器按「差异合并后实际生效」校验——硖石的读音引用许村的韵母会被拦</div></div>
+          <div class="f"><div class="f-top"><code>sandhi_value</code></div><div class="fd">连读实际调值，人只填这一格；与本点某调类同值且唯一时系统回填 sandhi_tone_id。展示作「本调⁻变调」（113⁻⁴⁴），拼音不写变调</div></div>
+          <div class="f"><div class="f-top"><code>ipa / roman</code></div><div class="fd">空则由声韵调拼出；非空为人工覆盖。IPA 不是输入项——拿音标反推声韵调等于让机器猜</div></div>
+          <div class="f"><div class="f-top"><code>无音频列</code><span class="b warn">设计</span></div><div class="fd">示范音频只挂整行读音（09）：单字音频进了词已连读变调，播单字音频等于教一个错的念法</div></div>
+        </div>
+      </div>
+
+      <!-- 09 -->
+      <div class="tbl" style="--accent:#e11d48">
+        <div class="tbl-head">
+          <div class="tbl-title"><span class="tbl-no">09</span><h4>示范音频表</h4><span class="tbl-count">18 字段</span></div>
+          <div class="tbl-mono mono">dict_reference_audio</div>
+        </div>
+        <div class="flist">
+          <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">录音实体只存一份；挂到哪几行读音由关联表 dict_pron_audio 决定（N:M，至多一条 is_primary）</div></div>
+          <div class="f"><div class="f-top"><code>region_id + speaker_id</code><span class="b fk">FK</span></div><div class="fd">音频挂哪个点，就必须由归属该点的发音人念——触发器按「人 × 点」校验，跨表约束裸外键做不到</div></div>
+          <div class="f"><div class="f-top"><code>storage_key</code></div><div class="fd">对象存储 key，不存 http 外链：外链会失效，且无法统计占用</div></div>
+          <div class="f"><div class="f-top"><code>license_status</code><span class="b en">3 值</span></div><div class="fd">signed / verbal 才可公开播放；unknown 仅内部可见</div></div>
+          <div class="f"><div class="f-top"><code>recorded_by</code></div><div class="fd">录音人（可能不是发音人）；采集员代录时两者不同，不能合并成一列</div></div>
+        </div>
+      </div>
+
+      <!-- 10 -->
+      <div class="tbl" style="--accent:#059669">
+        <div class="tbl-head">
+          <div class="tbl-title"><span class="tbl-no">10</span><h4>释义表</h4><span class="tbl-count">14 字段</span></div>
+          <div class="tbl-mono mono">dict_meaning</div>
+        </div>
+        <div class="flist">
+          <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">义项标识；UNIQUE (variant_reading_id, meaning_serial)——同一字不同异读各自有释义，页面随 Tab 切换</div></div>
+          <div class="f"><div class="f-top"><code>meaning_class</code><span class="b en">15 值</span></div><div class="fd">名词 / 动词 / … / 拟声词 / 不成词语素 / 文言名动形 / 熟语（参《现代汉语词典》）</div></div>
+          <div class="f"><div class="f-top"><code>meaning_main_t/_s</code></div><div class="fd">释义正文繁简双份；转换状态 auto / checked / edited 各自留痕</div></div>
+          <div class="f"><div class="f-top"><code>source_type</code><span class="b en">4 值</span></div><div class="fd">original（本站首发）必须记贡献者与首次时间——「首发」也是出处</div></div>
+        </div>
+      </div>
+
+      <!-- 11 -->
+      <div class="tbl" style="--accent:#e11d48">
+        <div class="tbl-head">
+          <div class="tbl-title"><span class="tbl-no">11</span><h4>例句表</h4><span class="tbl-count">16 字段</span></div>
+          <div class="tbl-mono mono">dict_sentence</div>
+        </div>
+        <div class="flist">
+          <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">例句标识；UNIQUE (meaning_id, sentence_serial)</div></div>
+          <div class="f"><div class="f-top"><code>sentence_type</code><span class="b en">2 值</span></div><div class="fd">contemporary 当代例句 / classical 用典（古籍用例）</div></div>
+          <div class="f"><div class="f-top"><code>sentence_main_t/_s</code></div><div class="fd">例句正文繁简双份；explanation_t/_s 例句释义（原拼写错误 explaination 已改）</div></div>
+        </div>
+      </div>
+
+      <!-- 12 -->
+      <div class="tbl" style="--accent:#64748b">
+        <div class="tbl-head">
+          <div class="tbl-title"><span class="tbl-no">12</span><h4>其他写法表</h4><span class="tbl-count">10 字段</span></div>
+          <div class="tbl-mono mono">dict_variant_character</div>
+        </div>
+        <div class="flist">
+          <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">其他写法标识；UNIQUE (meaning_id, variant_character_serial)</div></div>
+          <div class="f"><div class="f-top"><code>meaning_id</code><span class="b fk">FK</span></div><div class="fd">挂**释义**而非条目：写法随义项与用法变。单字也一样——「上」某义写「浪」、「無」白读在有些辞典写「嘸」</div></div>
+          <div class="f"><div class="f-top"><code>variant_character_t/_s</code></div><div class="fd">辞典只推荐一种写法（字头本身），其余写法一律记这里，**不分等价 / 并存竞争 / 已弃用**（v1.49）</div></div>
+          <div class="f"><div class="f-top"><code>与底座分工</code></div><div class="fd">异体字（等价可互换）是底座的客观清单；这里是编纂判断。表名沿用旧名——改名要动外键，收益为零</div></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ========== 4. 实例 ========== -->
+  <section>
+    <h2><span class="no">4</span>一条数据实际长什么样</h2>
+    <p class="sub">以条目「喂」为例把主干链串起来。读音、释义、异体字为真实填报数据；IPA 待核、录音暂无。</p>
+    <div class="panel chain">
+      <div class="step" style="--accent:#2563eb">
+        <div class="step-l">04 底座<small>1 条 · 全平台</small></div>
+        <div class="step-r">
+          <code>char_t</code>=喂 &nbsp;<code>char_s</code>=喂 &nbsp;<code>variant_t</code>=餧／餵 &nbsp;<code>mc_text</code>=《玉篇》於韋切 &nbsp;<code>unicode_codepoint</code>=U+5582（触发器算）&nbsp;<code>putonghua_pron</code>=wèi
+        </div>
+      </div>
+      <div class="step" style="--accent:#2563eb">
+        <div class="step-l">05 条目表<small>本辞典 1 条</small></div>
+        <div class="step-r">
+          <code>character_type</code>=single &nbsp;<code>base_character_id</code> → 本字全引用 &nbsp;<code>homoform_order</code>=1
+        </div>
+      </div>
+      <div class="step" style="--accent:#7c3aed">
+        <div class="step-l">06 异读表<small>2 条 · county 层</small></div>
+        <div class="step-r">
+          <code>variant_reading_type</code>=文读 ／ 另一条 =白读
+        </div>
+      </div>
+      <div class="step" style="--accent:#0891b2">
+        <div class="step-l">07 读音表<small>4 条 = 2 异读 × 2 方言点</small></div>
+        <div class="step-r">
+          <code>region_id</code>=硖石（point） &nbsp;<code>roman_complete</code>=…（记本调）&nbsp;<code>ipa</code>=待核 &nbsp;另一方言点：盐官
+        </div>
+      </div>
+      <div class="step" style="--accent:#059669">
+        <div class="step-l">10 释义表<small>每个异读各自有义项</small></div>
+        <div class="step-r">
+          挂在异读下，页面随异读 Tab 切换；<code>meaning_class</code>=动词 ／ 名词…
+        </div>
+      </div>
+      <div class="step" style="--accent:#64748b">
+        <div class="step-l">12 其他写法<small>按义项挂</small></div>
+        <div class="step-r">
+          该义项下辞典不推荐的其他写法；不加「等价 / 弃用」标签
+        </div>
+      </div>
+      <div class="step" style="--accent:#e11d48">
+        <div class="step-l">09 示范音频<small>挂读音行</small></div>
+        <div class="step-r">
+          <code>is_primary</code>=true 的那一条是条目页的播放键；本例录音暂无——没有音频就是表里没有行，不是占位记录
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 5. 54 张表分组 ========== -->
+  <section>
+    <h2><span class="no">5</span>54 张表全景 · 按模块分组</h2>
+    <p class="sub">主干链之外的表：平台、协作、文献语料、贡献与输出。每张表在 schema.sql 里都有「它为什么存在」的注释。</p>
+
+    <div class="groups">
+
+      <div class="grp" style="--accent:#d97706">
+        <div class="grp-head"><i class="dot"></i><h5>平台与账号</h5><span class="n">9 表</span></div>
+        <div class="glist">
+          <div class="gi"><code>dict_tenant</code><span class="gd">租户（平台隔离顶层）</span></div>
+          <div class="gi"><code>dict_brand</code><span class="gd">品牌；个人自办可无品牌</span></div>
+          <div class="gi"><code>dict_collection</code><span class="gd">词典集（专题合辑）</span></div>
+          <div class="gi"><code>dict_collection_dictionary</code><span class="gd">集合 ↔ 辞典关联</span></div>
+          <div class="gi"><code>dict_user</code><span class="gd">平台用户</span></div>
+          <div class="gi"><code>dict_dictionary</code><span class="gd">辞典（01 号）</span></div>
+          <div class="gi"><code>dict_dictionary_member</code><span class="gd">成员 × 辞典 × 角色（R1 按辞典隔离）</span></div>
+          <div class="gi"><code>dict_page</code><span class="gd">公告与编纂凡例（带版本）</span></div>
+          <div class="gi"><code>dict_quota_snapshot</code><span class="gd">托管用量日快照，只记账不收款</span></div>
+        </div>
+      </div>
+
+      <div class="grp" style="--accent:#d97706">
+        <div class="grp-head"><i class="dot"></i><h5>音系</h5><span class="n">4 表</span></div>
+        <div class="glist">
+          <div class="gi"><code>dict_phonology</code><span class="gd">现代音系：基准集 + 三态差异（03 号）</span></div>
+          <div class="gi"><code>dict_mc_group</code><span class="gd">中古音分组：声母的「組」、韵母的「攝」</span></div>
+          <div class="gi"><code>dict_mc_phonology</code><span class="gd">中古音系基准：全平台共用一套</span></div>
+          <div class="gi"><code>dict_rhyme_book</code><span class="gd">韵书：廣韻 / 集韻 / 洪武正韻 / 正字通…</span></div>
+        </div>
+      </div>
+
+      <div class="grp" style="--accent:#d97706">
+        <div class="grp-head"><i class="dot"></i><h5>地域 · 发音人 · 音频</h5><span class="n">4 表</span></div>
+        <div class="glist">
+          <div class="gi"><code>dict_region</code><span class="gd">地域树（02 号）</span></div>
+          <div class="gi"><code>dict_picture</code><span class="gd">配图：对象存储 key + 文字描述</span></div>
+          <div class="gi"><code>dict_speaker</code><span class="gd">发音人库：语料与示范音频共用，账号是账号、声音是声音</span></div>
+          <div class="gi"><code>dict_reference_audio</code><span class="gd">示范音频（09 号）</span></div>
+        </div>
+      </div>
+
+      <div class="grp" style="--accent:#2563eb">
+        <div class="grp-head"><i class="dot"></i><h5>字底座</h5><span class="n">1 表</span></div>
+        <div class="glist">
+          <div class="gi"><code>dict_base_character</code><span class="gd">字位档案（04 号）：客观信息全平台只存一份</span></div>
+        </div>
+      </div>
+
+      <div class="grp" style="--accent:#7c3aed">
+        <div class="grp-head"><i class="dot"></i><h5>条目内容链</h5><span class="n">8 表</span></div>
+        <div class="glist">
+          <div class="gi"><code>dict_character</code><span class="gd">条目（05 号）</span></div>
+          <div class="gi"><code>dict_variant_reading</code><span class="gd">异读（06 号）</span></div>
+          <div class="gi"><code>dict_pron</code><span class="gd">读音（07 号）</span></div>
+          <div class="gi"><code>dict_pron_syllable</code><span class="gd">逐字音节（08 号）</span></div>
+          <div class="gi"><code>dict_pron_audio</code><span class="gd">读音 ↔ 音频关联（N:M，is_primary）</span></div>
+          <div class="gi"><code>dict_meaning</code><span class="gd">释义（10 号）</span></div>
+          <div class="gi"><code>dict_sentence</code><span class="gd">例句（11 号）</span></div>
+          <div class="gi"><code>dict_variant_character</code><span class="gd">其他写法（12 号）</span></div>
+        </div>
+      </div>
+
+      <div class="grp" style="--accent:#0891b2">
+        <div class="grp-head"><i class="dot"></i><h5>音频导入工作台</h5><span class="n">2 表</span></div>
+        <div class="glist">
+          <div class="gi"><code>dict_audio_import_batch</code><span class="gd">批量上传批次（暂存）</span></div>
+          <div class="gi"><code>dict_audio_import_item</code><span class="gd">逐文件比对结果，人工核对通过才生成正式音频行</span></div>
+        </div>
+      </div>
+
+      <div class="grp" style="--accent:#64748b">
+        <div class="grp-head"><i class="dot"></i><h5>条目周边</h5><span class="n">5 表</span></div>
+        <div class="glist">
+          <div class="gi"><code>dict_word_component</code><span class="gd">多字条目的构词（逐字引用）</span></div>
+          <div class="gi"><code>dict_character_alias</code><span class="gd">跨辞典别名（个/個/箇 这类用字约定）</span></div>
+          <div class="gi"><code>dict_character_picture</code><span class="gd">条目 ↔ 配图关联</span></div>
+          <div class="gi"><code>dict_category</code><span class="gd">分类体系（动物 / 植物 / 天文…）</span></div>
+          <div class="gi"><code>dict_character_category</code><span class="gd">条目 ↔ 分类关联</span></div>
+        </div>
+      </div>
+
+      <div class="grp" style="--accent:#e11d48">
+        <div class="grp-head"><i class="dot"></i><h5>协作 · 审核 · 安全</h5><span class="n">10 表</span></div>
+        <div class="glist">
+          <div class="gi"><code>dict_revision</code><span class="gd">修订（谁改的、改了什么）</span></div>
+          <div class="gi"><code>dict_revision_field</code><span class="gd">修订逐字段新旧值</span></div>
+          <div class="gi"><code>dict_draft</code><span class="gd">草稿</span></div>
+          <div class="gi"><code>dict_entry_link</code><span class="gd">条目互链（参见）</span></div>
+          <div class="gi"><code>dict_discussion_topic</code><span class="gd">条目讨论主题</span></div>
+          <div class="gi"><code>dict_discussion_post</code><span class="gd">讨论回帖</span></div>
+          <div class="gi"><code>dict_notification</code><span class="gd">站内通知</span></div>
+          <div class="gi"><code>dict_audit_log</code><span class="gd">审计日志（操作留痕）</span></div>
+          <div class="gi"><code>dict_sensitive_word</code><span class="gd">敏感词</span></div>
+          <div class="gi"><code>dict_report</code><span class="gd">举报</span></div>
+        </div>
+      </div>
+
+      <div class="grp" style="--accent:#059669">
+        <div class="grp-head"><i class="dot"></i><h5>文献 · 语料</h5><span class="n">7 表</span></div>
+        <div class="glist">
+          <div class="gi"><code>dict_document</code><span class="gd">文献库（方言志、辞书…）</span></div>
+          <div class="gi"><code>dict_citation</code><span class="gd">引用：某读音 / 某释义依据某文献某页</span></div>
+          <div class="gi"><code>dict_corpus</code><span class="gd">田野语料（活人正在说的话）</span></div>
+          <div class="gi"><code>dict_corpus_character</code><span class="gd">语料 ↔ 字关联</span></div>
+          <div class="gi"><code>dict_pron_corpus</code><span class="gd">读音 ↔ 语料关联（fieldwork 凭据）</span></div>
+          <div class="gi"><code>dict_source_attachment</code><span class="gd">文献附件</span></div>
+          <div class="gi"><code>dict_corpus_annotation</code><span class="gd">语料标注</span></div>
+        </div>
+      </div>
+
+      <div class="grp" style="--accent:#2563eb">
+        <div class="grp-head"><i class="dot"></i><h5>贡献与输出</h5><span class="n">4 表</span></div>
+        <div class="glist">
+          <div class="gi"><code>dict_contributor_work</code><span class="gd">贡献者工作记录（original 出处的首发凭证）</span></div>
+          <div class="gi"><code>dict_payout</code><span class="gd">酬付记录</span></div>
+          <div class="gi"><code>dict_output_profile</code><span class="gd">输出配置（导出口径）</span></div>
+          <div class="gi"><code>dict_output_record</code><span class="gd">输出记录（给输入法 / 教材 / 研究的每次导出）</span></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ========== 6. 视图与设计原则 ========== -->
+  <section>
+    <h2><span class="no">6</span>13 个视图与四条设计原则</h2>
+    <p class="sub">视图不存数据：它们把「缺口、疑点、集中度」摊开给人看——可见但不拦，判断留给编纂者与审核。</p>
+
+    <div class="panel" style="padding:22px 24px 8px">
+      <table class="vx">
+        <thead><tr><th style="width:290px">视图</th><th>摊开什么</th></tr></thead>
+        <tbody>
+          <tr><td>v_phonology_effective</td><td>各方言点实际生效的音系＝基准集 + 差异行；某点缺某项时这里干脆没有这一行</td></tr>
+          <tr><td>v_phonology_absent</td><td>各方言点的缺项清单——缺项在方言学上是资料，不许静默消失</td></tr>
+          <tr><td>v_phonology_diff_orphan</td><td>孤儿差异行：基准项已不存在（多为 code 被改），需人工清理</td></tr>
+          <tr><td>v_syllable_phonology_stale</td><td>引用了基准音系行、但本点已改写该项的音节，供人工决定是否改指向</td></tr>
+          <tr><td>v_character_summary</td><td>跨辞典对照取数口径：主匹配 char_key，中古音签名辅助；只并排不合并</td></tr>
+          <tr><td>v_char_mc_non_guangyun</td><td>《廣韻》未收、改引他书的字；韵书为空（待考）也列出</td></tr>
+          <tr><td>v_entry_missing_meaning</td><td>没有释义的条目；多字拦提交，单字显示「释义待补」不拦</td></tr>
+          <tr><td>v_entry_region_gap</td><td>条目 × 方言点的读音缺口：「已录 M / 共 N」与待办清单，缺口不是错误</td></tr>
+          <tr><td>v_homoform_suspect</td><td>同 char_key 下中古音签名相同的同形条目——同音却分了两条？只列不改，合并是编纂判断</td></tr>
+          <tr><td>v_speaker_contribution</td><td>发音人贡献：读音条数、语料条数与时长、已上线读音数</td></tr>
+          <tr><td>v_region_speaker_concentration</td><td>各方言点音频来源集中度：一个人做就是 100%，可见但不拦</td></tr>
+          <tr><td>v_corpus_speaker_region_mismatch</td><td>语料点 ≠ 发音人归属点的条目；语料只标注，示范音频那里必须一致</td></tr>
+          <tr><td>v_pron_source_gap</td><td>读音「说了来源、却没有那个来源」的清单；修法是补引用或补语料，不是改 source_type</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="principles" style="margin-top:16px">
+      <div class="pr">
+        <h5>客观信息只存一份</h5>
+        <p>字位与中古音进底座、全平台共享；现代音系用「基准集 + 三态差异」存储——改一次，所有引用跟着变，不抄第二遍。</p>
+      </div>
+      <div class="pr">
+        <h5>缺项是资料，不是空白</h5>
+        <p>某点没有某个声母、韵母、调，用 <code>is_absent</code> 显式缺席行记下来；读音缺口、出处缺口都由视图摊开，不静默、也不硬拦。</p>
+      </div>
+      <div class="pr">
+        <h5>一切留痕</h5>
+        <p>谁录的、谁审的、依据哪本书第几页：<code>dict_revision</code> / <code>dict_audit_log</code> / <code>dict_citation</code> / <code>dict_contributor_work</code> 让每个说法可查可引。</p>
+      </div>
+      <div class="pr">
+        <h5>触发器守门</h5>
+        <p>43 个触发器把「谁能录、怎么算对」写进库：发音人资格按「人 × 点」校验、多字不得有异读、Unicode 自动算——跨表约束裸外键做不到。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    依据 <span class="mono">db/schema.sql</span>（v1.50）：54 表 / 13 视图 / 43 触发器 · 干净库实测通过 ·
+    本页只画主干，完整定义以 schema.sql 内注释为准 · 配套阅读：<span class="mono">docs/1.0需求说明书.md</span>
+  </footer>
+
+</div>
+</body>
+</html>

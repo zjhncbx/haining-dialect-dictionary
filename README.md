@@ -43,6 +43,8 @@
 
 也可以直接打开仓库里的 [`docs/design/entry-page.html`](docs/design/entry-page.html)，单文件、无外部依赖，浏览器双击就能看。
 
+数据模型另有**内容数据架构页**（54 张表的关系图、基数、分组与视图清单）——**在线看**：<https://www.hncbx.org.cn/haining-dialect-dictionary/schema.html>，仓库内对应 [`docs/design/data-architecture.html`](docs/design/data-architecture.html)。
+
 **这是版式稿，不是已经写好的前端。**页面上的数据取自真实填报数据（条目「喂」，IPA 待核、录音暂缺），能点的只有繁简切换、异读 Tab、三块折叠、表格与地图联动。它回答的是「哪块信息放哪、占多大、什么时候收起」。
 
 右下角有个「显示字段映射」开关，打开后每一块都会标出它对应哪张表哪一列——版式不是凭感觉排的，排不下的字段就是可以砍或后置的。写前端时照着做，不要重新设计。

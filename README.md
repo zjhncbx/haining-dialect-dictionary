@@ -43,7 +43,7 @@
 需要 Docker。第一次跑如果卡住，开 issue 贴报错。
 
 ```bash
-git clone <仓库地址> dialect-dict
+git clone https://github.com/zjhncbx/haining-dialect-dictionary dialect-dict
 cd dialect-dict
 cp .env.example .env
 docker compose up -d

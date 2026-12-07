@@ -58,23 +58,23 @@
 --   B. 调类外键的落点从 dict_pron 改到 dict_pron_syllable。
 --      多字条目一个读音有多个调，dict_pron 单列存不下；单字是 seq=1 特例。
 --      若仍在 dict_pron 存 tone_id，多字要么留空要么只存首字调，都是错的。
---   C. dict_char_mc 由 1:N 收为 1:1（UNIQUE character_id）。
---      原设计假设「一个字可能有多条中古音」，实为误判：
+--   C. 中古音收进底座 dict_base_character，不再有辞典级 dict_char_mc。
+--      中古音是字的客观属性，与繁简体、异体、古字一样全平台一份；
+--      每部辞典各自重录就是 v1.48 要消灭的「每个字典重新搞一遍」。
+--      一个字位只记一条中古音：
 --        · 韵书里的「一字多切」（《廣韻》「長」直良切 又 知丈切）不是「一字多音」：
---          中古音不同即分条（§7.5.1 判据①），各立一条字条（char_serial 区分）。
---          注意这里的「又音」指韵书的又切，不是方言里同一切语下的另一种念法——
---          后者不另立条目，记 dict_pron.pron_serial。
+--          中古音不同即分条（§7.5.1 判据②）——底座里另起一行。
+--          方言里同一切语下的另一种念法是又音，不另立条目，记 dict_pron.pron_serial。
 --        · 异书互见（《廣韻》七岡切 /《集韻》千岡切）是同一个音的不同著录，
---          而编纂实际是「有《廣韻》就只写《廣韻》，没有再看别的书」，
---          因此一个字条只会采信一部书，也只有一条。
---      收为 1:1 后 is_primary / sort_order 失去意义，一并删除。
---      「为什么引的是《正字通》而不是《廣韻》」由 source_book 直接回答。
+--          编纂实际是「有《廣韻》就只写《廣韻》，没有再看别的书」，只采信一部。
+--      辞典条目通过 base_character_id 引用底座行，本字全引用、借用只取字形。
 --   D. 中古音栏写「无」的，是一条查证结论，不是「字晚起」。
 --      编纂实际写法只有一个字：无。它表示「韵书里查不到、也没有古字或
 --      异体字可以取音」——哪怕只在《洪武正韻》里找到依据，就不会写「无」。
---      所以它落成 mc_status=not_found（要建记录、存原文串、记查证范围），
---      不往 char_era 里塞 late。「无」是事实，「晚起」是对事实的解释；
---      事实可复核，解释会变。
+--      所以它落成 mc_status=not_found（要建记录、存原文串、记查证范围）。
+--      「无」是事实，「晚起」是对事实的解释；事实可复核，解释会变。
+--      char_era（字源年代）在 v1.48 删除：中古音栏已含「查过但韵书没有」，
+--      年代断言既不填也无处可填。
 --      连带补 mc_status=unknown（已建档尚未查证），与 not_found 分开：
 --      前者是没查的缺口，后者是查过的结论，统计口径完全不同。
 --   E. dict_region 经纬度加了范围 CHECK。原 Excel 把经纬度填反了
@@ -491,7 +491,7 @@ CREATE TABLE dict_rhyme_book (
     note       text
 );
 
-COMMENT ON TABLE  dict_mc_phonology IS '中古音系基准：声母 / 韵母 / 调类三类，**全平台共用一套**，没有 dictionary_id。单字条目的中古音通过 dict_char_mc 的三个外键引到这里，检索按这里的 code 走（§6.3.11）';
+COMMENT ON TABLE  dict_mc_phonology IS '中古音系基准：声母 / 韵母 / 调类三类，**全平台共用一套**，没有 dictionary_id。单字的中古音通过 dict_base_character 的三个外键引到这里，检索按这里的 code 走（§6.3.11）';
 COMMENT ON COLUMN dict_mc_phonology.code IS '稳定编号，不随名称改动。检索与跨辞典对齐都认这一列；name_t 只用于显示';
 COMMENT ON COLUMN dict_mc_phonology.parent_code IS '分组代号，指向 dict_mc_group：声母填組（ini_bang…），韵母填攝（fin_tong…），**调类留空**（四声之下不再分组）。存代号不存名字——名字要繁简双份，写在 40 行上会重复且必然抄岔';
 COMMENT ON TABLE  dict_mc_group IS '中古音分组：声母的「組」（幫組/端組/見組…）与韵母的「攝」（通攝/江攝…）。学术通例，全平台共用。组名摄名繁简双份只需在这张表里维护一次，声母/韵母行只存 code';
@@ -755,9 +755,114 @@ CREATE OR REPLACE FUNCTION dict_char_key(p_text text) RETURNS text AS $$
 $$ LANGUAGE sql IMMUTABLE;
 COMMENT ON FUNCTION dict_char_key(text) IS '归一键的规范化：NFKC 折平全半角（含全角空格）→ 去空白 → 英文小写。**保留标点**：熟语里的标点是内容。宽度差异不算差异，内容差异交给 dict_character_alias。真正的繁体归一（t2hn）与简体归一（hn2s）在应用层用潮人语专用 OpenCC 方案做（zjhncbx/opencc-haining-wu-traditional）';
 
+-- ---------------------------------------------------------------------
+-- 5.8 底座字位档案（v1.48：跨辞典共享，全平台一份，无 dictionary_id）
+--   一个字位的客观信息只存这里，每部辞典引用而不重录：
+--     繁体正字 / 简体规范字 / Unicode / 字表栏目与序号 / 中古音 /
+--     异体字 / 古字 / 普通话参考读音与释义。
+--   **一行 = 一个字位**：繁体正字、简体规范字、中古音、异体字、古字
+--   任一不同即另起一行——这就是 §7.5.1 的分条判据本身。
+--   借用字不进底座：它记的是所借之字的音，本质是辞典自创的同形字，
+--   辞典条目 char_origin_type=borrowed 只取字形。
+--   底座没有的字可申请添加：status=pending，平台级人员审核 approved/rejected。
+--   不挂 dictionary_id、不挂 character_id：它是字的档案，不是某部辞典的条目。
+-- ---------------------------------------------------------------------
+CREATE TABLE dict_base_character (
+    id                    bigserial PRIMARY KEY,
+
+    -- 字形（客观，机器算繁简）
+    char_t                text    NOT NULL,             -- 繁体正字（主键语义，繁体本位）
+    char_s                text    NOT NULL DEFAULT '',  -- 简体规范字（hn2s）
+    unicode_codepoint     text,                          -- 触发器从 char_t 算，U+5582
+
+    -- 字表归属（客观：通用规范汉字表分级）
+    list_section          text    CHECK (list_section IN ('level1', 'level2', 'level3', 'supplement')),
+    list_order            int,                           -- 表内序号；补充字表按各表自定
+
+    -- 中古音（客观，一个字位至多一条；「无」也是一条）
+    mc_status             text    NOT NULL DEFAULT 'unknown'
+                          CHECK (mc_status IN ('attested', 'from_base', 'not_found', 'unknown')),
+    rhyme_book_id         bigint  REFERENCES dict_rhyme_book(id),
+    rhyme_scheme          text    CHECK (rhyme_scheme IN ('guangyun', 'pingshui')),
+    mc_initial_id         bigint  REFERENCES dict_mc_phonology(id),
+    mc_final_id           bigint  REFERENCES dict_mc_phonology(id),
+    mc_tone_id            bigint  REFERENCES dict_mc_phonology(id),
+    she                   text,
+    kaihe                 text    CHECK (kaihe IN ('open', 'closed')),
+    deng                  smallint CHECK (deng BETWEEN 1 AND 4),
+    chongniu              text    CHECK (chongniu IN ('A', 'B')),
+    from_char_t           text,                          -- 底字字形（正文括号里那个，異体/古字）
+    from_base_id          bigint  REFERENCES dict_base_character(id),  -- 底字已建字位时点进来
+    searched_scope        text,                          -- not_found 时必填
+    mc_text               text    NOT NULL DEFAULT '',   -- 原文照录：七岡切，平唐，清（倉）／无
+
+    -- 异体字 / 古字：客观字形清单，繁简成对（下标一一对应）
+    variant_t             text[]  NOT NULL DEFAULT '{}',
+    variant_s             text[]  NOT NULL DEFAULT '{}',
+    ancient_t             text[]  NOT NULL DEFAULT '{}',
+    ancient_s             text[]  NOT NULL DEFAULT '{}',
+
+    -- 普通话参考（两个参照系之一，客观参考层）
+    putonghua_pron        text,
+    putonghua_meaning_t   text,
+    putonghua_meaning_s   text,
+
+    -- 申请添加与平台级审核
+    status                text    NOT NULL DEFAULT 'pending'
+                          CHECK (status IN ('pending', 'approved', 'rejected')),
+    proposed_by           bigint  REFERENCES dict_user(id),
+    reviewed_by           bigint  REFERENCES dict_user(id),
+    note                  text,
+
+    created_at            timestamptz NOT NULL DEFAULT now(),
+    updated_at            timestamptz NOT NULL DEFAULT now(),
+    created_by            bigint  REFERENCES dict_user(id),
+
+    CONSTRAINT ck_base_mc_searched CHECK (mc_status <> 'not_found' OR searched_scope IS NOT NULL),
+    CONSTRAINT ck_base_variant_pair CHECK (cardinality(variant_t) = cardinality(variant_s)),
+    CONSTRAINT ck_base_ancient_pair CHECK (cardinality(ancient_t) = cardinality(ancient_s))
+);
+COMMENT ON TABLE dict_base_character IS '单字底座字位档案，v1.48：全平台一份、无 dictionary_id。一行一个字位，客观字段（繁简体、Unicode、字表归属、中古音、异体、古字、普通话参考）在此唯一维护；辞典条目 base_character_id 引用，本字全引用、借用只取字形。分条判据＝一行身份：繁体正字/简体规范字/中古音/异体字/古字任一不同即另起一行（§7.5.1）。借用字不进底座。status 管申请添加（pending/approved/rejected），平台级人员审核';
+COMMENT ON COLUMN dict_base_character.mc_status IS 'attested 本字自有此音 / from_base 本字无音、取所从出字之音 / not_found 查证确无（「无」）/ unknown 已建档尚未查证。not_found 必填 searched_scope（ck 约束）';
+COMMENT ON COLUMN dict_base_character.mc_text IS '中古音正文，原文照录不解析：七岡切，平唐，清（倉）／安敢切／音媚／无。书名由 rhyme_book_id 回答，三者拼成页面上的「《玉篇》於韋切」';
+COMMENT ON COLUMN dict_base_character.from_char_t IS '底字字形：正文括号里那个取音依据字（清（倉）的倉），一般是异体或古字。from_base_id 是它已建字位时的外键，未建时用本列存字面';
+COMMENT ON COLUMN dict_base_character.variant_t IS '异体字清单（繁体），variant_s 为对应简体，下标一一对应（ck 约束）。客观字形；「等价/并存/弃用」的编纂判断留在辞典层 dict_variant_character';
+COMMENT ON COLUMN dict_base_character.list_section IS '通用规范汉字表分级：level1 一级 / level2 二级 / level3 三级 / supplement 补充字表（不属前三级的都归此档，客观判定）。list_order 为表内序号';
+
+-- 一个字位一个客观身份：这五项任一不同即另起一行，库里只防「完全相同」的重复行。
+CREATE UNIQUE INDEX uq_base_identity ON dict_base_character (
+    char_t, char_s, coalesce(mc_text, ''),
+    coalesce(rhyme_book_id::text, ''), coalesce(from_char_t, '')
+);
+-- 按中古音检索（§6.3.11）：声母 / 韵母 / 调类 / 韵书走外键，正文 gin 原文匹配
+CREATE INDEX idx_base_initial ON dict_base_character (mc_initial_id);
+CREATE INDEX idx_base_final   ON dict_base_character (mc_final_id, mc_tone_id);
+CREATE INDEX idx_base_book    ON dict_base_character (rhyme_book_id);
+CREATE INDEX idx_base_text_trgm ON dict_base_character USING gin (mc_text gin_trgm_ops);
+
+-- Unicode 码位由 char_t 自动算（多字不进底座，故无 NULL 情形）
+CREATE OR REPLACE FUNCTION trg_base_unicode() RETURNS trigger AS $$
+BEGIN
+    NEW.unicode_codepoint := 'U+' || upper(to_hex(ascii(NEW.char_t)));
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+COMMENT ON FUNCTION trg_base_unicode() IS '从 char_t 自动算底座字位 Unicode 码位（U+5582），不信任调用方传值';
+CREATE TRIGGER trg_base_unicode
+    BEFORE INSERT OR UPDATE ON dict_base_character
+    FOR EACH ROW EXECUTE FUNCTION trg_base_unicode();
+
+
+
 CREATE TABLE dict_character (
     id                    bigserial PRIMARY KEY,
     dictionary_id         bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
+
+    -- 底座引用（v1.48）：单字条目指向 dict_base_character 的客观字位。
+    -- 引用范围复用已有的 char_origin_type，不另设一列：
+    --   benzi 本字 → 全引用（字形＋中古音＋普通话参考＋异体古字）；
+    --   borrowed 借用 → 只取字形——借来的字记的是所借之字的音，底座其他内容用不上。
+    -- 多字条目无字位，base_character_id 为空。
+    base_character_id     bigint  REFERENCES dict_base_character(id),
 
     character_type        text    NOT NULL DEFAULT 'single'
                           CHECK (character_type IN ('single', 'multi')),   -- 只有两档：熟语归 multi，靠 section_name 区分
@@ -796,8 +901,6 @@ CREATE TABLE dict_character (
     borrow_method         text
                           CHECK (borrow_method IN ('phonetic', 'phono_semantic', 'semantic_reading')),
     borrow_note           text,
-    char_era              text    NOT NULL DEFAULT 'unknown'
-                          CHECK (char_era IN ('ancient', 'medieval', 'late', 'modern', 'unknown')),
     origin_evidence       text
                           CHECK (origin_evidence IN ('corpus_search', 'literature', 'consensus', 'informant')),
     origin_evidence_note  text,
@@ -818,17 +921,16 @@ CREATE TABLE dict_character (
     updated_at            timestamptz NOT NULL DEFAULT now(),
     created_by            bigint  REFERENCES dict_user(id)
 );
-COMMENT ON TABLE  dict_character IS '条目：全部条目共表，靠 character_type 分结构。原表的 middle_ancient_pron 移入 dict_char_mc，picture_id 移入 dict_character_picture';
+COMMENT ON TABLE  dict_character IS '条目：全部条目共表，靠 character_type 分结构。中古音已移入底座 dict_base_character（v1.48），picture_id 移入 dict_character_picture';
 COMMENT ON COLUMN dict_character.character_type IS 'single 单字 / multi 多字（含成语、惯用语、歇后语）。**只有两档**：熟语在结构上就是多字，靠 section_name 分栏目；整句谚语进例句或语料，不是条目。**建条目时定下，之后不改**，录错请删除重录';
 COMMENT ON COLUMN dict_character.section_name IS '栏目：一级字表 / 二级字表 / 词表 / 熟语表…。这是**编排**属性，与 character_type 的**结构**属性分开：熟语所以是熟语，是因为它在熟语表里，不是因为它有个 phrase 类型';
 COMMENT ON COLUMN dict_character.standard_character_t IS '字头固定繁体为显示主形，简体并列显示（不参与繁简切换）';
 COMMENT ON COLUMN dict_character.homoform_order IS '同形字/同形词序号。只在本辞典内有效，不跨辞典对齐。**按 char_key（繁体字头组）编号，不管简体**——繁体正字相同的一组内连续（夥[1]、夥[2]）；繁体正字不同的（發/髮、臺/檯/颱）各自从 1 起，互不连续；简体视图不另行编号，字头照繁体本位显示「髮（发）」「發（发）」。**分合判据两类不同**：单字分条四种情况（① 字形即繁体正字不同；② 字形相同而中古音不同；③ 字形相同且中古音相同而简化字或异体字不同——这三条按顺序比；④ 借用字额外单立），多字看读音是否别义——见文档 §7.5.1 与视图 v_homoform_suspect';
 COMMENT ON COLUMN dict_character.char_key IS '跨辞典对齐键，保存时由应用层算：OpenCC t2hn 归整为修订版大陆标准繁体 → dict_char_key() → 去空白。**标点保留**——熟语里的逗号是内容不是噪声；宽度差异（全角/半角）不算差异。对照查询只认这一列。注意 t2hn 会让「个/個/箇」三分（个＝助词、個＝量词名词、箇＝指示代词），这是用字约定不是 bug，跨辞典遇到时走 dict_character_alias';
 COMMENT ON COLUMN dict_character.char_key_s IS '简体形归一键：char_key 经 OpenCC hn2s 转简后再走 dict_char_key()。用途——同字头聚合、按简体输入检索时归组，页面显示「同字头另有 N 条」。**本辞典繁体本位**：即便在简体视图，字头也显示「髮（发）」「發（发）」，繁体主字在前、简体括注在后。**同形序号不按这一列编**（见 homoform_order 注），跨辞典对齐**不用**这一列';
-COMMENT ON COLUMN dict_character.char_origin_type IS 'benzi 本字 / borrowed 借用字（两档，不设「当代惯用字」）';
+COMMENT ON COLUMN dict_character.char_origin_type IS 'benzi 本字 / borrowed 借用字（两档，不设「当代惯用字」）。**兼作底座引用范围**：benzi 从 base_character_id 全引用（字形＋中古音＋普通话参考＋异体古字），borrowed 只取字形、底座其他内容不取';
 COMMENT ON COLUMN dict_character.borrow_method IS '借用必填：phonetic 假借 / phono_semantic 形声 / semantic_reading 训读。它决定中古音能否用于同源比较';
 COMMENT ON COLUMN dict_character.borrow_note IS '选填：为什么挑这个字（意义有联系 / 当下多见 / 两者兼有）。为空时审核台标黄提示，不阻断';
-COMMENT ON COLUMN dict_character.char_era IS '字的年代，独立的字源判断，默认 unknown，1.0 一般不填。**不要因为中古音栏写了「无」就自动填 late**——「无」说的是韵书查不到（dict_char_mc.mc_status=not_found），不是断言字晚起';
 COMMENT ON COLUMN dict_character.status IS 'normal 正常 / doubt 存疑 / pending_verification 待考证 / protected 受保护（普通编辑者不可提交修订）';
 COMMENT ON COLUMN dict_character.putonghua_pron IS '普通话读音，公开页展示（条目信息区、中古音韵下一行）。两个参照系之一：中古音说「它原来怎么读」，普通话说「官话里怎么读」，方言读音夹在中间。**格式：带调号的规范拼音（wèi），不用 wei4**——读者拿它对的是字典与输入法里的写法。普通话释义（putonghua_meaning_t/_s）不上公开页，属编辑校对参考';
 
@@ -1276,114 +1378,6 @@ COMMENT ON COLUMN dict_audio_import_item.matched_pron_id IS '唯一命中时填�
 
 --
 -- ---------------------------------------------------------------------
--- 5.8 中古音（1:1，一个字条至多一条）
---
---   为什么仍是一张独立的表，而不是拼在字条上的几列：
---     1) 一个词只有一个中古音，但**不是每个字条都有**——多字条目
---        没有，借用字也不建记录。独立表让「没有」自然表现为「没有这一行」，
---        而不是主表上一排 NULL。
---     2) 字段有十余个（状态/书名/正文/声韵调/摄开合等/取音字/查证范围），
---        拼进 dict_character 会把最常查的表撑成宽表。
---     3) 将来若要放开（例如真的要记异书著录对照），去掉一条 UNIQUE 即可，
---        不必改表结构、不必拆列。
---
---   为什么不是 1:N（原设计的错判）：
---     · 又音 → 同一读音组下多行 dict_pron（pron_serial），不另立字条。
---     · 异书互见 → 同一个音的不同著录，但编纂实际「有《廣韻》就只写《廣韻》」，
---       一个字条只采信一部书，只有一条。
---   所以这里没有「主条」概念：一条就是全部。
---
---   这一栏分三段：**哪本书** + **书上怎么写** + **底字**（正文括号里那个）。
---   正文原文照录，不解析；底字另存外键，只为点得进那个字条。
---   （早先还拆过 fanqie_upper/lower，已删——理由见下）
---
---   正文的句式**无法穷尽**，常见三种：
---     《廣韻》七岡切，平唐，清（倉）  → 书=廣韻，正文=七岡切，平唐，清（倉），底字=倉
---     《字彙》音媚                    → 书=字彙，正文=音媚（不是反切，是「音某」式），底字空
---     无                              → not_found + 正文='无' + searched_scope
---   而书 + 反切这一句式里，各书写法差别只在切语与底字：
---     《正字通》安敢切、《玉篇》於韋切、《龍龕手鑒》五各切 —— 同一种句式，不是三种格式
---   借用字不进本表：char_origin_type=borrowed（§7.6）
---
---   为什么不拆反切上下字：拆的前提是「句式固定为 X切」，而「音媚」这类写法根本
---   没有上下字，拆完只能留空，还会让导入脚本把「音媚」硬塞进上字栏。反切要能
---   检索的是**声韵调**，那三项本来就要另记（人看反切记、机器按外键查），
---   从切语里做字符串解析只是多一条会错的路径。正文一律原样存，检索走外键。
---
---   「无」这一行要单独说清：
---     它表示「韵书里查不到、也没有古字或异体字可以取音」。编辑者只写这一个字，
---     不写「晚起」——因为「晚起」是解释，「无」是事实。查证只能得出事实：
---     我查了这几部书，都没有。至于这个字是不是晚起，需要字书编年与出土文献，
---     不是编纂日常能做的事，写上去反而变成无法复核的断言。
---     因此它进本表（mc_status=not_found），原文串照存照显示，
---     另用 searched_scope 记下查过哪些书——否则「无」是一句无法复核的话。
---     将来有人查到依据，把这一行改成 attested 即可，不必改结构。
--- ---------------------------------------------------------------------
-CREATE TABLE dict_char_mc (
-    id             bigserial PRIMARY KEY,
-    dictionary_id  bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
-    character_id   bigint  NOT NULL REFERENCES dict_character(id) ON DELETE CASCADE,
-
-    mc_status      text    NOT NULL DEFAULT 'attested'
-                   CHECK (mc_status IN ('attested', 'from_base', 'not_found', 'unknown')),
-    rhyme_book_id  bigint  REFERENCES dict_rhyme_book(id),   -- 韵书：廣韻 / 集韻 / 正字通…（检索维度之一）
-    rhyme_scheme   text    CHECK (rhyme_scheme IN ('guangyun', 'pingshui')),
-
-    -- 中古音的**检索维度**：声母 / 韵母 / 调类 / 韵书（§6.3.11）。
-    -- 指向全平台通用的 dict_mc_phonology，不与本辞典的 dict_phonology 混用
-    -- （后者记的是现代方言音系，两套坐标各管各的）。
-    mc_initial_id  bigint  REFERENCES dict_mc_phonology(id),
-    mc_final_id    bigint  REFERENCES dict_mc_phonology(id),
-    mc_tone_id     bigint  REFERENCES dict_mc_phonology(id),
-
-    she            text,                     -- 摄（一般留空：从 mc_final 所属攝取即可）
-    kaihe          text CHECK (kaihe IN ('open', 'closed')),   -- 呼：open 开口 / closed 合口
-    deng           smallint CHECK (deng BETWEEN 1 AND 4),      -- 等：1–4
-    chongniu       text CHECK (chongniu IN ('A', 'B')),        -- 重纽：A＝重纽四等，B＝重纽三等；非重纽韵留空
-
-    from_char_id   bigint  REFERENCES dict_character(id),   -- 底字：「清（倉）」的倉，一般是异体字或古字，可点进字条
-    from_char_text text,                                    -- 底字尚未建条时的退路（存字面）
-    searched_scope text,                      -- 查证范围：《廣韻》《集韻》《洪武正韻》… not_found 时必填
-
-    mc_text        text    NOT NULL,          -- 书上怎么写就怎么存：七岡切，平唐，清（倉）／安敢切／音媚／无
-    note           text,
-    created_at     timestamptz NOT NULL DEFAULT now(),
-    updated_at     timestamptz NOT NULL DEFAULT now(),
-    created_by     bigint  REFERENCES dict_user(id),
-
-    -- 「查不到」是个结论，结论必须能复核：没写查过哪些书，不许存。
-    -- （「有音但没写书名」不设硬约束：偶尔漏写不该卡住录入，审核台提示即可）
-    CONSTRAINT ck_char_mc_searched CHECK (mc_status <> 'not_found' OR searched_scope IS NOT NULL)
-);
-COMMENT ON TABLE  dict_char_mc IS '中古音著录，一个字条至多一条。多字条目不建记录（词无中古音），§6.3.11 的中古音检索只作用于单字。**它是单字分条判据的第②条**：① 字形（繁体正字）不同 → 分；② 字形相同而中古音不同 → 分；③ 字形与中古音都相同、简化字或异体字不同 → 分。中古音判不了 ①（「發／髮」同为方伐切却字形不同）也判不了 ③（「夥」一个正字一个音，简化方案拆成「伙」与「夥」），它的位置在 ②，以及反向确认（同 char_key 却不同音 → 多半该分，v_homoform_suspect 列出可疑行）';
-COMMENT ON COLUMN dict_char_mc.mc_status IS 'attested 本字自有此音 / from_base 本字无音、取所从出字之音 / not_found 查证确无（编辑者写「无」）/ unknown 已建档但尚未查证。**not_found 与 unknown 必须分开**：前者是查过之后的结论，后者是还没查的缺口';
-COMMENT ON COLUMN dict_char_mc.searched_scope IS '查证范围，如「廣韻·集韻·洪武正韻」。mc_status=not_found 时必填：判定说明「查过哪些书都没有」，不记就没法复核，将来也无法判断该不该重查';
-COMMENT ON COLUMN dict_char_mc.rhyme_book_id IS '本条采信哪本韵书。优先顺序：廣韻 → 集韻 → 其餘（正字通、龍龕手鑒、玉篇…），有前者就不看后者。用外键而非自由文本：韵书是检索维度之一（§6.3.11），写「广韵」「《廣韻》」「廣韵」三样会让检索漏掉三分之二；扩充只是往 dict_rhyme_book 加行';
-COMMENT ON COLUMN dict_char_mc.mc_initial_id IS '中古声母，指向 dict_mc_phonology(type=initial)。检索「清母字」走这一列；与 dict_pron 的现代声母无关';
-COMMENT ON COLUMN dict_char_mc.mc_final_id IS '中古韵母，指向 dict_mc_phonology(type=final)。检索「唐韵」走这一列';
-COMMENT ON COLUMN dict_char_mc.mc_tone_id IS '中古调类（平 / 上 / 去 / 入），指向 dict_mc_phonology(type=tone)。检索「平声」走这一列';
-COMMENT ON COLUMN dict_char_mc.rhyme_scheme IS 'guangyun 广韵 206 韵 / pingshui 平水 106 韵。跟着 rhyme_book_id 走，不由编辑另选：「平唐」是广韵韵目，两套混用会让按韵检索直接出错';
-COMMENT ON COLUMN dict_char_mc.mc_text IS '**书后的正文，原文照录，不解析**：七岡切，平唐，清（倉）／安敢切／音媚／无。此前拆过反切上下字（v1.42 删除）：句式不固定，「音媚」这类没有上下字，拆了既会留空又会诱使脚本硬塞。页面上「书名 + 正文」直接拼出来显示，不做自动拼装——拼不出来的，说明正文本身没写全，那就该看见它没写全';
-COMMENT ON COLUMN dict_char_mc.from_char_id IS '底字：正文括号里那个取音依据字（清（倉）的倉），一般是本条的异体字或古字。正文照录它、这里另存一次，只为点得进那个字条；不从正文解析括号（括注格式不固定，有的只写「清」不带底字）';
-COMMENT ON COLUMN dict_char_mc.kaihe IS '呼（开合）：open 开口 / closed 合口。**必须存在字这一层，不能存到韵目上**——同一个韵里开合常常两收（支韵有开口字也有合口字）。空＝尚未标，不等于「无」';
-COMMENT ON COLUMN dict_char_mc.deng IS '等：1 / 2 / 3 / 4。同样属于字，不属于韵目：东韵有一等（東）也有三等（中），麻韵有二等（麻）也有三等（遮）。给一个韵目只填一个「等」，等于替它撒谎';
-COMMENT ON COLUMN dict_char_mc.chongniu IS '重纽：A＝重纽四等（如支韵「卑」），B＝重纽三等（如支韵「陂」）。只在支脂祭真仙宵侵盐八个重纽韵里出现，其余韵留空。它决定同韵同声母的两类字该不该合并（v_homoform_suspect 的判据要看它）';
-
--- 一个字条只有一个中古音：中古音不同即分条（§7.5.1 判据①），
--- 所以一条字条不会有第二个音。约束写在库里：
--- 从导入脚本、批量 SQL、并发保存进来的第二条，一律拒掉。
--- 若将来要记异书著录对照，删掉这条约束即可，表结构不用动。
-CREATE UNIQUE INDEX uq_char_mc_char ON dict_char_mc (character_id);
-
--- 按中古音检索（§6.3.11）：声母、韵、调、韵书走外键；正文只作原文匹配
--- 检索四要素：声母 / 韵母 / 调类 / 韵书（§6.3.11）
-CREATE INDEX idx_char_mc_initial ON dict_char_mc (dictionary_id, mc_initial_id);
-CREATE INDEX idx_char_mc_final   ON dict_char_mc (dictionary_id, mc_final_id, mc_tone_id);
-CREATE INDEX idx_char_mc_book    ON dict_char_mc (rhyme_book_id);
-CREATE INDEX idx_char_mc_text_trgm ON dict_char_mc USING gin (mc_text gin_trgm_ops);
-
-
--- ---------------------------------------------------------------------
 -- 5.9 构词成分（多字条目，含熟语）
 --   条目级：全方言点共用一份。与音节表刻意分开——
 --   构词是「船舱 = 船 + 舱」，音节是「硖石怎么念」，
@@ -1822,7 +1816,7 @@ CREATE INDEX idx_corpus_character_char ON dict_corpus_character (character_id);
 --
 --   为什么不下到音节：读音行是「整词的念法」，出处就是「这个词在哪听
 --   到的」。拆到音节就变成「这个字的音从哪本书来」，那是中古音
---   （dict_char_mc）在做的事，两件事不能混（§7.5.5）。
+--   （底座 dict_base_character 的中古音）在做的事，两件事不能混（§7.5.5）。
 -- ---------------------------------------------------------------------
 CREATE TABLE dict_pron_corpus (
     pron_id       bigint  NOT NULL REFERENCES dict_pron(id) ON DELETE CASCADE,
@@ -2585,7 +2579,7 @@ SELECT
         LIMIT 1
     ) AS first_meaning_t
 FROM dict_character c
-LEFT JOIN dict_char_mc mc ON mc.character_id = c.id;
+LEFT JOIN dict_base_character mc ON mc.id = c.base_character_id AND c.char_origin_type = 'benzi';
 
 COMMENT ON VIEW v_character_summary IS '跨辞典对照取数口径示例。主匹配 char_key，char_key_s 供同字头聚合（简体查「发」能带出 發/髮 两条）；中古音签名（mc_sig + rhyme_scheme）供辅助匹配，空签名不参与。只并排，不合并、不做字段级对齐';
 
@@ -2602,9 +2596,9 @@ COMMENT ON VIEW v_character_summary IS '跨辞典对照取数口径示例。主�
 -- ---------------------------------------------------------------------
 CREATE VIEW v_char_mc_non_guangyun AS
 SELECT
-    mc.dictionary_id,
+    c.dictionary_id,
     c.id                    AS character_id,
-    c.standard_character_t,
+    b.char_t                AS standard_character_t,
     c.char_origin_type,
     mc.mc_status,
     rb.name_t               AS source_book,
@@ -2612,9 +2606,9 @@ SELECT
     mc.searched_scope,
     mc.rhyme_scheme,
     mc.mc_text
-FROM dict_char_mc mc
-JOIN dict_character c ON c.id = mc.character_id
-LEFT JOIN dict_rhyme_book rb ON rb.id = mc.rhyme_book_id
+FROM dict_base_character b
+JOIN dict_character c ON c.base_character_id = b.id AND c.char_origin_type = 'benzi'
+LEFT JOIN dict_rhyme_book rb ON rb.id = b.rhyme_book_id
 WHERE rb.code IS DISTINCT FROM 'guangyun';
 
 COMMENT ON VIEW v_char_mc_non_guangyun IS '《廣韻》未收、改引他书的字。韵书为空（待考）也在此列出，因为它同样没有廣韻依据。判定用 source_book_code 比 code 而不是比书名文本：写「广韵」「《廣韻》」都不会漏';
@@ -2740,7 +2734,7 @@ WITH single_mc AS (
             NULLIF(mc.mc_text, '')
         ) AS mc_sig
     FROM dict_character c
-    LEFT JOIN dict_char_mc mc ON mc.character_id = c.id
+    LEFT JOIN dict_base_character mc ON mc.id = c.base_character_id AND c.char_origin_type = 'benzi'
     WHERE c.character_type = 'single'
 )
 SELECT

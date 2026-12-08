@@ -17,7 +17,7 @@
 --   2. dict_character.unicode_codepoint 不要手填，trg_character_unicode 自己算。
 --   3. 音系用 zq/uqe/9 这类真实数据里不会出现的 code：seed 与填报表导进来的
 --      基准集已经很满（28 声母 / 46 韵母 / 8 调类），用 p、ue、5 会撞唯一索引。
---   3. 「喂」用真实读法：文读 ue5、白读 i5（硖石）。造数据也照真实来，
+--   3. 「龘」用真实读法：文读 ue5、白读 i5（硖石）。造数据也照真实来，
 --      否则测试与导入脚本对不上，等于两套世界。
 -- ============================================================
 
@@ -96,7 +96,7 @@ insert into fixture_ids (k, id) select 'ph_tone', id from t;
 
 with t as (
     insert into dict_base_character (char_t, char_s, status, mc_status)
-    values ('喂', '喂', 'approved', 'unknown')
+    values ('龘', '龘', 'approved', 'unknown')
     returning id
 )
 insert into fixture_ids (k, id) select 'base_wu', id from t;
@@ -104,7 +104,7 @@ insert into fixture_ids (k, id) select 'base_wu', id from t;
 with t as (
     insert into dict_character (dictionary_id, standard_character_t, standard_character_s,
                                 char_key, char_key_s, base_character_id)
-    select d.id, '喂', '喂', '喂', '喂', b.id
+    select d.id, '龘', '龘', '龘', '龘', b.id
       from dict_dictionary d, fixture_ids b
      where d.slug = 'haining' and b.k = 'base_wu'
     returning id

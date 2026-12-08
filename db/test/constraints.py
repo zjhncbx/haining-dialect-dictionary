@@ -92,11 +92,11 @@ def _base_status_enum(cur):
     """, code="23514", hint="status")
 
 
-@case("dict_character：unicode_codepoint 由触发器自动写成 U+5582（不手填）", group="constraints")
+@case("dict_character：unicode_codepoint 由触发器自动写成 U+9F98（不手填）", group="constraints")
 def _unicode_auto(cur):
     got = one(cur, "select unicode_codepoint from dict_character where id = %s", (fid(cur, "char_wu"),))
-    if got != "U+5582":
-        raise AssertionError("「喂」的码位应为 U+5582，实际 %r（trg_character_unicode 没生效？）" % got)
+    if got != "U+9F98":
+        raise AssertionError("「龘」的码位应为 U+9F98，实际 %r（trg_character_unicode 没生效？）" % got)
 
 
 @case("正向：夹具整条链路合法（字位→条目→异读→读音→释义）能一路建起来", group="constraints")

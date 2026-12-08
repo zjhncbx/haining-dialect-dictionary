@@ -99,19 +99,54 @@ python db/import.py <同一文件> --apply --replace  # 先清掉该辞典的地
 
 ## 测试
 
-冒烟测试脚本目前**不在仓库里**——它含测试数据（具体条目、发音人、音频路径），混在建库脚本旁边会被人误当示例导入。0.2 阶段会把它脱敏成 `db/test/smoke.sql` 放进来，跑法写在这里。
+数据层测试在 `db/test/`：
 
-在那之前，改了 schema 的最小自查：
+```bash
+docker compose up -d
+python db/test/run_all.py                 # 14 条：对象层 2 + 约束层 12
+python db/test/run_all.py --only constraints -k 地名
+```
+
+**对象层**把库抓成结构快照，与 `db/test/baseline.json` 比对（表 / 列 / 视图 / 触发器 / 约束 / 索引 / 函数）。改了 schema 要 `--update-baseline` 重新生成，否则会红——这是故意的，逼你看一眼结构真的按预期变了。
+
+**约束层**逐条构造违规数据，断言数据库**真的报错**；另有两条正向用例，防约束把正常数据一起挡掉。夹具在 `db/test/fixture.sql`，事务内灌、跑完回滚，不落库。
+
+验证它真会红：
 
 ```sql
--- 表数应为 54
-SELECT count(*) FROM information_schema.tables
- WHERE table_schema='public' AND table_type='BASE TABLE';
--- 视图数应为 13
-SELECT count(*) FROM information_schema.views WHERE table_schema='public';
--- 触发器数应为 42
-SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal;
+alter table dict_region disable trigger trg_region_depth;
 ```
+
+depth 用例立刻失败，恢复后转绿。绿勾不证明什么，红叉才证明。
+
+详见 `db/test/README.md`。
+
+## 条目填报表 → 库：`import_entries.py`
+
+基础数据（方言点、音系）整批重导，条目逐条累积，所以用两份表，不要混：
+
+```
+docs/templates/潮人语辞典-条目填报表.xlsx     # 模板，第一张 sheet 是填写须知
+```
+
+三张表靠「字头（繁）+ 同形序号」互相关联：
+
+| 表 | 落到哪 |
+| --- | --- |
+| 21-条目 | `dict_base_character`（缺则补）+ `dict_character` |
+| 22-读音 | `dict_variant_reading` + `dict_pron` + `dict_pron_syllable` |
+| 23-释义 | `dict_meaning`（挂异读下；同字同异读序号的所有点各挂一份） |
+
+```bash
+python db/import_entries.py 填报.xlsx           # 体检
+python db/import_entries.py 填报.xlsx --apply   # 真写
+```
+
+**拼音与 IPA 由声韵调三码拼**，编纂者只填字母：`roman = 声母 + 韵母 + 调号`（零声母跳过第一段），IPA 末尾挂调值上标（`ue` + 调类 5 → `ue⁴⁴⁵`）。填了 IPA 列就以手填为准。
+
+重导幂等：条目按 `(dictionary_id, char_key, homoform_order)`、异读按 `(字, 点, 序号)`、读音按 `(异读, 点, 序号)` 认，重复导入只更新不新建；修订只在条目第一次出现时写 `version_no=1`。
+
+这一版只做**单字**：多字与熟语跳过异读层，又音、例句、书证指针还没接。导入的 `created_by` 统一挂非登录账号 `_import`（v1.51 的历史数据口径）。
 
 ## 几个容易踩的点
 

@@ -1,0 +1,1655 @@
+{
+ "constraints": {
+  "dict_audio_import_batch": {
+   "check": 2,
+   "foreign_key": 4,
+   "primary_key": 1
+  },
+  "dict_audio_import_item": {
+   "check": 3,
+   "foreign_key": 5,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_audit_log": {
+   "foreign_key": 2,
+   "primary_key": 1
+  },
+  "dict_base_character": {
+   "check": 10,
+   "foreign_key": 8,
+   "primary_key": 1
+  },
+  "dict_brand": {
+   "check": 1,
+   "foreign_key": 1,
+   "primary_key": 1
+  },
+  "dict_category": {
+   "foreign_key": 2,
+   "primary_key": 1
+  },
+  "dict_character": {
+   "check": 9,
+   "foreign_key": 3,
+   "primary_key": 1
+  },
+  "dict_character_alias": {
+   "foreign_key": 2,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_character_category": {
+   "foreign_key": 2,
+   "primary_key": 1
+  },
+  "dict_character_picture": {
+   "foreign_key": 2,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_citation": {
+   "check": 2,
+   "foreign_key": 3,
+   "primary_key": 1
+  },
+  "dict_collection": {
+   "foreign_key": 1,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_collection_dictionary": {
+   "foreign_key": 2,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_contributor_work": {
+   "check": 2,
+   "foreign_key": 3,
+   "primary_key": 1
+  },
+  "dict_corpus": {
+   "check": 5,
+   "foreign_key": 5,
+   "primary_key": 1
+  },
+  "dict_corpus_annotation": {
+   "foreign_key": 2,
+   "primary_key": 1
+  },
+  "dict_corpus_character": {
+   "foreign_key": 2,
+   "primary_key": 1
+  },
+  "dict_dictionary": {
+   "check": 1,
+   "foreign_key": 2,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_dictionary_member": {
+   "check": 1,
+   "foreign_key": 3,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_discussion_post": {
+   "foreign_key": 3,
+   "primary_key": 1
+  },
+  "dict_discussion_topic": {
+   "foreign_key": 3,
+   "primary_key": 1
+  },
+  "dict_document": {
+   "check": 2,
+   "foreign_key": 3,
+   "primary_key": 1
+  },
+  "dict_draft": {
+   "foreign_key": 3,
+   "primary_key": 1
+  },
+  "dict_entry_link": {
+   "foreign_key": 3,
+   "primary_key": 1
+  },
+  "dict_mc_group": {
+   "check": 1,
+   "primary_key": 1,
+   "unique": 2
+  },
+  "dict_mc_phonology": {
+   "check": 1,
+   "foreign_key": 1,
+   "primary_key": 1,
+   "unique": 2
+  },
+  "dict_meaning": {
+   "check": 4,
+   "foreign_key": 3,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_notification": {
+   "check": 2,
+   "foreign_key": 3,
+   "primary_key": 1
+  },
+  "dict_output_profile": {
+   "check": 2,
+   "foreign_key": 3,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_output_record": {
+   "foreign_key": 2,
+   "primary_key": 1
+  },
+  "dict_page": {
+   "check": 3,
+   "foreign_key": 2,
+   "primary_key": 1
+  },
+  "dict_payout": {
+   "check": 1,
+   "foreign_key": 1,
+   "primary_key": 1
+  },
+  "dict_phonology": {
+   "check": 6,
+   "foreign_key": 4,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_picture": {
+   "foreign_key": 2,
+   "primary_key": 1
+  },
+  "dict_pron": {
+   "check": 4,
+   "foreign_key": 4,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_pron_audio": {
+   "foreign_key": 2,
+   "primary_key": 1
+  },
+  "dict_pron_corpus": {
+   "check": 3,
+   "foreign_key": 3,
+   "primary_key": 1
+  },
+  "dict_pron_syllable": {
+   "check": 1,
+   "foreign_key": 7,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_quota_snapshot": {
+   "foreign_key": 1,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_reference_audio": {
+   "check": 5,
+   "foreign_key": 5,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_region": {
+   "check": 4,
+   "foreign_key": 3,
+   "primary_key": 1
+  },
+  "dict_report": {
+   "check": 2,
+   "foreign_key": 3,
+   "primary_key": 1
+  },
+  "dict_revision": {
+   "check": 3,
+   "foreign_key": 5,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_revision_field": {
+   "check": 1,
+   "foreign_key": 1,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_rhyme_book": {
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_sensitive_word": {
+   "check": 1,
+   "foreign_key": 1,
+   "primary_key": 1
+  },
+  "dict_sentence": {
+   "check": 5,
+   "foreign_key": 3,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_source_attachment": {
+   "check": 1,
+   "foreign_key": 2,
+   "primary_key": 1
+  },
+  "dict_speaker": {
+   "check": 6,
+   "foreign_key": 6,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_tenant": {
+   "check": 1,
+   "primary_key": 1
+  },
+  "dict_user": {
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_variant_character": {
+   "check": 1,
+   "foreign_key": 3,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_variant_reading": {
+   "check": 5,
+   "foreign_key": 4,
+   "primary_key": 1,
+   "unique": 1
+  },
+  "dict_word_component": {
+   "check": 1,
+   "foreign_key": 3,
+   "primary_key": 1,
+   "unique": 1
+  }
+ },
+ "extensions": [
+  "pg_trgm",
+  "plpgsql"
+ ],
+ "functions": [
+  "assert_syllable_phonology",
+  "check_reference_audio_speaker",
+  "check_variant_reading_scope",
+  "dict_char_key",
+  "forbid_mutation",
+  "gin_extract_query_trgm",
+  "gin_extract_value_trgm",
+  "gin_trgm_consistent",
+  "gin_trgm_triconsistent",
+  "gtrgm_compress",
+  "gtrgm_consistent",
+  "gtrgm_decompress",
+  "gtrgm_distance",
+  "gtrgm_in",
+  "gtrgm_options",
+  "gtrgm_out",
+  "gtrgm_penalty",
+  "gtrgm_picksplit",
+  "gtrgm_same",
+  "gtrgm_union",
+  "set_limit",
+  "set_updated_at",
+  "show_limit",
+  "show_trgm",
+  "similarity",
+  "similarity_dist",
+  "similarity_op",
+  "strict_word_similarity",
+  "strict_word_similarity_commutator_op",
+  "strict_word_similarity_dist_commutator_op",
+  "strict_word_similarity_dist_op",
+  "strict_word_similarity_op",
+  "trg_base_unicode",
+  "trg_character_unicode",
+  "trg_phonology_diff_needs_base",
+  "trg_pron_region_recheck",
+  "trg_region_depth",
+  "trg_region_depth_cascade",
+  "trg_region_must_be_point",
+  "trg_syllable_phonology",
+  "word_similarity",
+  "word_similarity_commutator_op",
+  "word_similarity_dist_commutator_op",
+  "word_similarity_dist_op",
+  "word_similarity_op"
+ ],
+ "indexes": {
+  "dict_audio_import_batch": [
+   "dict_audio_import_batch_pkey"
+  ],
+  "dict_audio_import_item": [
+   "dict_audio_import_item_batch_id_file_name_key",
+   "dict_audio_import_item_pkey"
+  ],
+  "dict_audit_log": [
+   "dict_audit_log_pkey",
+   "idx_audit_actor",
+   "idx_audit_time"
+  ],
+  "dict_base_character": [
+   "dict_base_character_pkey",
+   "idx_base_book",
+   "idx_base_final",
+   "idx_base_initial",
+   "idx_base_text_trgm",
+   "uq_base_identity"
+  ],
+  "dict_brand": [
+   "dict_brand_pkey"
+  ],
+  "dict_category": [
+   "dict_category_pkey"
+  ],
+  "dict_character": [
+   "dict_character_pkey",
+   "idx_character_s_trgm",
+   "idx_character_section",
+   "idx_character_t_trgm",
+   "idx_character_type",
+   "uq_character_key"
+  ],
+  "dict_character_alias": [
+   "dict_character_alias_dictionary_id_surface_key",
+   "dict_character_alias_pkey"
+  ],
+  "dict_character_category": [
+   "dict_character_category_pkey"
+  ],
+  "dict_character_picture": [
+   "dict_character_picture_character_id_picture_id_key",
+   "dict_character_picture_pkey",
+   "uq_character_picture_cover"
+  ],
+  "dict_citation": [
+   "dict_citation_pkey",
+   "idx_citation_document",
+   "idx_citation_target"
+  ],
+  "dict_collection": [
+   "dict_collection_pkey",
+   "dict_collection_slug_key"
+  ],
+  "dict_collection_dictionary": [
+   "dict_collection_dictionary_collection_id_dictionary_id_key",
+   "dict_collection_dictionary_pkey"
+  ],
+  "dict_contributor_work": [
+   "dict_contributor_work_pkey",
+   "idx_work_dict",
+   "idx_work_user"
+  ],
+  "dict_corpus": [
+   "dict_corpus_pkey",
+   "idx_corpus_region"
+  ],
+  "dict_corpus_annotation": [
+   "dict_corpus_annotation_pkey"
+  ],
+  "dict_corpus_character": [
+   "dict_corpus_character_pkey",
+   "idx_corpus_character_char"
+  ],
+  "dict_dictionary": [
+   "dict_dictionary_pkey",
+   "dict_dictionary_slug_key"
+  ],
+  "dict_dictionary_member": [
+   "dict_dictionary_member_dictionary_id_user_id_key",
+   "dict_dictionary_member_pkey"
+  ],
+  "dict_discussion_post": [
+   "dict_discussion_post_pkey"
+  ],
+  "dict_discussion_topic": [
+   "dict_discussion_topic_pkey"
+  ],
+  "dict_document": [
+   "dict_document_pkey",
+   "idx_document_license",
+   "idx_document_title_trgm"
+  ],
+  "dict_draft": [
+   "dict_draft_pkey",
+   "uq_draft_owner"
+  ],
+  "dict_entry_link": [
+   "dict_entry_link_pkey",
+   "idx_link_source",
+   "idx_link_target",
+   "idx_link_text"
+  ],
+  "dict_mc_group": [
+   "dict_mc_group_pkey",
+   "dict_mc_group_type_code_key",
+   "dict_mc_group_type_name_t_key"
+  ],
+  "dict_mc_phonology": [
+   "dict_mc_phonology_pkey",
+   "dict_mc_phonology_type_code_key",
+   "dict_mc_phonology_type_name_t_key"
+  ],
+  "dict_meaning": [
+   "dict_meaning_pkey",
+   "dict_meaning_variant_reading_id_meaning_serial_key",
+   "idx_meaning_variant"
+  ],
+  "dict_notification": [
+   "dict_notification_pkey",
+   "idx_notification_unread",
+   "uq_notification_dedup"
+  ],
+  "dict_output_profile": [
+   "dict_output_profile_pkey",
+   "dict_output_profile_share_token_key"
+  ],
+  "dict_output_record": [
+   "dict_output_record_pkey",
+   "idx_output_record"
+  ],
+  "dict_page": [
+   "dict_page_pkey",
+   "idx_page_current"
+  ],
+  "dict_payout": [
+   "dict_payout_pkey"
+  ],
+  "dict_phonology": [
+   "dict_phonology_pkey",
+   "uq_phonology_code",
+   "uq_phonology_id_dict_type"
+  ],
+  "dict_picture": [
+   "dict_picture_pkey"
+  ],
+  "dict_pron": [
+   "dict_pron_pkey",
+   "dict_pron_variant_reading_id_region_id_pron_serial_key",
+   "idx_pron_region",
+   "idx_pron_roman_trgm",
+   "idx_pron_variant"
+  ],
+  "dict_pron_audio": [
+   "dict_pron_audio_pkey",
+   "ix_pron_audio_audio",
+   "uq_pron_audio_primary"
+  ],
+  "dict_pron_corpus": [
+   "dict_pron_corpus_pkey",
+   "ix_pron_corpus_corpus",
+   "uq_pron_corpus_primary"
+  ],
+  "dict_pron_syllable": [
+   "dict_pron_syllable_pkey",
+   "dict_pron_syllable_pron_id_seq_key",
+   "idx_syllable_char",
+   "idx_syllable_pron"
+  ],
+  "dict_quota_snapshot": [
+   "dict_quota_snapshot_dictionary_id_snapshot_date_key",
+   "dict_quota_snapshot_pkey"
+  ],
+  "dict_reference_audio": [
+   "dict_reference_audio_pkey",
+   "dict_reference_audio_storage_key_key",
+   "idx_audio_region",
+   "idx_audio_speaker"
+  ],
+  "dict_region": [
+   "dict_region_pkey",
+   "idx_region_depth",
+   "idx_region_kind",
+   "idx_region_parent"
+  ],
+  "dict_report": [
+   "dict_report_pkey",
+   "idx_report_open"
+  ],
+  "dict_revision": [
+   "dict_revision_character_id_version_no_key",
+   "dict_revision_pkey",
+   "idx_revision_char",
+   "idx_revision_queue"
+  ],
+  "dict_revision_field": [
+   "dict_revision_field_pkey",
+   "dict_revision_field_revision_id_field_path_key"
+  ],
+  "dict_rhyme_book": [
+   "dict_rhyme_book_code_key",
+   "dict_rhyme_book_pkey"
+  ],
+  "dict_sensitive_word": [
+   "dict_sensitive_word_pkey",
+   "uq_sensitive_word"
+  ],
+  "dict_sentence": [
+   "dict_sentence_meaning_id_sentence_serial_key",
+   "dict_sentence_pkey",
+   "idx_sentence_meaning"
+  ],
+  "dict_source_attachment": [
+   "dict_source_attachment_pkey",
+   "idx_source_attachment_target"
+  ],
+  "dict_speaker": [
+   "dict_speaker_dictionary_id_code_key",
+   "dict_speaker_pkey",
+   "idx_speaker_dict",
+   "uq_speaker_user"
+  ],
+  "dict_tenant": [
+   "dict_tenant_pkey"
+  ],
+  "dict_user": [
+   "dict_user_pkey",
+   "dict_user_username_key"
+  ],
+  "dict_variant_character": [
+   "dict_variant_character_meaning_id_variant_character_serial_key",
+   "dict_variant_character_pkey",
+   "idx_variant_character"
+  ],
+  "dict_variant_reading": [
+   "dict_variant_reading_character_id_region_id_variant_reading_key",
+   "dict_variant_reading_pkey",
+   "idx_variant_reading"
+  ],
+  "dict_word_component": [
+   "dict_word_component_character_id_seq_key",
+   "dict_word_component_pkey",
+   "idx_component_char"
+  ]
+ },
+ "not_null": {
+  "dict_audio_import_batch": 11,
+  "dict_audio_import_item": 9,
+  "dict_audit_log": 4,
+  "dict_base_character": 12,
+  "dict_brand": 7,
+  "dict_category": 7,
+  "dict_character": 15,
+  "dict_character_alias": 5,
+  "dict_character_category": 2,
+  "dict_character_picture": 5,
+  "dict_citation": 8,
+  "dict_collection": 8,
+  "dict_collection_dictionary": 6,
+  "dict_contributor_work": 9,
+  "dict_corpus": 15,
+  "dict_corpus_annotation": 5,
+  "dict_corpus_character": 2,
+  "dict_dictionary": 15,
+  "dict_dictionary_member": 5,
+  "dict_discussion_post": 5,
+  "dict_discussion_topic": 8,
+  "dict_document": 8,
+  "dict_draft": 5,
+  "dict_entry_link": 5,
+  "dict_mc_group": 5,
+  "dict_mc_phonology": 7,
+  "dict_meaning": 11,
+  "dict_notification": 9,
+  "dict_output_profile": 8,
+  "dict_output_record": 4,
+  "dict_page": 13,
+  "dict_payout": 9,
+  "dict_phonology": 11,
+  "dict_picture": 6,
+  "dict_pron": 14,
+  "dict_pron_audio": 5,
+  "dict_pron_corpus": 5,
+  "dict_pron_syllable": 8,
+  "dict_quota_snapshot": 8,
+  "dict_reference_audio": 10,
+  "dict_region": 8,
+  "dict_report": 6,
+  "dict_revision": 11,
+  "dict_revision_field": 4,
+  "dict_rhyme_book": 6,
+  "dict_sensitive_word": 4,
+  "dict_sentence": 14,
+  "dict_source_attachment": 8,
+  "dict_speaker": 14,
+  "dict_tenant": 5,
+  "dict_user": 8,
+  "dict_variant_character": 8,
+  "dict_variant_reading": 13,
+  "dict_word_component": 7
+ },
+ "tables": {
+  "dict_audio_import_batch": [
+   "id",
+   "dictionary_id",
+   "region_id",
+   "scope",
+   "speaker_id",
+   "file_count",
+   "matched_count",
+   "ambiguous_count",
+   "unmatched_count",
+   "status",
+   "note",
+   "created_at",
+   "updated_at",
+   "created_by"
+  ],
+  "dict_audio_import_item": [
+   "id",
+   "batch_id",
+   "file_name",
+   "storage_key",
+   "duration_ms",
+   "match_status",
+   "matched_pron_id",
+   "matched_char_id",
+   "candidate_count",
+   "review_status",
+   "reviewed_by",
+   "reviewed_at",
+   "created_audio_id",
+   "note",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_audit_log": [
+   "id",
+   "dictionary_id",
+   "actor_id",
+   "action",
+   "target_type",
+   "target_id",
+   "detail",
+   "ip",
+   "created_at"
+  ],
+  "dict_base_character": [
+   "id",
+   "char_t",
+   "char_s",
+   "unicode_codepoint",
+   "list_section",
+   "list_order",
+   "mc_status",
+   "rhyme_book_id",
+   "rhyme_scheme",
+   "mc_initial_id",
+   "mc_final_id",
+   "mc_tone_id",
+   "she",
+   "kaihe",
+   "deng",
+   "chongniu",
+   "from_char_t",
+   "from_base_id",
+   "searched_scope",
+   "mc_text",
+   "variant_t",
+   "variant_s",
+   "ancient_t",
+   "ancient_s",
+   "putonghua_pron",
+   "putonghua_meaning_t",
+   "putonghua_meaning_s",
+   "status",
+   "proposed_by",
+   "reviewed_by",
+   "note",
+   "created_at",
+   "updated_at",
+   "created_by"
+  ],
+  "dict_brand": [
+   "id",
+   "tenant_id",
+   "name_t",
+   "name_s",
+   "ownership",
+   "owner_note",
+   "can_offline_by",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_category": [
+   "id",
+   "dictionary_id",
+   "parent_id",
+   "name_t",
+   "name_s",
+   "sort_order",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_character": [
+   "id",
+   "dictionary_id",
+   "base_character_id",
+   "character_type",
+   "section_name",
+   "section_order",
+   "standard_character_t",
+   "standard_character_s",
+   "standard_character_t_status",
+   "standard_character_s_status",
+   "unicode_codepoint",
+   "homoform_order",
+   "replace_character_t",
+   "replace_character_s",
+   "ancient_character_t",
+   "ancient_character_s",
+   "char_key",
+   "char_key_s",
+   "char_origin_type",
+   "borrow_method",
+   "borrow_note",
+   "origin_evidence",
+   "origin_evidence_note",
+   "status",
+   "doubt_note",
+   "source_type",
+   "source_note",
+   "putonghua_pron",
+   "putonghua_meaning_t",
+   "putonghua_meaning_s",
+   "created_at",
+   "updated_at",
+   "created_by"
+  ],
+  "dict_character_alias": [
+   "id",
+   "dictionary_id",
+   "surface",
+   "char_key",
+   "note",
+   "created_at",
+   "created_by"
+  ],
+  "dict_character_category": [
+   "character_id",
+   "category_id"
+  ],
+  "dict_character_picture": [
+   "id",
+   "character_id",
+   "picture_id",
+   "sort_order",
+   "is_cover"
+  ],
+  "dict_citation": [
+   "id",
+   "dictionary_id",
+   "document_id",
+   "target_type",
+   "target_id",
+   "page_from",
+   "page_to",
+   "quote_type",
+   "excerpt_t",
+   "excerpt_s",
+   "note",
+   "sort_order",
+   "created_at",
+   "created_by"
+  ],
+  "dict_collection": [
+   "id",
+   "tenant_id",
+   "name_t",
+   "name_s",
+   "slug",
+   "domain",
+   "theme",
+   "operator_note",
+   "can_offline_by",
+   "is_public",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_collection_dictionary": [
+   "id",
+   "collection_id",
+   "dictionary_id",
+   "sort_order",
+   "is_listed",
+   "created_at"
+  ],
+  "dict_contributor_work": [
+   "id",
+   "dictionary_id",
+   "user_id",
+   "work_type",
+   "unit",
+   "quantity",
+   "equivalent_hours",
+   "ref_type",
+   "ref_id",
+   "occurred_at",
+   "is_reported",
+   "confirmed_by",
+   "note",
+   "created_at"
+  ],
+  "dict_corpus": [
+   "id",
+   "dictionary_id",
+   "region_id",
+   "speaker_id",
+   "recorded_at",
+   "recorded_by",
+   "audio_url",
+   "duration_seconds",
+   "text_t",
+   "text_s",
+   "text_t_status",
+   "text_s_status",
+   "ipa",
+   "translation_t",
+   "translation_s",
+   "time_start_ms",
+   "time_end_ms",
+   "segments",
+   "license_status",
+   "consent_note",
+   "source_type",
+   "note",
+   "created_at",
+   "updated_at",
+   "created_by"
+  ],
+  "dict_corpus_annotation": [
+   "id",
+   "corpus_id",
+   "layer",
+   "target_type",
+   "target_id",
+   "value",
+   "start_ms",
+   "end_ms",
+   "created_at",
+   "created_by"
+  ],
+  "dict_corpus_character": [
+   "corpus_id",
+   "character_id"
+  ],
+  "dict_dictionary": [
+   "id",
+   "tenant_id",
+   "brand_id",
+   "name_t",
+   "name_s",
+   "slug",
+   "intro_t",
+   "intro_s",
+   "description_t",
+   "description_s",
+   "license_code",
+   "is_public",
+   "allow_submission",
+   "status",
+   "quota_soft_limit",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_dictionary_member": [
+   "id",
+   "dictionary_id",
+   "user_id",
+   "role",
+   "granted_by",
+   "created_at"
+  ],
+  "dict_discussion_post": [
+   "id",
+   "topic_id",
+   "body",
+   "reply_to_id",
+   "created_by",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_discussion_topic": [
+   "id",
+   "dictionary_id",
+   "character_id",
+   "title",
+   "body",
+   "is_pinned",
+   "is_locked",
+   "created_by",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_document": [
+   "id",
+   "dictionary_id",
+   "title_t",
+   "title_s",
+   "author",
+   "publisher",
+   "publish_year",
+   "edition",
+   "volume",
+   "total_pages",
+   "series",
+   "holding_url",
+   "language",
+   "note",
+   "license_type",
+   "license_holder",
+   "license_scope",
+   "license_expire",
+   "source_url",
+   "related_document_id",
+   "created_at",
+   "updated_at",
+   "created_by"
+  ],
+  "dict_draft": [
+   "id",
+   "dictionary_id",
+   "user_id",
+   "character_id",
+   "payload",
+   "client_updated_at",
+   "server_updated_at"
+  ],
+  "dict_entry_link": [
+   "id",
+   "dictionary_id",
+   "source_character_id",
+   "source_field",
+   "target_text",
+   "target_character_id",
+   "created_at"
+  ],
+  "dict_mc_group": [
+   "code",
+   "type",
+   "name_t",
+   "name_s",
+   "sort_order",
+   "note"
+  ],
+  "dict_mc_phonology": [
+   "id",
+   "type",
+   "code",
+   "name_t",
+   "name_s",
+   "parent_code",
+   "sort_order",
+   "is_active",
+   "note"
+  ],
+  "dict_meaning": [
+   "id",
+   "dictionary_id",
+   "variant_reading_id",
+   "meaning_serial",
+   "meaning_class",
+   "meaning_main_t",
+   "meaning_main_s",
+   "meaning_main_t_status",
+   "meaning_main_s_status",
+   "source_type",
+   "source_note",
+   "created_at",
+   "updated_at",
+   "created_by"
+  ],
+  "dict_notification": [
+   "id",
+   "user_id",
+   "actor_id",
+   "dictionary_id",
+   "type",
+   "payload",
+   "dedup_key",
+   "aggregate_count",
+   "is_read",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_output_profile": [
+   "id",
+   "dictionary_id",
+   "collection_id",
+   "name",
+   "template",
+   "filters",
+   "params",
+   "is_shared",
+   "share_token",
+   "owner_id",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_output_record": [
+   "id",
+   "profile_id",
+   "item_count",
+   "file_url",
+   "generated_by",
+   "created_at"
+  ],
+  "dict_page": [
+   "id",
+   "dictionary_id",
+   "page_type",
+   "title_t",
+   "title_s",
+   "content_t",
+   "content_s",
+   "content_t_status",
+   "content_s_status",
+   "version_no",
+   "is_current",
+   "created_by",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_payout": [
+   "id",
+   "user_id",
+   "period_start",
+   "period_end",
+   "amount",
+   "currency",
+   "status",
+   "note",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_phonology": [
+   "id",
+   "dictionary_id",
+   "region_id",
+   "type",
+   "code",
+   "name_t",
+   "name_s",
+   "ipa",
+   "roman",
+   "tone_value",
+   "sort_order",
+   "is_absent",
+   "is_active",
+   "merged_into_id",
+   "note",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_picture": [
+   "id",
+   "dictionary_id",
+   "picture_url",
+   "picture_describe_t",
+   "picture_describe_s",
+   "created_at",
+   "created_by"
+  ],
+  "dict_pron": [
+   "id",
+   "dictionary_id",
+   "variant_reading_id",
+   "region_id",
+   "pron_serial",
+   "roman_complete",
+   "roman_no_tone",
+   "ipa",
+   "note_t",
+   "note_s",
+   "note_t_status",
+   "note_s_status",
+   "source_type",
+   "source_note",
+   "created_at",
+   "updated_at",
+   "created_by"
+  ],
+  "dict_pron_audio": [
+   "pron_id",
+   "audio_id",
+   "is_primary",
+   "sort_order",
+   "note",
+   "created_at"
+  ],
+  "dict_pron_corpus": [
+   "pron_id",
+   "corpus_id",
+   "time_start_ms",
+   "time_end_ms",
+   "is_primary",
+   "sort_order",
+   "note",
+   "created_at",
+   "created_by"
+  ],
+  "dict_pron_syllable": [
+   "id",
+   "dictionary_id",
+   "pron_id",
+   "seq",
+   "char_id",
+   "surface_t",
+   "surface_s",
+   "initial_id",
+   "final_id",
+   "tone_id",
+   "sandhi_tone_id",
+   "sandhi_value",
+   "ipa",
+   "roman",
+   "roman_no_tone",
+   "note",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_quota_snapshot": [
+   "id",
+   "dictionary_id",
+   "snapshot_date",
+   "entry_count",
+   "storage_bytes",
+   "member_count",
+   "monthly_active_editors",
+   "created_at"
+  ],
+  "dict_reference_audio": [
+   "id",
+   "dictionary_id",
+   "region_id",
+   "speaker_id",
+   "storage_key",
+   "mime_type",
+   "duration_ms",
+   "sample_rate",
+   "bitrate_kbps",
+   "file_size",
+   "recorded_at",
+   "recorded_by",
+   "device",
+   "license_status",
+   "consent_note",
+   "created_at",
+   "updated_at",
+   "created_by"
+  ],
+  "dict_region": [
+   "id",
+   "dictionary_id",
+   "region_name_t",
+   "region_name_s",
+   "parent_id",
+   "region_kind",
+   "depth",
+   "longitude",
+   "latitude",
+   "note",
+   "created_at",
+   "updated_at",
+   "created_by"
+  ],
+  "dict_report": [
+   "id",
+   "dictionary_id",
+   "target_type",
+   "target_id",
+   "reason",
+   "reporter_id",
+   "status",
+   "handled_by",
+   "handled_at",
+   "handled_note",
+   "created_at"
+  ],
+  "dict_revision": [
+   "id",
+   "dictionary_id",
+   "character_id",
+   "version_no",
+   "base_version_id",
+   "status",
+   "summary",
+   "source_variant",
+   "snapshot",
+   "is_rollback",
+   "reviewed_by",
+   "reviewed_at",
+   "review_comment",
+   "created_by",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_revision_field": [
+   "id",
+   "revision_id",
+   "field_path",
+   "change_type",
+   "old_value",
+   "new_value"
+  ],
+  "dict_rhyme_book": [
+   "id",
+   "code",
+   "name_t",
+   "name_s",
+   "era",
+   "sort_order",
+   "is_active",
+   "note"
+  ],
+  "dict_sensitive_word": [
+   "id",
+   "dictionary_id",
+   "word",
+   "action",
+   "created_at"
+  ],
+  "dict_sentence": [
+   "id",
+   "dictionary_id",
+   "meaning_id",
+   "sentence_serial",
+   "sentence_type",
+   "sentence_main_t",
+   "sentence_main_s",
+   "sentence_main_t_status",
+   "sentence_main_s_status",
+   "explanation_t",
+   "explanation_s",
+   "source_type",
+   "source_note",
+   "created_at",
+   "updated_at",
+   "created_by"
+  ],
+  "dict_source_attachment": [
+   "id",
+   "dictionary_id",
+   "target_type",
+   "target_id",
+   "file_name",
+   "storage_key",
+   "mime_type",
+   "caption_t",
+   "caption_s",
+   "sort_order",
+   "created_at",
+   "created_by"
+  ],
+  "dict_speaker": [
+   "id",
+   "dictionary_id",
+   "code",
+   "name_t",
+   "name_s",
+   "birth_year",
+   "gender",
+   "birth_region_id",
+   "grow_up_region_id",
+   "home_region_id",
+   "region_detail",
+   "years_in_town",
+   "occupation",
+   "education",
+   "migration_note",
+   "dialect_note",
+   "consent_status",
+   "consent_note",
+   "is_active",
+   "user_id",
+   "claim_status",
+   "claimed_at",
+   "created_at",
+   "updated_at",
+   "created_by"
+  ],
+  "dict_tenant": [
+   "id",
+   "name",
+   "type",
+   "contact",
+   "note",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_user": [
+   "id",
+   "username",
+   "email",
+   "display_name",
+   "password_hash",
+   "bio",
+   "is_superadmin",
+   "is_active",
+   "created_at",
+   "updated_at"
+  ],
+  "dict_variant_character": [
+   "id",
+   "dictionary_id",
+   "meaning_id",
+   "variant_character_serial",
+   "variant_character_t",
+   "variant_character_s",
+   "note",
+   "created_at",
+   "updated_at",
+   "created_by"
+  ],
+  "dict_variant_reading": [
+   "id",
+   "dictionary_id",
+   "character_id",
+   "region_id",
+   "variant_reading_serial",
+   "variant_reading_type",
+   "example_pron",
+   "note_t",
+   "note_s",
+   "note_t_status",
+   "note_s_status",
+   "reference",
+   "source_type",
+   "source_note",
+   "created_at",
+   "updated_at",
+   "created_by"
+  ],
+  "dict_word_component": [
+   "id",
+   "dictionary_id",
+   "character_id",
+   "seq",
+   "char_id",
+   "surface_t",
+   "surface_s",
+   "note",
+   "created_at"
+  ]
+ },
+ "triggers": {
+  "dict_audio_import_batch": [
+   "trg_dict_audio_import_batch_updated"
+  ],
+  "dict_audio_import_item": [
+   "trg_dict_audio_import_item_updated"
+  ],
+  "dict_audit_log": [
+   "trg_audit_no_delete",
+   "trg_audit_no_update"
+  ],
+  "dict_base_character": [
+   "trg_base_unicode",
+   "trg_dict_base_character_updated"
+  ],
+  "dict_brand": [
+   "trg_dict_brand_updated"
+  ],
+  "dict_category": [
+   "trg_dict_category_updated"
+  ],
+  "dict_character": [
+   "trg_character_unicode",
+   "trg_dict_character_updated"
+  ],
+  "dict_collection": [
+   "trg_dict_collection_updated"
+  ],
+  "dict_corpus": [
+   "trg_corpus_region_point",
+   "trg_dict_corpus_updated"
+  ],
+  "dict_dictionary": [
+   "trg_dict_dictionary_updated"
+  ],
+  "dict_discussion_post": [
+   "trg_dict_discussion_post_updated"
+  ],
+  "dict_discussion_topic": [
+   "trg_dict_discussion_topic_updated"
+  ],
+  "dict_document": [
+   "trg_dict_document_updated"
+  ],
+  "dict_meaning": [
+   "trg_dict_meaning_updated"
+  ],
+  "dict_notification": [
+   "trg_dict_notification_updated"
+  ],
+  "dict_output_profile": [
+   "trg_dict_output_profile_updated"
+  ],
+  "dict_page": [
+   "trg_dict_page_updated"
+  ],
+  "dict_payout": [
+   "trg_dict_payout_updated"
+  ],
+  "dict_phonology": [
+   "trg_dict_phonology_updated",
+   "trg_phonology_diff_base",
+   "trg_phonology_region_point"
+  ],
+  "dict_pron": [
+   "trg_dict_pron_updated",
+   "trg_pron_region_recheck"
+  ],
+  "dict_pron_syllable": [
+   "trg_dict_pron_syllable_updated",
+   "trg_syllable_phonology_ins"
+  ],
+  "dict_reference_audio": [
+   "trg_audio_speaker_qualified",
+   "trg_dict_reference_audio_updated"
+  ],
+  "dict_region": [
+   "trg_dict_region_updated",
+   "trg_region_depth",
+   "trg_region_depth_cascade"
+  ],
+  "dict_revision": [
+   "trg_dict_revision_updated"
+  ],
+  "dict_sentence": [
+   "trg_dict_sentence_updated"
+  ],
+  "dict_speaker": [
+   "trg_dict_speaker_updated",
+   "trg_speaker_region_point"
+  ],
+  "dict_tenant": [
+   "trg_dict_tenant_updated"
+  ],
+  "dict_user": [
+   "trg_dict_user_updated"
+  ],
+  "dict_variant_character": [
+   "trg_dict_variant_character_updated"
+  ],
+  "dict_variant_reading": [
+   "trg_dict_variant_reading_updated",
+   "trg_variant_reading_scope"
+  ]
+ },
+ "views": {
+  "v_char_mc_non_guangyun": [
+   "dictionary_id",
+   "character_id",
+   "standard_character_t",
+   "char_origin_type",
+   "mc_status",
+   "source_book",
+   "source_book_code",
+   "searched_scope",
+   "rhyme_scheme",
+   "mc_text"
+  ],
+  "v_character_summary": [
+   "character_id",
+   "dictionary_id",
+   "char_key",
+   "char_key_s",
+   "unicode_codepoint",
+   "standard_character_t",
+   "standard_character_s",
+   "homoform_order",
+   "character_type",
+   "mc_sig",
+   "rhyme_scheme",
+   "first_pron",
+   "first_meaning_t"
+  ],
+  "v_corpus_speaker_region_mismatch": [
+   "corpus_id",
+   "dictionary_id",
+   "corpus_region_id",
+   "corpus_region_name",
+   "speaker_id",
+   "speaker_code",
+   "speaker_name",
+   "speaker_home_region_id",
+   "speaker_home_region_name",
+   "recorded_at"
+  ],
+  "v_entry_missing_meaning": [
+   "character_id",
+   "dictionary_id",
+   "standard_character_t",
+   "standard_character_s",
+   "character_type",
+   "section_name",
+   "homoform_order",
+   "status",
+   "blocks_submit"
+  ],
+  "v_entry_region_gap": [
+   "character_id",
+   "dictionary_id",
+   "standard_character_t",
+   "standard_character_s",
+   "character_type",
+   "region_id",
+   "region_name_t",
+   "region_name_s"
+  ],
+  "v_homoform_suspect": [
+   "dictionary_id",
+   "char_key",
+   "standard_character_t",
+   "character_id_1",
+   "homoform_order_1",
+   "mc_status_1",
+   "mc_sig_1",
+   "character_id_2",
+   "homoform_order_2",
+   "mc_status_2",
+   "mc_sig_2",
+   "reason"
+  ],
+  "v_phonology_absent": [
+   "dictionary_id",
+   "region_id",
+   "region_name_t",
+   "type",
+   "code",
+   "name_t",
+   "name_s",
+   "ipa",
+   "tone_value",
+   "sort_order",
+   "note"
+  ],
+  "v_phonology_diff_orphan": [
+   "id",
+   "dictionary_id",
+   "region_id",
+   "region_name_t",
+   "type",
+   "code",
+   "is_absent",
+   "ipa",
+   "tone_value",
+   "created_at"
+  ],
+  "v_phonology_effective": [
+   "dictionary_id",
+   "region_id",
+   "type",
+   "code",
+   "name_t",
+   "name_s",
+   "ipa",
+   "tone_value",
+   "sort_order",
+   "phonology_id",
+   "is_active",
+   "is_overridden"
+  ],
+  "v_pron_source_gap": [
+   "pron_id",
+   "dictionary_id",
+   "variant_reading_id",
+   "region_id",
+   "pron_serial",
+   "roman_complete",
+   "source_type",
+   "created_by",
+   "character_id",
+   "standard_character_t",
+   "standard_character_s",
+   "region_name_t",
+   "region_name_s",
+   "n_citation",
+   "n_corpus",
+   "issue"
+  ],
+  "v_region_speaker_concentration": [
+   "dictionary_id",
+   "region_id",
+   "speaker_id",
+   "speaker_code",
+   "speaker_name",
+   "audio_from_this_speaker",
+   "audio_total",
+   "pct"
+  ],
+  "v_speaker_contribution": [
+   "speaker_id",
+   "dictionary_id",
+   "code",
+   "name_t",
+   "user_id",
+   "claim_status",
+   "audio_count",
+   "corpus_count",
+   "corpus_seconds",
+   "pron_used_count"
+  ],
+  "v_syllable_phonology_stale": [
+   "syllable_id",
+   "pron_id",
+   "dictionary_id",
+   "region_id",
+   "slot",
+   "used_id",
+   "better_id",
+   "code",
+   "type"
+  ]
+ }
+}

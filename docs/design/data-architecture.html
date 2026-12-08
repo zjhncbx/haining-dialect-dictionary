@@ -142,10 +142,10 @@
 
   <header>
     <div class="kicker">Dialect Dictionary · Data Model · v1.50</div>
-    <h1>内容数据架构：一条主干链，一个底座，54 张表</h1>
+    <h1>内容数据架构：一条主干链，一个底层字位，54 张表</h1>
     <p class="lede">
       数据库共 <b>54 张表、13 个视图、43 个触发器</b>，一条命令建起来。全部内容围绕三件事：
-      <b>客观信息只存一份</b>（字位与中古音进底座，全平台共享）、<b>编纂内容按辞典隔离</b>（每张内容表都带 dictionary_id）、
+      <b>客观信息只存一份</b>（字位与中古音进底层字位，全平台共享）、<b>编纂内容按辞典隔离</b>（每张内容表都带 dictionary_id）、
       <b>缺项与出处只摊开不拦</b>（缺席是资料，缺口用视图摊开）。本页画的是内容主干；
       完整定义以 <span class="mono">db/schema.sql</span> 的注释为准。
     </p>
@@ -205,10 +205,10 @@
           <text x="66" y="128" font-size="10.5" fill="#64748b">对外协议一律 CC BY-NC-SA 4.0</text>
         </g>
 
-        <!-- ===== 04 底座 ===== -->
+        <!-- ===== 04 底层字位 ===== -->
         <g>
           <rect x="430" y="30" width="360" height="175" rx="11" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
-          <text x="446" y="55" font-size="14.5" font-weight="700" fill="#0f172a">04 · 底座 · 字位档案</text>
+          <text x="446" y="55" font-size="14.5" font-weight="700" fill="#0f172a">04 · 底层字位 · 字位档案</text>
           <text x="446" y="72" font-size="10" fill="#64748b" font-family="monospace">dict_base_character</text>
           <text x="446" y="90" font-size="10" fill="#1d4ed8" font-family="monospace">PK id · 34 字段 · 全平台一份，无 dictionary_id</text>
           <text x="446" y="112" font-size="10.5" fill="#334155">一行一个字位：繁体正字 / 简体规范字 / 中古音 /</text>
@@ -224,7 +224,7 @@
           <text x="846" y="61" font-size="14" font-weight="700" fill="#0f172a">中古音坐标</text>
           <text x="846" y="78" font-size="9.5" fill="#64748b" font-family="monospace">dict_rhyme_book · dict_mc_phonology · dict_mc_group</text>
           <text x="846" y="97" font-size="10.5" fill="#334155">全平台共用：《廣韻》40 声母 · 206 韵 · 4 调</text>
-          <text x="846" y="113" font-size="10.5" fill="#334155">底座按韵书 / 声母 / 韵 / 调四个外键引用</text>
+          <text x="846" y="113" font-size="10.5" fill="#334155">底层字位按韵书 / 声母 / 韵 / 调四个外键引用</text>
           <text x="846" y="133" font-size="10" fill="#64748b">跨辞典对照可用同一套坐标对齐</text>
         </g>
 
@@ -234,7 +234,7 @@
           <text x="446" y="285" font-size="14" font-weight="700" fill="#0f172a">05 · 条目表</text>
           <text x="446" y="302" font-size="10" fill="#64748b" font-family="monospace">dict_character</text>
           <text x="446" y="320" font-size="10" fill="#1d4ed8" font-family="monospace">PK id · 33 字段</text>
-          <text x="446" y="342" font-size="10.5" fill="#334155">base_character_id 引底座：本字全引用 /</text>
+          <text x="446" y="342" font-size="10.5" fill="#334155">base_character_id 引底层字位：本字全引用 /</text>
           <text x="446" y="358" font-size="10.5" fill="#334155">借用只取字形（char_origin_type 兼作引用范围）</text>
           <text x="446" y="374" font-size="10.5" fill="#334155">char_key 跨辞典对齐 + homoform_order 同形序号</text>
           <text x="446" y="390" font-size="10" fill="#64748b">借用字必填 borrow_method：假借 / 形声 / 训读</text>
@@ -334,7 +334,7 @@
 
       <div class="diagram-note">
         <span><i class="swatch" style="background:#fffbeb;border:1.5px solid #d97706"></i>01 / 02 / 03 维度与配置</span>
-        <span><i class="swatch" style="background:#eff6ff;border:1.5px solid #2563eb"></i>04 / 05 底座与条目</span>
+        <span><i class="swatch" style="background:#eff6ff;border:1.5px solid #2563eb"></i>04 / 05 底层字位与条目</span>
         <span><i class="swatch" style="background:#f5f3ff;border:1.5px solid #7c3aed"></i>06 异读</span>
         <span><i class="swatch" style="background:#ecfeff;border:1.5px solid #0891b2"></i>07 / 08 读音</span>
         <span><i class="swatch" style="background:#ecfdf5;border:1.5px solid #059669"></i>10 释义</span>
@@ -356,7 +356,7 @@
         </thead>
         <tbody>
           <tr><td>辞典 → 条目</td><td><span class="card-badge">1 : N</span></td><td>每张内容表都带 dictionary_id，数据与权限按辞典隔离</td></tr>
-          <tr><td>条目 → 底座</td><td><span class="card-badge">N : 1</span></td><td>本字全引用（字形＋中古音＋普通话参考＋异体古字）；借用只取字形</td></tr>
+          <tr><td>条目 → 底层字位</td><td><span class="card-badge">N : 1</span></td><td>本字全引用（字形＋中古音＋普通话参考＋异体古字）；借用只取字形</td></tr>
           <tr><td>条目 → 异读</td><td><span class="card-badge">1 : N</span></td><td>只有单字有异读（文/白/旁/惯）；多字每个方言区恰一条 none 容器行（触发器拦）</td></tr>
           <tr><td>异读 → 读音</td><td><span class="card-badge">1 : N</span></td><td>同一异读在每个方言点各落行；同一层内的自由变读用 pron_serial 记「又音」</td></tr>
           <tr><td>读音 → 音节</td><td><span class="card-badge">1 : N</span></td><td>多字逐字落音节；单字条目＝seq=1 的特例。声韵调外键由触发器校验「本点实际生效」</td></tr>
@@ -425,7 +425,7 @@
       <!-- 04 -->
       <div class="tbl" style="--accent:#2563eb">
         <div class="tbl-head">
-          <div class="tbl-title"><span class="tbl-no">04</span><h4>字底座 · 字位档案</h4><span class="tbl-count">34 字段</span></div>
+          <div class="tbl-title"><span class="tbl-no">04</span><h4>底层字位 · 字位档案</h4><span class="tbl-count">34 字段</span></div>
           <div class="tbl-mono mono">dict_base_character</div>
         </div>
         <div class="flist">
@@ -434,8 +434,8 @@
           <div class="f"><div class="f-top"><code>list_section</code><span class="b en">4 值</span></div><div class="fd">通用规范汉字表分级：一 / 二 / 三级字表 + 补充字表；list_order 表内序号</div></div>
           <div class="f"><div class="f-top"><code>mc_status</code><span class="b en">4 值</span></div><div class="fd">attested 本字自有此音 / from_base 取所从出字之音 / not_found 查证确无（「无」也是一条）/ unknown 尚未查证；not_found 必填 searched_scope</div></div>
           <div class="f"><div class="f-top"><code>rhyme_book_id</code><span class="b fk">FK</span></div><div class="fd">+ mc_initial / mc_final / mc_tone_id：中古音四外键，供按声韵调检索；mc_text **原文照录不解析**（七岡切，平唐，清（倉））；from_char_t / from_base_id 记底字</div></div>
-          <div class="f"><div class="f-top"><code>variant_t/_s · ancient_t/_s</code></div><div class="fd">异体字、古字：客观字形清单，繁简成对、下标一一对应（CHECK 约束）。等价可互换，是底座属性；编纂判断出的「其他写法」另存 12 号表</div></div>
-          <div class="f"><div class="f-top"><code>status</code><span class="b en">3 值</span></div><div class="fd">底座没有的字可申请添加：pending → 平台级人员审核 approved / rejected</div></div>
+          <div class="f"><div class="f-top"><code>variant_t/_s · ancient_t/_s</code></div><div class="fd">异体字、古字：客观字形清单，繁简成对、下标一一对应（CHECK 约束）。等价可互换，是底层字位属性；编纂判断出的「其他写法」另存 12 号表</div></div>
+          <div class="f"><div class="f-top"><code>status</code><span class="b en">3 值</span></div><div class="fd">底层字位没有的字可申请添加：pending → 平台级人员审核 approved / rejected</div></div>
           <div class="f"><div class="f-top"><code>uq_base_identity</code><span class="b t">唯一</span></div><div class="fd">繁体正字 / 简体规范字 / 中古音正文 / 韵书 / 底字——任一不同即另起一行，库里只防「完全相同」</div></div>
         </div>
       </div>
@@ -448,7 +448,7 @@
         </div>
         <div class="flist">
           <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">条目标识，编纂内容的根节点</div></div>
-          <div class="f"><div class="f-top"><code>base_character_id</code><span class="b fk">FK</span></div><div class="fd">指底座字位。引用范围由 char_origin_type 表达（不另设一列）：benzi 本字全引用；borrowed 借用只取字形。多字条目无字位，为空</div></div>
+          <div class="f"><div class="f-top"><code>base_character_id</code><span class="b fk">FK</span></div><div class="fd">指底层字位字位。引用范围由 char_origin_type 表达（不另设一列）：benzi 本字全引用；borrowed 借用只取字形。多字条目无字位，为空</div></div>
           <div class="f"><div class="f-top"><code>character_type</code><span class="b en">2 值</span></div><div class="fd">single 单字 / multi 多字（含熟语，靠 section_name 分栏目）。建条目时定下，之后不改</div></div>
           <div class="f"><div class="f-top"><code>standard_character_t/_s</code></div><div class="fd">字头固定繁体为显示主形，简体并列对照（不参与繁简切换）；繁简转换状态 auto / checked / edited 各自留痕</div></div>
           <div class="f"><div class="f-top"><code>homoform_order</code></div><div class="fd">同形序号，按 char_key（繁体字头组）编号：艙[1]、艙[2] 能共存的唯一约束就在 (dictionary_id, char_key, homoform_order)</div></div>
@@ -556,7 +556,7 @@
           <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">其他写法标识；UNIQUE (meaning_id, variant_character_serial)</div></div>
           <div class="f"><div class="f-top"><code>meaning_id</code><span class="b fk">FK</span></div><div class="fd">挂**释义**而非条目：写法随义项与用法变。单字也一样——「上」某义写「浪」、「無」白读在有些辞典写「嘸」</div></div>
           <div class="f"><div class="f-top"><code>variant_character_t/_s</code></div><div class="fd">辞典只推荐一种写法（字头本身），其余写法一律记这里，**不分等价 / 并存竞争 / 已弃用**（v1.49）</div></div>
-          <div class="f"><div class="f-top"><code>与底座分工</code></div><div class="fd">异体字（等价可互换）是底座的客观清单；这里是编纂判断。表名沿用旧名——改名要动外键，收益为零</div></div>
+          <div class="f"><div class="f-top"><code>与底层字位分工</code></div><div class="fd">异体字（等价可互换）是底层字位的客观清单；这里是编纂判断。表名沿用旧名——改名要动外键，收益为零</div></div>
         </div>
       </div>
 
@@ -569,7 +569,7 @@
     <p class="sub">以条目「喂」为例把主干链串起来。读音、释义、异体字为真实填报数据；IPA 待核、录音暂无。</p>
     <div class="panel chain">
       <div class="step" style="--accent:#2563eb">
-        <div class="step-l">04 底座<small>1 条 · 全平台</small></div>
+        <div class="step-l">04 底层字位<small>1 条 · 全平台</small></div>
         <div class="step-r">
           <code>char_t</code>=喂 &nbsp;<code>char_s</code>=喂 &nbsp;<code>variant_t</code>=餧／餵 &nbsp;<code>mc_text</code>=《玉篇》於韋切 &nbsp;<code>unicode_codepoint</code>=U+5582（触发器算）&nbsp;<code>putonghua_pron</code>=wèi
         </div>
@@ -656,7 +656,7 @@
       </div>
 
       <div class="grp" style="--accent:#2563eb">
-        <div class="grp-head"><i class="dot"></i><h5>字底座</h5><span class="n">1 表</span></div>
+        <div class="grp-head"><i class="dot"></i><h5>底层字位</h5><span class="n">1 表</span></div>
         <div class="glist">
           <div class="gi"><code>dict_base_character</code><span class="gd">字位档案（04 号）：客观信息全平台只存一份</span></div>
         </div>
@@ -766,7 +766,7 @@
     <div class="principles" style="margin-top:16px">
       <div class="pr">
         <h5>客观信息只存一份</h5>
-        <p>字位与中古音进底座、全平台共享；现代音系用「基准集 + 三态差异」存储——改一次，所有引用跟着变，不抄第二遍。</p>
+        <p>字位与中古音进底层字位、全平台共享；现代音系用「基准集 + 三态差异」存储——改一次，所有引用跟着变，不抄第二遍。</p>
       </div>
       <div class="pr">
         <h5>缺项是资料，不是空白</h5>

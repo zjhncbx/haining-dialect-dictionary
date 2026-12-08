@@ -15,6 +15,8 @@
 -- 三个注意：
 --   1. dict_region.depth 不要手填，trg_region_depth 自己算。
 --   2. dict_character.unicode_codepoint 不要手填，trg_character_unicode 自己算。
+--   3. 音系用 zq/uqe/9 这类真实数据里不会出现的 code：seed 与填报表导进来的
+--      基准集已经很满（28 声母 / 46 韵母 / 8 调类），用 p、ue、5 会撞唯一索引。
 --   3. 「喂」用真实读法：文读 ue5、白读 i5（硖石）。造数据也照真实来，
 --      否则测试与导入脚本对不上，等于两套世界。
 -- ============================================================
@@ -73,21 +75,21 @@ insert into fixture_ids (k, id) select 'region_point2', id from t;
 
 with t as (
     insert into dict_phonology (dictionary_id, type, code, ipa)
-    select id, 'initial', 'p', 'p' from dict_dictionary where slug = 'haining'
+    select id, 'initial', 'zq', 'zq' from dict_dictionary where slug = 'haining'
     returning id
 )
 insert into fixture_ids (k, id) select 'ph_initial', id from t;
 
 with t as (
     insert into dict_phonology (dictionary_id, type, code, ipa)
-    select id, 'final', 'ue', 'ue' from dict_dictionary where slug = 'haining'
+    select id, 'final', 'uqe', 'uqe' from dict_dictionary where slug = 'haining'
     returning id
 )
 insert into fixture_ids (k, id) select 'ph_final', id from t;
 
 with t as (
     insert into dict_phonology (dictionary_id, type, code, name_t, name_s, tone_value)
-    select id, 'tone', '5', '陰去', '阴去', '5' from dict_dictionary where slug = 'haining'
+    select id, 'tone', '9', '陰去', '阴去', '9' from dict_dictionary where slug = 'haining'
     returning id
 )
 insert into fixture_ids (k, id) select 'ph_tone', id from t;

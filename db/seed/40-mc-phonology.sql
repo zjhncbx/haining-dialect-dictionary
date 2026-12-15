@@ -11,7 +11,7 @@
 --
 -- 【当前状态】
 --   韵书与调类已填（学术通例，无争议）；**声母与韵母留空待录入**——
---   《廣韻》40 声母、206 韵，抄错一个就会让整批字的中古音挂错，所以
+--   《廣韵》40 声母、206 韵，抄错一个就会让整批字的中古音挂错，所以
 --   必须对着底本逐条录，不能由程序猜。下面的注释给了写法模板。
 --   在声母韵母录入之前，dict_base_character 的 mc_initial_id / mc_final_id 可以为空，
 --   中古音仍可正常著录（书 + 正文 + 底字照存，不受影响），只是按声母检索不到。
@@ -24,48 +24,67 @@ BEGIN;
 -- 每组有多少声母因底本而异（三十六字母与四十声母分组相同，只是非組、知組
 -- 里的字多少不同），所以这里只给组名，不在组上记成员数。
 INSERT INTO dict_mc_group (code, type, name_t, name_s, sort_order) VALUES
-    ('ini_bang',   'initial', '幫組', '帮组', 10),
-    ('ini_fei',    'initial', '非組', '非组', 20),
-    ('ini_duan',   'initial', '端組', '端组', 30),
-    ('ini_zhi',    'initial', '知組', '知组', 40),
-    ('ini_jing',   'initial', '精組', '精组', 50),
-    ('ini_zhuang', 'initial', '莊組', '庄组', 60),
-    ('ini_zhang',  'initial', '章組', '章组', 70),
-    ('ini_jian',   'initial', '見組', '见组', 80),
-    ('ini_ying',   'initial', '影組', '影组', 90),
-    ('fin_tong',   'final',   '通攝', '通摄', 10),
-    ('fin_jiang',  'final',   '江攝', '江摄', 20),
-    ('fin_zhi',    'final',   '止攝', '止摄', 30),
-    ('fin_yu',     'final',   '遇攝', '遇摄', 40),
-    ('fin_xie',    'final',   '蟹攝', '蟹摄', 50),
-    ('fin_zhen',   'final',   '臻攝', '臻摄', 60),
-    ('fin_shan',   'final',   '山攝', '山摄', 70),
-    ('fin_xiao',   'final',   '效攝', '效摄', 80),
-    ('fin_guo',    'final',   '果攝', '果摄', 90),
-    ('fin_jia',    'final',   '假攝', '假摄', 100),
-    ('fin_dang',   'final',   '宕攝', '宕摄', 110),
-    ('fin_geng',   'final',   '梗攝', '梗摄', 120),
-    ('fin_liu',    'final',   '流攝', '流摄', 130),
-    ('fin_shen',   'final',   '深攝', '深摄', 140),
-    ('fin_zeng',   'final',   '曾攝', '曾摄', 150),
-    ('fin_xian',   'final',   '咸攝', '咸摄', 160)
+    ('ini_bang',   '声母', '幫組', '帮组', 10),
+    ('ini_fei',    '声母', '非組', '非组', 20),
+    ('ini_duan',   '声母', '端組', '端组', 30),
+    ('ini_zhi',    '声母', '知組', '知组', 40),
+    ('ini_jing',   '声母', '精組', '精组', 50),
+    ('ini_zhuang', '声母', '莊組', '庄组', 60),
+    ('ini_zhang',  '声母', '章組', '章组', 70),
+    ('ini_jian',   '声母', '見組', '见组', 80),
+    ('ini_ying',   '声母', '影組', '影组', 90),
+    ('fin_tong',   '韵母',   '通攝', '通摄', 10),
+    ('fin_jiang',  '韵母',   '江攝', '江摄', 20),
+    ('fin_zhi',    '韵母',   '止攝', '止摄', 30),
+    ('fin_yu',     '韵母',   '遇攝', '遇摄', 40),
+    ('fin_xie',    '韵母',   '蟹攝', '蟹摄', 50),
+    ('fin_zhen',   '韵母',   '臻攝', '臻摄', 60),
+    ('fin_shan',   '韵母',   '山攝', '山摄', 70),
+    ('fin_xiao',   '韵母',   '效攝', '效摄', 80),
+    ('fin_guo',    '韵母',   '果攝', '果摄', 90),
+    ('fin_jia',    '韵母',   '假攝', '假摄', 100),
+    ('fin_dang',   '韵母',   '宕攝', '宕摄', 110),
+    ('fin_geng',   '韵母',   '梗攝', '梗摄', 120),
+    ('fin_liu',    '韵母',   '流攝', '流摄', 130),
+    ('fin_shen',   '韵母',   '深攝', '深摄', 140),
+    ('fin_zeng',   '韵母',   '曾攝', '曾摄', 150),
+    ('fin_xian',   '韵母',   '咸攝', '咸摄', 160)
 ON CONFLICT (code) DO NOTHING;
 
 -- ---------- 韵书 ----------
+-- 20 本，按 sort_order 排；code 是稳定标识，id 是 bigserial，重导会变，引用一律用 code。
+-- 名称口径（决策记录 v1.57/v1.58）：书名用「韵」不用「韻」；书名异体归整（觚賸→觚剩）；
+--   人名保留原字——所以是「張訢訂正篇海」，不是「张欣订正篇海」（訢 的规范简化字是 䜣）。
 INSERT INTO dict_rhyme_book (code, name_t, name_s, era, sort_order, note) VALUES
-    ('guangyun',        '廣韻',     '广韵',     '宋', 10, '206 韵。编纂首选：有廣韻就只写廣韻'),
-    ('jiyun',           '集韻',     '集韵',     '宋', 20, '廣韻未收时查'),
-    ('hongwuzhengyun',  '洪武正韻', '洪武正韵', '明', 30, '明代官韵，收字较广'),
-    ('zhengzitong',     '正字通',   '正字通',   '明', 40, '字书，反切与韵书体系不同，作旁证')
+    ('guangyun',                 '廣韵',         '广韵',         '宋',   10,   '206 韵。编纂首选：有廣韵就只写廣韵。'),
+    ('jiyun',                    '集韵',         '集韵',         '宋',   20,   '廣韵未收时查。'),
+    ('hongwuzhengyun',           '洪武正韵',     '洪武正韵',     '明',   30,   '明代官韵，收字较广。'),
+    ('zhengzitong',              '正字通',       '正字通',       '明',   40,   '张自烈，改字汇'),
+    ('longkanshoujian',          '龍龕手鑒',     '龙龛手鉴',     '辽',   50,   '行均'),
+    ('yupian',                   '玉篇',         '玉篇',         '南朝', 60,   '顾野王'),
+    ('pianhai',                  '篇海',         '篇海',         '金',   70,   '《四声篇海》'),
+    ('pianhaileibian',           '篇海類編',     '篇海类编',     '明',   80,   '改编篇海'),
+    ('zihui',                    '字彙',         '字汇',         '明',   90,   '梅膺祚'),
+    ('zihuibu',                  '字彙補',       '字汇补',       '清',   100,  '吴任臣，补字汇'),
+    ('wuyinjiyun',               '五音集韵',     '五音集韵',     '金',   110,  '韩道昭，基于篇海的韵书'),
+    ('leipian',                  '類篇',         '类篇',         '北宋', 120,  '司马光等奉敕编，与《集韵》相配的字书'),
+    ('gujinyunhuijuyao',         '古今韵會舉要', '古今韵会举要', '元',   130,  '黄公绍、熊忠'),
+    ('zhongyuanyinyun',          '中原音韵',     '中原音韵',     '元',   140,  '周德清，北音韵书'),
+    ('yinyunchanwei',            '音韵闡微',     '音韵阐微',     '清',   150,  '康熙官修音韵书'),
+    ('yuwen',                    '餘文',         '余文',         '金',   160,  '《切韵》系佚书'),
+    ('gusheng',                  '觚剩',         '觚剩',         '清',   170,  '笔记'),
+    ('suzibeipian',              '俗字背篇',     '俗字背篇',     '金',   180,  '《四声篇海》附属材料'),
+    ('zhangxindingzhengpianhai', '張訢訂正篇海', '张䜣订正篇海', '明',   190,  '篇海的订正版本'),
+    ('wuhouqingzihai',           '五侯鯖字海',   '五侯鲭字海',   '明',   200,  '字海类')
 ON CONFLICT (code) DO NOTHING;
 
 -- ---------- 中古调类：平上去入 ----------
 -- 不设中古拼音列：中古音靠「书 + 正文 + 底字」著录，不强迫先定一套转写方案
 INSERT INTO dict_mc_phonology (type, code, name_t, name_s, sort_order) VALUES
-    ('tone', 'T1', '平', '平', 10),
-    ('tone', 'T2', '上', '上', 20),
-    ('tone', 'T3', '去', '去', 30),
-    ('tone', 'T4', '入', '入', 40)
+    ('调类', 'T1', '平', '平', 10),
+    ('调类', 'T2', '上', '上', 20),
+    ('调类', 'T3', '去', '去', 30),
+    ('调类', 'T4', '入', '入', 40)
 ON CONFLICT (type, code) DO NOTHING;
 
 -- ---------- 声母（待录入） ----------
@@ -75,10 +94,10 @@ ON CONFLICT (type, code) DO NOTHING;
 -- 來归端組、日归章組，与 10 表「所含」一致）：
 --
 -- INSERT INTO dict_mc_phonology (type, code, name_t, name_s, parent_code, sort_order) VALUES
---     ('initial', 'P01', '幫', '帮', 'ini_bang', 10),
---     ('initial', 'P02', '滂', '滂', 'ini_bang', 20),
---     ('initial', 'P03', '並', '并', 'ini_bang', 30),
---     ('initial', 'P04', '明', '明', 'ini_bang', 40)
+--     ('声母', 'P01', '幫', '帮', 'ini_bang', 10),
+--     ('声母', 'P02', '滂', '滂', 'ini_bang', 20),
+--     ('声母', 'P03', '並', '并', 'ini_bang', 30),
+--     ('声母', 'P04', '明', '明', 'ini_bang', 40)
 --     ...
 -- ON CONFLICT (type, code) DO NOTHING;
 
@@ -86,8 +105,8 @@ ON CONFLICT (type, code) DO NOTHING;
 -- 录入模板（206 韵，code 建议 M001…M206，parent_code 填摄代号，如 fin_tong）：
 --
 -- INSERT INTO dict_mc_phonology (type, code, name_t, name_s, parent_code, sort_order) VALUES
---     ('final', 'M001', '東', '东', 'fin_tong', 10),
---     ('final', 'M002', '冬', '冬', 'fin_tong', 20)
+--     ('韵母', 'M001', '東', '东', 'fin_tong', 10),
+--     ('韵母', 'M002', '冬', '冬', 'fin_tong', 20)
 --     ...
 -- ON CONFLICT (type, code) DO NOTHING;
 

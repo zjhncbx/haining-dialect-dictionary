@@ -35,7 +35,7 @@ def _kind_enum(cur):
 def _absent_needs_region(cur):
     expect_error(cur, """
         insert into dict_phonology (dictionary_id, type, code, is_absent)
-        select id, 'initial', 'zz', true from dict_dictionary where slug = 'haining'
+        select id, '声母', 'zz', true from dict_dictionary where slug = 'haining'
     """, code="23514", hint="absent")
 
 
@@ -43,7 +43,7 @@ def _absent_needs_region(cur):
 def _tone_value_only_on_tone(cur):
     expect_error(cur, """
         insert into dict_phonology (dictionary_id, type, code, tone_value)
-        select id, 'initial', 'q', '5' from dict_dictionary where slug = 'haining'
+        select id, '声母', 'q', '5' from dict_dictionary where slug = 'haining'
     """, code="23514", hint="tone_value")
 
 
@@ -51,7 +51,7 @@ def _tone_value_only_on_tone(cur):
 def _not_found_needs_scope(cur):
     expect_error(cur, """
         insert into dict_base_character (char_t, char_s, mc_status)
-        values ('測', '测', 'not_found')
+        values ('測', '测', '查证确无')
     """, code="23514", hint="ck_base_mc_searched")
 
 
@@ -63,12 +63,25 @@ def _variant_pair(cur):
     """, code="23514", hint="variant")
 
 
+@case("dict_variant_reading：同一条目再插一条 serial=1（换方言点也不行）→ 被唯一约束拦下", group="constraints")
+def _vr_unique(cur):
+    # 异读是辞典层面的，一条就一条；方言点在下一层 dict_pron。
+    # 这里不带 region_id（列已删），同一条目重复序号应被 UNIQUE(character_id, serial) 拦下。
+    expect_error(cur, """
+        insert into dict_variant_reading (dictionary_id, character_id,
+                                          variant_reading_serial, variant_reading_type)
+        select d.id, c.id, 1, '白读'
+          from dict_dictionary d, fixture_ids c
+         where d.slug = 'haining' and c.k = 'char_wu'
+    """, code="23505")
+
+
 @case("dict_pron：同一条异读、同一个方言点再插一条 serial=1 → 被唯一约束拦下", group="constraints")
 def _pron_unique(cur):
     expect_error(cur, """
         insert into dict_pron (dictionary_id, variant_reading_id, region_id,
-                               pron_serial, roman_complete, roman_no_tone)
-        select d.id, v.id, r.id, 1, 'ue5', 'ue'
+                               pron_serial, roman_complete)
+        select d.id, v.id, r.id, 1, 'ue5'
           from dict_dictionary d, fixture_ids v, fixture_ids r
          where d.slug = 'haining' and v.k = 'vr_wen' and r.k = 'region_point'
     """, code="23505")
@@ -92,9 +105,9 @@ def _base_status_enum(cur):
     """, code="23514", hint="status")
 
 
-@case("dict_character：unicode_codepoint 由触发器自动写成 U+9F98（不手填）", group="constraints")
+@case("dict_base_character：unicode_codepoint 由触发器自动写成 U+9F98（不手填）", group="constraints")
 def _unicode_auto(cur):
-    got = one(cur, "select unicode_codepoint from dict_character where id = %s", (fid(cur, "char_wu"),))
+    got = one(cur, "select unicode_codepoint from dict_base_character where id = %s", (fid(cur, "base_wu"),))
     if got != "U+9F98":
         raise AssertionError("「龘」的码位应为 U+9F98，实际 %r（trg_character_unicode 没生效？）" % got)
 
@@ -116,7 +129,7 @@ def _fixture_chain_ok(cur):
 def _legal_point_ok(cur):
     expect_ok(cur, """
         insert into dict_region (dictionary_id, region_name_t, region_name_s, region_kind, parent_id)
-        select d.id, '黃灣', '黄湾', 'point', p.id
+        select d.id, '黃灣', '黄湾', '方言点', p.id
           from dict_dictionary d, fixture_ids p
          where d.slug = 'haining' and p.k = 'region_county'
     """)

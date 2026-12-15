@@ -223,7 +223,7 @@
           <rect x="830" y="36" width="320" height="110" rx="11" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 3"/>
           <text x="846" y="61" font-size="14" font-weight="700" fill="#0f172a">中古音坐标</text>
           <text x="846" y="78" font-size="9.5" fill="#64748b" font-family="monospace">dict_rhyme_book · dict_mc_phonology · dict_mc_group</text>
-          <text x="846" y="97" font-size="10.5" fill="#334155">全平台共用：《廣韻》40 声母 · 206 韵 · 4 调</text>
+          <text x="846" y="97" font-size="10.5" fill="#334155">全平台共用：《廣韵》40 声母 · 206 韵 · 4 调</text>
           <text x="846" y="113" font-size="10.5" fill="#334155">底层字位按韵书 / 声母 / 韵 / 调四个外键引用</text>
           <text x="846" y="133" font-size="10" fill="#64748b">跨辞典对照可用同一套坐标对齐</text>
         </g>
@@ -256,8 +256,8 @@
           <text x="446" y="485" font-size="14" font-weight="700" fill="#0f172a">06 · 异读表</text>
           <text x="446" y="502" font-size="10" fill="#64748b" font-family="monospace">dict_variant_reading</text>
           <text x="446" y="520" font-size="10.5" fill="#334155">文读 / 白读 / 旁读 / 惯读；none＝多字容器</text>
-          <text x="446" y="536" font-size="10.5" fill="#334155">只有单字有异读；多字每方言区恰一条 none 行</text>
-          <text x="446" y="560" font-size="10" fill="#64748b">挂 county 层（县级方言区）</text>
+          <text x="446" y="536" font-size="10.5" fill="#334155">辞典层面的读法分类，不分方言点；多字恰一条 none 行</text>
+          <text x="446" y="560" font-size="10" fill="#64748b">方言点在下一层读音表（dict_pron）</text>
         </g>
 
         <!-- ===== 03 音系表 ===== -->
@@ -357,8 +357,8 @@
         <tbody>
           <tr><td>辞典 → 条目</td><td><span class="card-badge">1 : N</span></td><td>每张内容表都带 dictionary_id，数据与权限按辞典隔离</td></tr>
           <tr><td>条目 → 底层字位</td><td><span class="card-badge">N : 1</span></td><td>本字全引用（字形＋中古音＋普通话参考＋异体古字）；借用只取字形</td></tr>
-          <tr><td>条目 → 异读</td><td><span class="card-badge">1 : N</span></td><td>只有单字有异读（文/白/旁/惯）；多字每个方言区恰一条 none 容器行（触发器拦）</td></tr>
-          <tr><td>异读 → 读音</td><td><span class="card-badge">1 : N</span></td><td>同一异读在每个方言点各落行；同一层内的自由变读用 pron_serial 记「又音」</td></tr>
+          <tr><td>条目 → 异读</td><td><span class="card-badge">1 : N</span></td><td>异读是辞典层面的读法分类（文/白/旁/惯），不分方言点；只有单字有异读，多字恰一条 none 容器行（触发器拦）</td></tr>
+          <tr><td>异读 → 读音</td><td><span class="card-badge">1 : N</span></td><td>同一异读在每个方言点各落一条读音；读音才带 region_id，同一层内的自由变读用 pron_serial 记「又音」</td></tr>
           <tr><td>读音 → 音节</td><td><span class="card-badge">1 : N</span></td><td>多字逐字落音节；单字条目＝seq=1 的特例。声韵调外键由触发器校验「本点实际生效」</td></tr>
           <tr><td>读音 ↔ 示范音频</td><td><span class="card-badge">N : M</span></td><td>一行读音挂 0..N 条音频，至多一条 is_primary；一段录音可被多行读音共用</td></tr>
           <tr><td>异读 → 释义</td><td><span class="card-badge">1 : N</span></td><td>释义挂在异读下，页面随异读 Tab 切换</td></tr>
@@ -448,13 +448,13 @@
         </div>
         <div class="flist">
           <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">条目标识，编纂内容的根节点</div></div>
-          <div class="f"><div class="f-top"><code>base_character_id</code><span class="b fk">FK</span></div><div class="fd">指底层字位字位。引用范围由 char_origin_type 表达（不另设一列）：benzi 本字全引用；borrowed 借用只取字形。多字条目无字位，为空</div></div>
-          <div class="f"><div class="f-top"><code>character_type</code><span class="b en">2 值</span></div><div class="fd">single 单字 / multi 多字（含熟语，靠 section_name 分栏目）。建条目时定下，之后不改</div></div>
-          <div class="f"><div class="f-top"><code>standard_character_t/_s</code></div><div class="fd">字头固定繁体为显示主形，简体并列对照（不参与繁简切换）；繁简转换状态 auto / checked / edited 各自留痕</div></div>
+          <div class="f"><div class="f-top"><code>base_character_id</code><span class="b fk">FK</span></div><div class="fd">指底层字位字位。引用范围由 char_origin_type 表达（不另设一列）：本字全引用；借用字只取字形。多字条目无字位，为空</div></div>
+          <div class="f"><div class="f-top"><code>character_type</code><span class="b en">2 值</span></div><div class="fd">单字 / 多字（含熟语，靠 section_name 分栏目）。建条目时定下，之后不改</div></div>
+          <div class="f"><div class="f-top"><code>standard_character_t/_s</code></div><div class="fd">字头固定繁体为显示主形，简体并列对照（不参与繁简切换）；繁简转换状态 自动 / 已核 / 已改 各自留痕</div></div>
           <div class="f"><div class="f-top"><code>homoform_order</code></div><div class="fd">同形序号，按 char_key（繁体字头组）编号：艙[1]、艙[2] 能共存的唯一约束就在 (dictionary_id, char_key, homoform_order)</div></div>
           <div class="f"><div class="f-top"><code>char_key / char_key_s</code></div><div class="fd">跨辞典对齐键（OpenCC t2hn 归整 + 归一）；_s 供同字头聚合（简体查「发」带出 發/髮）</div></div>
-          <div class="f"><div class="f-top"><code>borrow_method</code><span class="b en">3 值</span></div><div class="fd">借用必填：phonetic 假借 / phono_semantic 形声 / semantic_reading 训读——决定中古音能否用于同源比较</div></div>
-          <div class="f"><div class="f-top"><code>status</code><span class="b en">4 值</span></div><div class="fd">normal / doubt 存疑 / pending_verification 待考证 / protected 受保护（普通编辑者不可提交修订）</div></div>
+          <div class="f"><div class="f-top"><code>borrow_method</code><span class="b en">3 值</span></div><div class="fd">借用必填：假借 / 形声 / 训读——决定中古音能否用于同源比较</div></div>
+          <div class="f"><div class="f-top"><code>status</code><span class="b en">4 值</span></div><div class="fd">正常 / 存疑 / 待考证 / 保护（普通编辑者不可提交修订）</div></div>
         </div>
       </div>
 
@@ -465,10 +465,9 @@
           <div class="tbl-mono mono">dict_variant_reading</div>
         </div>
         <div class="flist">
-          <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">异读层标识；UNIQUE (character_id, region_id, variant_reading_serial)</div></div>
-          <div class="f"><div class="f-top"><code>region_id</code><span class="b fk">FK</span></div><div class="fd">county 层（县级方言区）：同一县级区共用一套用字释义</div></div>
-          <div class="f"><div class="f-top"><code>variant_reading_type</code><span class="b en">5 值</span></div><div class="fd">none 无 / literary 文读 / colloquial 白读 / peripheral 旁读 / habitual 惯读。「借用」不在枚举里——那是用字性质（char_origin_type），不是读法层</div></div>
-          <div class="f"><div class="f-top"><code>多字规则</code><span class="b warn">触发器</span></div><div class="fd">多字不区分异读：必须 none，且每个（条目 × 方言区）恰一条——同义异念记又音（pron_serial），异义拆同形条目；trg_variant_reading_scope 拦手滑</div></div>
+          <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">异读层标识；UNIQUE (character_id, variant_reading_serial)</div></div>
+          <div class="f"><div class="f-top"><code>variant_reading_type</code><span class="b en">5 值</span></div><div class="fd">无 / 文读 / 白读 / 旁读 / 惯读。「借用」不在枚举里——那是用字性质（char_origin_type），不是读法层</div></div>
+          <div class="f"><div class="f-top"><code>多字规则</code><span class="b warn">触发器</span></div><div class="fd">多字不区分异读：必须「无」，且整个条目恰一条——同义异念记又音（pron_serial），异义拆同形条目；trg_variant_reading_scope 拦手滑</div></div>
           <div class="f"><div class="f-top"><code>note_t / note_s</code></div><div class="fd">异读**整层**说明；某个方言点的读音说明在 dict_pron.note_t，两层不要混</div></div>
         </div>
       </div>
@@ -528,7 +527,7 @@
         <div class="flist">
           <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">义项标识；UNIQUE (variant_reading_id, meaning_serial)——同一字不同异读各自有释义，页面随 Tab 切换</div></div>
           <div class="f"><div class="f-top"><code>meaning_class</code><span class="b en">15 值</span></div><div class="fd">名词 / 动词 / … / 拟声词 / 不成词语素 / 文言名动形 / 熟语（参《现代汉语词典》）</div></div>
-          <div class="f"><div class="f-top"><code>meaning_main_t/_s</code></div><div class="fd">释义正文繁简双份；转换状态 auto / checked / edited 各自留痕</div></div>
+          <div class="f"><div class="f-top"><code>meaning_main_t/_s</code></div><div class="fd">释义正文繁简双份；转换状态 自动 / 已核 / 已改 各自留痕</div></div>
           <div class="f"><div class="f-top"><code>source_type</code><span class="b en">4 值</span></div><div class="fd">original（本站首发）必须记贡献者与首次时间——「首发」也是出处</div></div>
         </div>
       </div>
@@ -641,7 +640,7 @@
           <div class="gi"><code>dict_phonology</code><span class="gd">现代音系：基准集 + 三态差异（03 号）</span></div>
           <div class="gi"><code>dict_mc_group</code><span class="gd">中古音分组：声母的「組」、韵母的「攝」</span></div>
           <div class="gi"><code>dict_mc_phonology</code><span class="gd">中古音系基准：全平台共用一套</span></div>
-          <div class="gi"><code>dict_rhyme_book</code><span class="gd">韵书：廣韻 / 集韻 / 洪武正韻 / 正字通…</span></div>
+          <div class="gi"><code>dict_rhyme_book</code><span class="gd">韵书：廣韵 / 集韵 / 洪武正韵 / 正字通…</span></div>
         </div>
       </div>
 
@@ -751,7 +750,7 @@
           <tr><td>v_phonology_diff_orphan</td><td>孤儿差异行：基准项已不存在（多为 code 被改），需人工清理</td></tr>
           <tr><td>v_syllable_phonology_stale</td><td>引用了基准音系行、但本点已改写该项的音节，供人工决定是否改指向</td></tr>
           <tr><td>v_character_summary</td><td>跨辞典对照取数口径：主匹配 char_key，中古音签名辅助；只并排不合并</td></tr>
-          <tr><td>v_char_mc_non_guangyun</td><td>《廣韻》未收、改引他书的字；韵书为空（待考）也列出</td></tr>
+          <tr><td>v_char_mc_non_guangyun</td><td>《廣韵》未收、改引他书的字；韵书为空（待考）也列出</td></tr>
           <tr><td>v_entry_missing_meaning</td><td>没有释义的条目；多字拦提交，单字显示「释义待补」不拦</td></tr>
           <tr><td>v_entry_region_gap</td><td>条目 × 方言点的读音缺口：「已录 M / 共 N」与待办清单，缺口不是错误</td></tr>
           <tr><td>v_homoform_suspect</td><td>同 char_key 下中古音签名相同的同形条目——同音却分了两条？只列不改，合并是编纂判断</td></tr>

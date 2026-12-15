@@ -43,7 +43,7 @@ BEGIN;
 --
 -- 需要手工建时照这个格式写：
 -- INSERT INTO dict_region (dictionary_id, region_name_t, region_name_s, parent_id, region_kind, note)
--- SELECT d.id, '海宁市', '海宁市', NULL, 'county', '县级：用字释义变体层，不作读音点'
+-- SELECT d.id, '海宁市', '海宁市', NULL, '县市', '县级：用字释义变体层，不作读音点'
 -- FROM dict_dictionary d
 -- WHERE d.slug = 'haining';
 
@@ -54,7 +54,7 @@ BEGIN;
 --
 -- INSERT INTO dict_region
 --     (dictionary_id, region_name_t, region_name_s, parent_id, region_kind, longitude, latitude, note)
--- SELECT d.id, '硤石', '硖石', p.id, 'point', 120.681000, 30.510000, '市区'
+-- SELECT d.id, '硤石', '硖石', p.id, '方言点', 120.681000, 30.510000, '市区'
 -- FROM dict_dictionary d
 -- JOIN dict_region p ON p.dictionary_id = d.id AND p.region_name_t = '海宁市'
 -- WHERE d.slug = 'haining'
@@ -67,10 +67,10 @@ BEGIN;
 -- 先插父、再插子（触发器要读父的 depth，顺序反了会报「上级不存在」）：
 --
 -- INSERT INTO dict_region (dictionary_id, region_name_t, region_name_s, region_kind)
--- SELECT d.id, '吳語', '吴语', 'group' FROM dict_dictionary d WHERE d.slug = 'haining';
+-- SELECT d.id, '吳語', '吴语', '片区' FROM dict_dictionary d WHERE d.slug = 'haining';
 --
 -- INSERT INTO dict_region (dictionary_id, region_name_t, region_name_s, parent_id, region_kind)
--- SELECT d.id, '太湖片', '太湖片', p.id, 'group'
+-- SELECT d.id, '太湖片', '太湖片', p.id, '片区'
 -- FROM dict_dictionary d
 -- JOIN dict_region p ON p.dictionary_id = d.id AND p.region_name_t = '吳語'
 -- WHERE d.slug = 'haining';

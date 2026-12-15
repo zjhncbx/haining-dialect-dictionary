@@ -8,8 +8,8 @@
 和三张表的关系（详见 docs/templates/潮人语辞典-条目填报表.xlsx 的填写须知）：
 
     21-条目  → dict_base_character（底层字位，缺则补）+ dict_character
-    22-读音  → dict_variant_reading（异读，按方言点）+ dict_pron + dict_pron_syllable
-    23-释义  → dict_meaning（挂异读下；同字同异读序号的所有点各挂一份）
+    22-读音  → dict_variant_reading（异读，辞典层面，不分方言点）+ dict_pron（按方言点）+ dict_pron_syllable
+    23-释义  → dict_meaning（挂异读下；同字同异读序号挂一份，异读不分方言点）
 
 设计取舍：
 
@@ -21,7 +21,7 @@
    编纂者看不懂也不知道改哪一行，所以先按 v_phonology_effective 查一遍
    「这个点有没有这个音」，报到「第几行、哪个点缺哪个音」。
 4. **重导是幂等的**：条目按 (dictionary_id, char_key, homoform_order) 认，
-   异读按 (character_id, region_id, serial) 认，读音按 (variant, region, serial) 认。
+   异读按 (character_id, serial) 认（辞典层面，不分方言点），读音按 (variant, region, serial) 认。
    重复导入只更新，不新建。修订只在「条目第一次出现」时写 version_no=1。
 
 不做的（这一版）：
@@ -43,10 +43,11 @@ DSN = os.environ.get(
     "DICT_DSN", "host=127.0.0.1 port=5432 user=dict password=dict_dev_only dbname=dict"
 )
 
-MAP_ORIGIN = {"本字": "benzi", "借字": "borrowed"}
-MAP_BORROW = {"音借": "phonetic", "音义合借": "phono_semantic", "训读": "semantic_reading"}
-MAP_SRC = {"文献": "document", "田野": "fieldwork", "本站首发": "original", "待考": "unknown", "": "unknown"}
-MAP_VTYPE = {"无": "none", "文读": "literary", "白读": "colloquial", "旁读": "peripheral", "惯读": "habitual", "": "none"}
+# v1.60 起库里的值域就是简体中文，这几张表只用于校验「填的字认不认识」，不再翻译
+MAP_ORIGIN = {"本字": "本字", "借用字": "借用字"}
+MAP_BORROW = {"假借": "假借", "形声": "形声", "训读": "训读"}
+MAP_SRC = {"文献": "文献", "田野": "田野", "本站首发": "本站首发", "待考": "待考", "": "待考"}
+MAP_VTYPE = {"无": "无", "文读": "文读", "白读": "白读", "旁读": "旁读", "惯读": "惯读", "": "无"}
 SUP = dict(zip("0123456789", "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079"))
 
 SHEET_E, SHEET_P, SHEET_M = "21-条目", "22-读音", "23-释义"
@@ -191,7 +192,7 @@ def load_context(cur, slug="haining"):
     did = row[0]
 
     cur.execute(
-        "select id, region_name_t, region_name_s from dict_region where dictionary_id = %s and region_kind = 'point'",
+        "select id, region_name_t, region_name_s from dict_region where dictionary_id = %s and region_kind = '方言点'",
         (did,),
     )
     regions = {}
@@ -225,9 +226,9 @@ def sup(s):
 
 def build_roman_ipa(effective, rid, p, rep):
     """由声韵调三码拼出 roman / roman_no_tone / ipa。缺项返回 None 并报错。"""
-    fin = ph_lookup(effective, rid, "final", p["final"])
-    tone = ph_lookup(effective, rid, "tone", p["tone"])
-    ini = ph_lookup(effective, rid, "initial", p["initial"]) if p["initial"] else None
+    fin = ph_lookup(effective, rid, "韵母", p["final"])
+    tone = ph_lookup(effective, rid, "调类", p["tone"])
+    ini = ph_lookup(effective, rid, "声母", p["initial"]) if p["initial"] else None
 
     bad = []
     if not ini and p["initial"]:
@@ -264,9 +265,9 @@ def check(b, cur, did, regions, effective):
             rep.err(SHEET_E, e["row"], "「%s」（同形序号 %d）重复出现" % (e["t"], e["homo"]))
         seen.add(key)
         if e["origin"] not in MAP_ORIGIN:
-            rep.err(SHEET_E, e["row"], "用字性质「%s」不认识，只能填 本字 / 借字" % e["origin"])
-        if e["origin"] == "借字" and e["borrow"] not in MAP_BORROW:
-            rep.err(SHEET_E, e["row"], "借字必须填借字方式（音借 / 音义合借 / 训读）")
+            rep.err(SHEET_E, e["row"], "用字性质「%s」不认识，只能填 本字 / 借用字" % e["origin"])
+        if e["origin"] == "借用字" and e["borrow"] not in MAP_BORROW:
+            rep.err(SHEET_E, e["row"], "借用字必须填借用方式（假借 / 形声 / 训读）")
         if e["source"] not in MAP_SRC:
             rep.err(SHEET_E, e["row"], "来源类型「%s」不认识，只能填 文献 / 田野 / 本站首发 / 待考" % e["source"])
 
@@ -278,7 +279,7 @@ def check(b, cur, did, regions, effective):
             rep.err(SHEET_P, p["row"], "字头「%s」（同形序号 %d）没在 21-条目 里出现" % (p["t"], p["homo"]))
         if p["point"] not in regions:
             cur.execute("""select region_name_s from dict_region
-                            where dictionary_id = %s and region_kind = 'point' order by 1""", (did,))
+                            where dictionary_id = %s and region_kind = '方言点' order by 1""", (did,))
             known = "、".join(x[0] for x in cur.fetchall())
             rep.err(SHEET_P, p["row"], "方言点「%s」不在库里（现有：%s）" % (p["point"], known))
             continue
@@ -342,7 +343,7 @@ def apply(b, cur, did, regions, effective, verbose=False):
         else:
             cur.execute(
                 """insert into dict_base_character (char_t, char_s, mc_status, mc_text, status, created_by)
-                   values (%s, %s, 'unknown', '', 'approved', %s) returning id""",
+                   values (%s, %s, '尚未查证', '', '已通过', %s) returning id""",
                 (e["t"], e["s"], uid),
             )
             base_id = cur.fetchone()[0]
@@ -366,13 +367,12 @@ def apply(b, cur, did, regions, effective, verbose=False):
                 """insert into dict_character
                      (dictionary_id, base_character_id, standard_character_t, standard_character_s,
                       char_key, char_key_s, homoform_order, character_type, section_name, section_order,
-                      char_origin_type, borrow_method, source_type, source_note, created_by)
-                   values (%s,%s,%s,%s,%s,%s,%s,'single',%s,%s,%s,%s,%s,%s,%s)
+                      char_origin_type, borrow_method, created_by)
+                   values (%s,%s,%s,%s,%s,%s,%s,'单字',%s,%s,%s,%s,%s)
                    returning id""",
                 (did, base_id, e["t"], e["s"], char_key, char_key_s, e["homo"],
                  e["section"] or None, e["section_order"],
-                 MAP_ORIGIN[e["origin"]], MAP_BORROW.get(e["borrow"]) or None,
-                 MAP_SRC[e["source"]], e["source_note"] or None, uid),
+                 MAP_ORIGIN[e["origin"]], MAP_BORROW.get(e["borrow"]) or None, uid),
             )
             char_id = cur.fetchone()[0]
             stat["char"] += 1
@@ -383,19 +383,21 @@ def apply(b, cur, did, regions, effective, verbose=False):
             built = build_roman_ipa(effective, rid, p, b.rep)
             if not built:
                 continue
-            roman, roman_no_tone, ipa = built
+            roman, ipa = built[0], built[2]
             vtype = MAP_VTYPE[p["vtype"]]
             note = p["note"] or ""
 
+            # 异读是辞典层面的读法分类，不分方言点：同一个 (字, serial) 只有一条，
+            # 各点的读音挂在它下面。同 serial 在多点重复出现时靠 on conflict 收敛成一条。
             cur.execute(
                 """insert into dict_variant_reading
-                     (dictionary_id, character_id, region_id, variant_reading_serial, variant_reading_type,
+                     (dictionary_id, character_id, variant_reading_serial, variant_reading_type,
                       note_t, note_s, source_type, created_by)
-                   values (%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                   on conflict (character_id, region_id, variant_reading_serial)
+                   values (%s,%s,%s,%s,%s,%s,%s,%s)
+                   on conflict (character_id, variant_reading_serial)
                    do update set variant_reading_type = excluded.variant_reading_type
                    returning id""",
-                (did, char_id, rid, p["serial"], vtype, note, note, MAP_SRC[p["source"]], uid),
+                (did, char_id, p["serial"], vtype, note, note, MAP_SRC[p["source"]], uid),
             )
             vr_id = cur.fetchone()[0]
             stat["vr"] += 1
@@ -403,39 +405,38 @@ def apply(b, cur, did, regions, effective, verbose=False):
             cur.execute(
                 """insert into dict_pron
                      (dictionary_id, variant_reading_id, region_id, pron_serial,
-                      roman_complete, roman_no_tone, ipa, source_type, created_by)
-                   values (%s,%s,%s,1,%s,%s,%s,%s,%s)
+                      roman_complete, ipa, source_type, created_by)
+                   values (%s,%s,%s,1,%s,%s,%s,%s)
                    on conflict (variant_reading_id, region_id, pron_serial)
                    do update set roman_complete = excluded.roman_complete,
-                                 roman_no_tone  = excluded.roman_no_tone,
                                  ipa            = excluded.ipa
                    returning id""",
-                (did, vr_id, rid, roman, roman_no_tone, ipa, MAP_SRC[p["source"]], uid),
+                (did, vr_id, rid, roman, ipa, MAP_SRC[p["source"]], uid),
             )
             pron_id = cur.fetchone()[0]
             stat["pron"] += 1
 
-            ini = ph_lookup(effective, rid, "initial", p["initial"]) if p["initial"] else None
-            fin = ph_lookup(effective, rid, "final", p["final"])
-            tone = ph_lookup(effective, rid, "tone", p["tone"])
+            ini = ph_lookup(effective, rid, "声母", p["initial"]) if p["initial"] else None
+            fin = ph_lookup(effective, rid, "韵母", p["final"])
+            tone = ph_lookup(effective, rid, "调类", p["tone"])
             ini_id = ini["phonology_id"] if ini else None
             fin_id = fin["phonology_id"] if fin else None
             tone_id = tone["phonology_id"] if tone else None
             cur.execute(
                 """insert into dict_pron_syllable
                      (dictionary_id, pron_id, seq, char_id, surface_t, surface_s,
-                      initial_id, final_id, tone_id, roman, roman_no_tone, ipa)
-                   values (%s,%s,1,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                      initial_id, final_id, tone_id, roman, ipa)
+                   values (%s,%s,1,%s,%s,%s,%s,%s,%s,%s,%s)
                    on conflict (pron_id, seq) do update set
                      initial_id = excluded.initial_id, final_id = excluded.final_id,
                      tone_id = excluded.tone_id, roman = excluded.roman,
-                     roman_no_tone = excluded.roman_no_tone, ipa = excluded.ipa""",
+                     ipa = excluded.ipa""",
                 (did, pron_id, char_id, e["t"], e["s"],
-                 ini_id, fin_id, tone_id, roman, roman_no_tone, ipa),
+                 ini_id, fin_id, tone_id, roman, ipa),
             )
             stat["syl"] += 1
 
-        # 4) 释义：同字同异读序号的所有点各挂一份
+        # 4) 释义：同字同异读序号挂一份（异读已不分方言点，一个序号一条）
         for m in [x for x in b.meanings if (x["t"], x["homo"]) == (e["t"], e["homo"])]:
             cur.execute(
                 """select id from dict_variant_reading
@@ -469,7 +470,7 @@ def apply(b, cur, did, regions, effective, verbose=False):
                           p.ipa, r.region_name_s
                      from dict_variant_reading vr
                      join dict_pron p on p.variant_reading_id = vr.id
-                     join dict_region r on r.id = vr.region_id
+                     join dict_region r on r.id = p.region_id
                     where vr.character_id = %s order by vr.variant_reading_serial, r.region_name_s""",
                 (char_id,),
             )
@@ -487,7 +488,7 @@ def apply(b, cur, did, regions, effective, verbose=False):
                 """insert into dict_revision
                      (dictionary_id, character_id, version_no, status, summary,
                       source_variant, snapshot, created_by)
-                   values (%s,%s,1,'approved',%s,'t',%s,%s)""",
+                   values (%s,%s,1,'已通过',%s,'繁',%s,%s)""",
                 (did, char_id, "条目导入：首次录入（import_entries.py）", Json(snapshot), uid),
             )
             stat["rev"] += 1

@@ -62,15 +62,15 @@
 --      中古音是字的客观属性，与繁简体、异体、古字一样全平台一份；
 --      每部辞典各自重录就是 v1.48 要消灭的「每个字典重新搞一遍」。
 --      一个字位只记一条中古音：
---        · 韵书里的「一字多切」（《廣韻》「長」直良切 又 知丈切）不是「一字多音」：
+--        · 韵书里的「一字多切」（《廣韵》「長」直良切 又 知丈切）不是「一字多音」：
 --          中古音不同即分条（§7.5.1 判据②）——底座里另起一行。
 --          方言里同一切语下的另一种念法是又音，不另立条目，记 dict_pron.pron_serial。
---        · 异书互见（《廣韻》七岡切 /《集韻》千岡切）是同一个音的不同著录，
---          编纂实际是「有《廣韻》就只写《廣韻》，没有再看别的书」，只采信一部。
+--        · 异书互见（《廣韵》七岡切 /《集韵》千岡切）是同一个音的不同著录，
+--          编纂实际是「有《廣韵》就只写《廣韵》，没有再看别的书」，只采信一部。
 --      辞典条目通过 base_character_id 引用底座行，本字全引用、借用只取字形。
 --   D. 中古音栏写「无」的，是一条查证结论，不是「字晚起」。
 --      编纂实际写法只有一个字：无。它表示「韵书里查不到、也没有古字或
---      异体字可以取音」——哪怕只在《洪武正韻》里找到依据，就不会写「无」。
+--      异体字可以取音」——哪怕只在《洪武正韵》里找到依据，就不会写「无」。
 --      所以它落成 mc_status=not_found（要建记录、存原文串、记查证范围）。
 --      「无」是事实，「晚起」是对事实的解释；事实可复核，解释会变。
 --      char_era（字源年代）在 v1.48 删除：中古音栏已含「查过但韵书没有」，
@@ -162,8 +162,8 @@ $$ LANGUAGE plpgsql;
 CREATE TABLE dict_tenant (
     id          bigserial PRIMARY KEY,
     name        text        NOT NULL,
-    type        text        NOT NULL DEFAULT 'org'
-                CHECK (type IN ('org', 'individual')),
+    type        text        NOT NULL DEFAULT '机构'
+                CHECK (type IN ('机构', '个人')),
     contact     text,
     note        text,
     created_at  timestamptz NOT NULL DEFAULT now(),
@@ -178,8 +178,8 @@ CREATE TABLE dict_brand (
     tenant_id       bigint      NOT NULL REFERENCES dict_tenant(id),
     name_t          text        NOT NULL,
     name_s          text        NOT NULL DEFAULT '',
-    ownership       text        NOT NULL DEFAULT 'partner'
-                    CHECK (ownership IN ('own', 'partner', 'managed')),
+    ownership       text        NOT NULL DEFAULT '合作'
+                    CHECK (ownership IN ('自有', '合作', '代管')),
     owner_note      text,
     can_offline_by  text,
     created_at      timestamptz NOT NULL DEFAULT now(),
@@ -256,8 +256,8 @@ CREATE TABLE dict_dictionary (
     license_code     text        NOT NULL DEFAULT 'CC-BY-NC-SA-4.0',
     is_public        boolean     NOT NULL DEFAULT false,
     allow_submission boolean     NOT NULL DEFAULT true,
-    status           text        NOT NULL DEFAULT 'active'
-                     CHECK (status IN ('active', 'archived')),
+    status           text        NOT NULL DEFAULT '启用'
+                     CHECK (status IN ('启用', '归档')),
     quota_soft_limit bigint,                  -- 条目数软上限，仅提示不阻断（6.1.7）
     created_at       timestamptz NOT NULL DEFAULT now(),
     updated_at       timestamptz NOT NULL DEFAULT now(),
@@ -277,8 +277,8 @@ CREATE TABLE dict_dictionary_member (
     id             bigserial PRIMARY KEY,
     dictionary_id  bigint      NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
     user_id        bigint      NOT NULL REFERENCES dict_user(id) ON DELETE CASCADE,
-    role           text        NOT NULL DEFAULT 'editor'
-                   CHECK (role IN ('admin', 'reviewer', 'editor', 'viewer')),
+    role           text        NOT NULL DEFAULT '编辑'
+                   CHECK (role IN ('管理员', '审核员', '编辑', '只读')),
     granted_by     bigint      REFERENCES dict_user(id),
     created_at     timestamptz NOT NULL DEFAULT now(),
     UNIQUE (dictionary_id, user_id)
@@ -289,13 +289,13 @@ COMMENT ON COLUMN dict_dictionary_member.role IS 'admin 辞典管理员 / review
 CREATE TABLE dict_page (
     id             bigserial PRIMARY KEY,
     dictionary_id  bigint      NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
-    page_type      text        NOT NULL CHECK (page_type IN ('notice', 'guide')),
+    page_type      text        NOT NULL CHECK (page_type IN ('公告', '凡例')),
     title_t        text        NOT NULL,
     title_s        text        NOT NULL DEFAULT '',
     content_t      text        NOT NULL DEFAULT '',
     content_s      text        NOT NULL DEFAULT '',
-    content_t_status text      NOT NULL DEFAULT 'auto' CHECK (content_t_status IN ('auto','checked','edited')),
-    content_s_status text      NOT NULL DEFAULT 'auto' CHECK (content_s_status IN ('auto','checked','edited')),
+    content_t_status text      NOT NULL DEFAULT '自动' CHECK (content_t_status IN ('自动', '已核', '已改')),
+    content_s_status text      NOT NULL DEFAULT '自动' CHECK (content_s_status IN ('自动', '已核', '已改')),
     version_no     int         NOT NULL DEFAULT 1,
     is_current     boolean     NOT NULL DEFAULT true,
     created_by     bigint      REFERENCES dict_user(id),
@@ -376,7 +376,7 @@ CREATE TABLE dict_phonology (
     id             bigserial PRIMARY KEY,
     dictionary_id  bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
     region_id      bigint,                    -- 空＝辞典基准；非空＝该点相对基准的差异行
-    type           text    NOT NULL CHECK (type IN ('initial', 'final', 'tone')),
+    type           text    NOT NULL CHECK (type IN ('声母', '韵母', '调类')),
     code           text    NOT NULL,          -- 短文本：'1' / '9' / '10' / 'T1' 都合法
     name_t         text    NOT NULL DEFAULT '',  -- 调名「陰平」；声母韵母留空，不设名称
     name_s         text    NOT NULL DEFAULT '',
@@ -391,7 +391,7 @@ CREATE TABLE dict_phonology (
     created_at     timestamptz NOT NULL DEFAULT now(),
     updated_at     timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT ck_phonology_tone_value
-        CHECK (type = 'tone' OR tone_value IS NULL),
+        CHECK (type = '调类' OR tone_value IS NULL),
     CONSTRAINT ck_phonology_absent_scope
         CHECK (NOT is_absent OR region_id IS NOT NULL),
     CONSTRAINT ck_phonology_absent_empty
@@ -411,6 +411,16 @@ COMMENT ON COLUMN dict_phonology.name_t IS '调名，如「陰平」「陽入」
 COMMENT ON COLUMN dict_phonology.tone_value IS '调值，如 53 / 445 / 12。**调类与调值必须分开存**：同一调类在不同方言点调值不同，同一调值也可能是不同调类。不要塞进 ipa 列（53 不是 IPA）';
 COMMENT ON COLUMN dict_phonology.is_active IS '停用而非删除。音系项一旦被读音引用就不能删，但会被「发现记错了」「与另一项合并」淘汰；停用后录入时按它拼不出来（报「已停用」），历史条目显示照旧';
 COMMENT ON COLUMN dict_phonology.merged_into_id IS '合并去向。两个韵母其实是同一个时，旧项 is_active=false + 指向新项，可追溯；不写映射就只剩一条对不上的历史数据';
+COMMENT ON COLUMN dict_phonology.id IS '自增主键。dict_pron_syllable 的 initial_id / final_id / tone_id / sandhi_tone_id 引用的就是它';
+COMMENT ON COLUMN dict_phonology.dictionary_id IS '所属辞典。方言音系是「每部辞典每个方言点各一套」，与全平台共用的 dict_mc_phonology 不是一回事，两张表不能合并';
+COMMENT ON COLUMN dict_phonology.type IS 'initial 声母 / final 韵母 / tone 调类。同一个 code 在三个类型下互不干扰';
+COMMENT ON COLUMN dict_phonology.name_s IS 'name_t 的简体：陰平 → 阴平。调类必填，声母韵母留空';
+COMMENT ON COLUMN dict_phonology.ipa IS '声母或韵母的音值，如 tsʰ / ɑ̃。调类不填这一列——53 是调值不是 IPA，调值在 tone_value';
+COMMENT ON COLUMN dict_phonology.roman IS '这一项自己的拼写符号：声母 ts、韵母 aon、调类 1。拼音由「声母 + 韵母 + 调类」直接拼，不另设拼写规则表';
+COMMENT ON COLUMN dict_phonology.sort_order IS '显示顺序：声母表、韵母表、调类表各自怎么排，页面与导出都按它';
+COMMENT ON COLUMN dict_phonology.note IS '备注：音值偏离、与他点合并、调查时的说明';
+COMMENT ON COLUMN dict_phonology.created_at IS '创建时间，插入时自动写入';
+COMMENT ON COLUMN dict_phonology.updated_at IS '最后更新时间，由 set_updated_at() 触发器自动维护';
 
 -- 同一辞典、同一套系统里，同类编号不得重复。
 -- 用 NULLS NOT DISTINCT：region_id 为空（辞典基准）时也要参与唯一性判断，
@@ -433,7 +443,7 @@ ALTER TABLE dict_phonology
 
 -- ---------------------------------------------------------------------
 -- 中古音系：全平台通用，不挂辞典
---   中古音是学术通例（《廣韻》声母 40 类、韵 206、调 4），各辞典用的是
+--   中古音是学术通例（《廣韵》声母 40 类、韵 206、调 4），各辞典用的是
 --   同一套坐标，所以这张表**没有 dictionary_id**——与 dict_phonology（每部
 --   辞典、每个方言点各一套）不是一回事。
 --   用途有二：① 单字条目的中古音按它落库，才能按声母/韵母/调类检索；
@@ -451,7 +461,7 @@ ALTER TABLE dict_phonology
 -- ---------------------------------------------------------------------
 CREATE TABLE dict_mc_group (
     code       text PRIMARY KEY,             -- 稳定代号：ini_bang / fin_tong …
-    type       text NOT NULL CHECK (type IN ('initial', 'final')),
+    type       text NOT NULL CHECK (type IN ('声母', '韵母')),
     name_t     text NOT NULL,                -- 繁体：幫組 / 通攝
     name_s     text NOT NULL DEFAULT '',     -- 简体：帮组 / 通摄
     sort_order int  NOT NULL DEFAULT 0,
@@ -463,7 +473,7 @@ CREATE TABLE dict_mc_group (
 
 CREATE TABLE dict_mc_phonology (
     id          bigserial PRIMARY KEY,
-    type        text NOT NULL CHECK (type IN ('initial', 'final', 'tone')),
+    type        text NOT NULL CHECK (type IN ('声母', '韵母', '调类')),
     code        text NOT NULL,               -- 稳定编号：声母 P01、韵 M206、调 T1
     name_t      text NOT NULL,               -- 繁体名：幫 / 東 / 平
     name_s      text NOT NULL DEFAULT '',    -- 简体名：帮 / 东 / 平
@@ -483,7 +493,7 @@ CREATE TABLE dict_mc_phonology (
 CREATE TABLE dict_rhyme_book (
     id         bigserial PRIMARY KEY,
     code       text NOT NULL UNIQUE,         -- guangyun / jiyun / hongwuzhengyun / zhengzitong
-    name_t     text NOT NULL,                -- 《廣韻》
+    name_t     text NOT NULL,                -- 《廣韵》
     name_s     text NOT NULL DEFAULT '',
     era        text,                         -- 宋 / 明 / 清，仅作参考
     sort_order int  NOT NULL DEFAULT 0,
@@ -494,10 +504,29 @@ CREATE TABLE dict_rhyme_book (
 COMMENT ON TABLE  dict_mc_phonology IS '中古音系基准：声母 / 韵母 / 调类三类，**全平台共用一套**，没有 dictionary_id。单字的中古音通过 dict_base_character 的三个外键引到这里，检索按这里的 code 走（§6.3.11）';
 COMMENT ON COLUMN dict_mc_phonology.code IS '稳定编号，不随名称改动。检索与跨辞典对齐都认这一列；name_t 只用于显示';
 COMMENT ON COLUMN dict_mc_phonology.parent_code IS '分组代号，指向 dict_mc_group：声母填組（ini_bang…），韵母填攝（fin_tong…），**调类留空**（四声之下不再分组）。存代号不存名字——名字要繁简双份，写在 40 行上会重复且必然抄岔';
+COMMENT ON COLUMN dict_mc_phonology.id IS '自增主键。底座字位的 mc_initial_id / mc_final_id / mc_tone_id 引用的就是它';
+COMMENT ON COLUMN dict_mc_phonology.type IS 'initial 声母 / final 韵母 / tone 调类。与 code 一起构成唯一键（UNIQUE(type, code)），同名也只在同类内唯一';
+COMMENT ON COLUMN dict_mc_phonology.name_t IS '繁体名：幫 / 東 / 平。name_s 为简体。检索与引用认 code，名称只用于显示';
+COMMENT ON COLUMN dict_mc_phonology.name_s IS '简体名：帮 / 东 / 平，与 name_t 一一对应';
+COMMENT ON COLUMN dict_mc_phonology.sort_order IS '显示顺序，灌库时按填报表的行序生成；声韵调查询与下拉都按它排（三十六字母序 / 十六攝序）';
+COMMENT ON COLUMN dict_mc_phonology.is_active IS '停用而非删除：历史字位的中古音仍引用它，删了反切与书名一起丢。停用后新录入的下拉里不再出现';
+COMMENT ON COLUMN dict_mc_phonology.note IS '备注：这一项的异体写法、存疑之处、与相邻项的分合说明';
 COMMENT ON TABLE  dict_mc_group IS '中古音分组：声母的「組」（幫組/端組/見組…）与韵母的「攝」（通攝/江攝…）。学术通例，全平台共用。组名摄名繁简双份只需在这张表里维护一次，声母/韵母行只存 code';
 COMMENT ON COLUMN dict_mc_group.code IS '稳定代号：ini_ + 组名拼音、fin_ + 摄名拼音（ini_bang、fin_tong）。一旦被 dict_mc_phonology.parent_code 引用就不能改，要改得连带改引用行';
-COMMENT ON TABLE  dict_rhyme_book IS '韵书表：廣韻 / 集韻 / 洪武正韻 / 正字通 …。中古音著录必挂一本，检索时按它筛（§6.3.11）。原 source_book 自由文本改挂此表，书名扩充只是加行';
+COMMENT ON COLUMN dict_mc_group.type IS 'initial 声母的分组（組）/ final 韵母的分组（攝）。与 code 组成复合唯一键，供 dict_mc_phonology 的复合外键使用';
+COMMENT ON COLUMN dict_mc_group.name_t IS '繁体组名 / 摄名：幫組 / 通攝';
+COMMENT ON COLUMN dict_mc_group.name_s IS '简体组名 / 摄名：帮组 / 通摄';
+COMMENT ON COLUMN dict_mc_group.sort_order IS '显示顺序：三十六字母的组序、十六攝的摄序';
+COMMENT ON COLUMN dict_mc_group.note IS '备注：这一组的成员范围、学术上的分合争议';
+COMMENT ON TABLE  dict_rhyme_book IS '韵书表：廣韵 / 集韵 / 洪武正韵 / 正字通 …。中古音著录必挂一本，检索时按它筛（§6.3.11）。原 source_book 自由文本改挂此表，书名扩充只是加行';
+COMMENT ON COLUMN dict_rhyme_book.id IS '自增主键。dict_base_character.rhyme_book_id 引用的就是它';
 COMMENT ON COLUMN dict_rhyme_book.code IS '稳定标识：guangyun / jiyun / hongwuzhengyun / zhengzitong。不改名、不复用';
+COMMENT ON COLUMN dict_rhyme_book.name_t IS '韵书书名（繁体），如《廣韵》《集韵》。显示用；检索与对齐一律认 code';
+COMMENT ON COLUMN dict_rhyme_book.name_s IS '韵书书名（简体），由繁体转出或人工校对，与 name_t 一一对应';
+COMMENT ON COLUMN dict_rhyme_book.era IS '成书朝代（宋 / 明 / 清…），只作参考与列表排序说明，不参与检索';
+COMMENT ON COLUMN dict_rhyme_book.sort_order IS '列表排序号，按成书先后：廣韵 10、集韵 20…。新增韵书取相邻两本的中间值，不改已有行';
+COMMENT ON COLUMN dict_rhyme_book.is_active IS 'false 表示停用：历史引用照旧可读，但新录入的下拉里不再出现。不物理删除，否则 dict_base_character 的历史外键会失去书名';
+COMMENT ON COLUMN dict_rhyme_book.note IS '备注：收字范围、与其他韵书的关系（如「廣韵未收时查」）、编纂时的选用建议';
 
 
 -- =====================================================================
@@ -511,8 +540,8 @@ CREATE TABLE dict_region (
     region_name_s  text    NOT NULL DEFAULT '',
     parent_id      bigint  REFERENCES dict_region(id),
     -- 这一级「能挂什么」：只有 point 能挂读音。与深度无关。
-    region_kind    text    NOT NULL DEFAULT 'point'
-                   CHECK (region_kind IN ('point', 'county', 'group')),
+    region_kind    text    NOT NULL DEFAULT '方言点'
+                   CHECK (region_kind IN ('方言点', '县市', '片区')),
     -- 树有多深。由父链自动算，**不接受手填**（见 trg_region_depth）。
     depth          int     NOT NULL DEFAULT 1 CHECK (depth >= 1),
     longitude      numeric(9, 6) CHECK (longitude BETWEEN -180 AND 180),
@@ -527,6 +556,15 @@ COMMENT ON COLUMN dict_region.region_kind IS 'point＝读音变体层，读音/�
 COMMENT ON COLUMN dict_region.depth IS '树深度，根为 1。由 trg_region_depth 按 parent_id 自动维护，改挂上级会级联重算整棵子树。**不是手填项**：手填必错（插子节点时还不知道父节点的深度），而且改挂上级时旧值不会自动跟着变';
 COMMENT ON COLUMN dict_region.longitude IS '经度。原 Excel 经纬度填反了（经度 30、纬度 120）；有 CHECK 后反填会被库直接拒掉，不必靠人眼发现';
 COMMENT ON COLUMN dict_region.latitude IS '纬度。中国境内大致 18–54，若填成 120 说明两列写反了';
+COMMENT ON COLUMN dict_region.id IS '自增主键。dict_pron / dict_phonology / dict_corpus 的 region_id 引用的就是它；异读 dict_variant_reading 是辞典层面的读法分类，不挂方言点';
+COMMENT ON COLUMN dict_region.dictionary_id IS '所属辞典。地域树是每部辞典各自的一套，不跨辞典共用';
+COMMENT ON COLUMN dict_region.region_name_t IS '地名（繁体）：硤石 / 海寧 / 吳語。显示取这一列，繁简切换时换成 region_name_s';
+COMMENT ON COLUMN dict_region.region_name_s IS '地名（简体）：硖石 / 海宁 / 吴语';
+COMMENT ON COLUMN dict_region.parent_id IS '上级地域，根为 NULL。层级由 trg_region_depth 按本列维护，改挂上级会级联重算整棵子树';
+COMMENT ON COLUMN dict_region.note IS '备注：地名变更、辖属调整、与旧地名的对应关系';
+COMMENT ON COLUMN dict_region.created_at IS '创建时间，插入时自动写入';
+COMMENT ON COLUMN dict_region.updated_at IS '最后更新时间，由 set_updated_at() 触发器自动维护';
+COMMENT ON COLUMN dict_region.created_by IS '创建人，dict_user.id；系统导入留空';
 
 CREATE INDEX idx_region_parent ON dict_region (dictionary_id, parent_id);
 CREATE INDEX idx_region_kind   ON dict_region (dictionary_id, region_kind);
@@ -570,7 +608,7 @@ CREATE TABLE dict_speaker (
     name_t             text    NOT NULL DEFAULT '',    -- 经同意的姓名；不同意就只留编号
     name_s             text    NOT NULL DEFAULT '',
     birth_year         int     CHECK (birth_year BETWEEN 1880 AND 2050),
-    gender             text    CHECK (gender IN ('F', 'M', 'other', 'unknown')),
+    gender             text    CHECK (gender IN ('女', '男', '其他', '未知')),
     birth_region_id    bigint  REFERENCES dict_region(id),   -- 出生地
     grow_up_region_id  bigint  REFERENCES dict_region(id),   -- 成长地（12 岁前主要在哪儿）
     home_region_id     bigint  NOT NULL REFERENCES dict_region(id),   -- 归属方言点：这个人的口音属于哪个点。语料与示范音频都要它
@@ -580,30 +618,30 @@ CREATE TABLE dict_speaker (
     education          text,
     migration_note     text    NOT NULL DEFAULT '',    -- 迁居经历：判断方言层次的关键
     dialect_note       text    NOT NULL DEFAULT '',    -- 口音说明，如「长安镇本地，未长期外出」
-    consent_status     text    NOT NULL DEFAULT 'unknown'
-                       CHECK (consent_status IN ('signed', 'verbal', 'unknown')),
+    consent_status     text    NOT NULL DEFAULT '未知'
+                       CHECK (consent_status IN ('已签', '口头', '未知')),
     consent_note       text,
     is_active          boolean NOT NULL DEFAULT true,  -- 停用不删：历史录音还挂在这人身上
 
     -- 认领：档案可以挂到账号上，但不是必须（多半一辈子不认领，老人不上网）
     user_id            bigint  REFERENCES dict_user(id) ON DELETE SET NULL,
-    claim_status       text    NOT NULL DEFAULT 'unclaimed'
-                       CHECK (claim_status IN ('unclaimed', 'pending', 'verified')),
+    claim_status       text    NOT NULL DEFAULT '未认领'
+                       CHECK (claim_status IN ('未认领', '待认领', '已认领')),
     claimed_at         timestamptz,
 
     created_at         timestamptz NOT NULL DEFAULT now(),
     updated_at         timestamptz NOT NULL DEFAULT now(),
     created_by         bigint  REFERENCES dict_user(id),
     UNIQUE (dictionary_id, code),
-    -- 处于 pending / verified 就必须挂着账号；unclaimed 则不挂。
+    -- 处于 待认领 / 已认领 就必须挂着账号；未认领 则不挂。
     -- 不写成双向等价：user_id 是 ON DELETE SET NULL，删账号会把它清空，
     -- 双向 CHECK 会让「删一个用户」直接失败。删号后由应用层把状态重置为 unclaimed。
     CONSTRAINT ck_speaker_claim
-        CHECK (claim_status = 'unclaimed' OR user_id IS NOT NULL)
+        CHECK (claim_status = '未认领' OR user_id IS NOT NULL)
 );
 COMMENT ON TABLE  dict_speaker IS '发音人库，语料与示範音頻共用。与 dict_user 无强制关联：账号是账号，声音是声音（文档 §3.3）';
-COMMENT ON COLUMN dict_speaker.home_region_id IS '归属方言点（region_kind=''point''），**必填**。语料采集同样要写：只知道年龄性别，没法判断这条语料该记在哪个点。示范音频在此基础上再比对一次——音频挂哪个点，就必须由归属该点的人念（4.2）';
-COMMENT ON COLUMN dict_speaker.consent_status IS 'signed 书面 / verbal 口头 / unknown 未取得。unknown 的人其录音不得作为示範音頻（4.2 触发器拦），但仍可作为语料保存（仅内部）';
+COMMENT ON COLUMN dict_speaker.home_region_id IS '归属方言点（region_kind=''方言点''），**必填**。语料采集同样要写：只知道年龄性别，没法判断这条语料该记在哪个点。示范音频在此基础上再比对一次——音频挂哪个点，就必须由归属该点的人念（4.2）';
+COMMENT ON COLUMN dict_speaker.consent_status IS '已签 书面 / 口头 口头同意 / 未知 未取得。未知的人其录音不得作为示範音頻（4.2 触发器拦），但仍可作为语料保存（仅内部）';
 COMMENT ON COLUMN dict_speaker.is_active IS '不再使用此人材料时置 false，不删行——历史语料与音频还指着他，删了就成了无主录音';
 
 CREATE INDEX idx_speaker_dict ON dict_speaker (dictionary_id, is_active);
@@ -616,7 +654,7 @@ CREATE UNIQUE INDEX uq_speaker_user
     WHERE user_id IS NOT NULL;
 
 COMMENT ON COLUMN dict_speaker.user_id IS '认领此档案的账号，可空。多数发音人（老人）一辈子不认领，档案由采集员建完就搁着（§3.4）';
-COMMENT ON COLUMN dict_speaker.claim_status IS 'unclaimed 未认领 / pending 待管理员核验 / verified 已绑定。凭自称不能绑定，必须对得上人（§3.4）';
+COMMENT ON COLUMN dict_speaker.claim_status IS '未认领 / 待认领（待管理员核验）/ 已认领（已绑定）。凭自称不能绑定，必须对得上人（§3.4）';
 COMMENT ON COLUMN dict_speaker.claimed_at IS '认领通过时间。只做留痕，不参与权限判定';
 COMMENT ON COLUMN dict_speaker.region_detail IS '方言点详情：同一方言点内的具体位置，如「硖石街道南关厢」「许村镇科同村」。方言点是行政区划级的（level 1），口音差异常常细到村与村，这个字段补那一层；**必填与否由界面按需提示，库里留空不拦**——老人往往只能说到镇';
 
@@ -648,8 +686,8 @@ CREATE TABLE dict_reference_audio (
     recorded_at     date,
     recorded_by     bigint  REFERENCES dict_user(id),   -- 录音人；历史录音可为空
     device          text,
-    license_status  text    NOT NULL DEFAULT 'unknown'
-                    CHECK (license_status IN ('signed', 'verbal', 'unknown')),
+    license_status  text    NOT NULL DEFAULT '未知'
+                    CHECK (license_status IN ('已签', '口头', '未知')),
     consent_note    text,
     created_at      timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now(),
@@ -657,7 +695,7 @@ CREATE TABLE dict_reference_audio (
 );
 COMMENT ON TABLE  dict_reference_audio IS '示範音頻。挂读音行（dict_pron），不挂条目、也不挂逐字音节：同一词条各点、各异读有没有音频互不影响（§7.5.3）';
 COMMENT ON COLUMN dict_reference_audio.storage_key IS '对象存储 key。不存 http 外链：外链会失效，且无法统计占用';
-COMMENT ON COLUMN dict_reference_audio.license_status IS 'signed / verbal 才可公开播放；unknown 仅内部可见（§3.3）';
+COMMENT ON COLUMN dict_reference_audio.license_status IS '已签 / 口头 才可公开播放；未知 仅内部可见（§3.3）';
 COMMENT ON COLUMN dict_reference_audio.recorded_by IS '录音人（可能不是发音人）。采集员代录时两者不同，不能合并成一列';
 
 CREATE INDEX idx_audio_speaker ON dict_reference_audio (speaker_id);
@@ -704,7 +742,7 @@ BEGIN
             (SELECT region_name_t FROM dict_region WHERE id = s.home_region_id),
             (SELECT region_name_t FROM dict_region WHERE id = NEW.region_id);
     END IF;
-    IF s.consent_status = 'unknown' THEN
+    IF s.consent_status = '未知' THEN
         RAISE EXCEPTION '发音人 % 未取得授权，其录音不得作为示範音頻（§3.3 资格第 2 条）', s.code;
     END IF;
     RETURN NEW;
@@ -776,19 +814,19 @@ CREATE TABLE dict_base_character (
     unicode_codepoint     text,                          -- 触发器从 char_t 算，U+5582
 
     -- 字表归属（客观：通用规范汉字表分级）
-    list_section          text    CHECK (list_section IN ('level1', 'level2', 'level3', 'supplement')),
+    list_section          text    CHECK (list_section IN ('一级', '二级', '三级', '补充')),
     list_order            int,                           -- 表内序号；补充字表按各表自定
 
     -- 中古音（客观，一个字位至多一条；「无」也是一条）
-    mc_status             text    NOT NULL DEFAULT 'unknown'
-                          CHECK (mc_status IN ('attested', 'from_base', 'not_found', 'unknown')),
+    mc_status             text    NOT NULL DEFAULT '尚未查证'
+                          CHECK (mc_status IN ('有音', '取古字之音', '查证确无', '尚未查证')),
     rhyme_book_id         bigint  REFERENCES dict_rhyme_book(id),
-    rhyme_scheme          text    CHECK (rhyme_scheme IN ('guangyun', 'pingshui')),
+    rhyme_scheme          text    CHECK (rhyme_scheme IN ('广韵', '平水韵')),
     mc_initial_id         bigint  REFERENCES dict_mc_phonology(id),
     mc_final_id           bigint  REFERENCES dict_mc_phonology(id),
     mc_tone_id            bigint  REFERENCES dict_mc_phonology(id),
     she                   text,
-    kaihe                 text    CHECK (kaihe IN ('open', 'closed')),
+    kaihe                 text    CHECK (kaihe IN ('开口', '合口')),
     deng                  smallint CHECK (deng BETWEEN 1 AND 4),
     chongniu              text    CHECK (chongniu IN ('A', 'B')),
     from_char_t           text,                          -- 底字字形（正文括号里那个，異体/古字）
@@ -804,12 +842,11 @@ CREATE TABLE dict_base_character (
 
     -- 普通话参考（两个参照系之一，客观参考层）
     putonghua_pron        text,
-    putonghua_meaning_t   text,
-    putonghua_meaning_s   text,
+    putonghua_meaning     text,
 
     -- 申请添加与平台级审核
-    status                text    NOT NULL DEFAULT 'pending'
-                          CHECK (status IN ('pending', 'approved', 'rejected')),
+    status                text    NOT NULL DEFAULT '待审'
+                          CHECK (status IN ('待审', '已通过', '已驳回')),
     proposed_by           bigint  REFERENCES dict_user(id),
     reviewed_by           bigint  REFERENCES dict_user(id),
     note                  text,
@@ -818,16 +855,44 @@ CREATE TABLE dict_base_character (
     updated_at            timestamptz NOT NULL DEFAULT now(),
     created_by            bigint  REFERENCES dict_user(id),
 
-    CONSTRAINT ck_base_mc_searched CHECK (mc_status <> 'not_found' OR searched_scope IS NOT NULL),
+    CONSTRAINT ck_base_mc_searched CHECK (mc_status <> '查证确无' OR searched_scope IS NOT NULL),
     CONSTRAINT ck_base_variant_pair CHECK (cardinality(variant_t) = cardinality(variant_s)),
     CONSTRAINT ck_base_ancient_pair CHECK (cardinality(ancient_t) = cardinality(ancient_s))
 );
-COMMENT ON TABLE dict_base_character IS '单字底座字位档案，v1.48：全平台一份、无 dictionary_id。一行一个字位，客观字段（繁简体、Unicode、字表归属、中古音、异体、古字、普通话参考）在此唯一维护；辞典条目 base_character_id 引用，本字全引用、借用只取字形。分条判据＝一行身份：繁体正字/简体规范字/中古音/异体字/古字任一不同即另起一行（§7.5.1）。借用字不进底座。status 管申请添加（pending/approved/rejected），平台级人员审核';
-COMMENT ON COLUMN dict_base_character.mc_status IS 'attested 本字自有此音 / from_base 本字无音、取所从出字之音 / not_found 查证确无（「无」）/ unknown 已建档尚未查证。not_found 必填 searched_scope（ck 约束）';
-COMMENT ON COLUMN dict_base_character.mc_text IS '中古音正文，原文照录不解析：七岡切，平唐，清（倉）／安敢切／音媚／无。书名由 rhyme_book_id 回答，三者拼成页面上的「《玉篇》於韋切」';
-COMMENT ON COLUMN dict_base_character.from_char_t IS '底字字形：正文括号里那个取音依据字（清（倉）的倉），一般是异体或古字。from_base_id 是它已建字位时的外键，未建时用本列存字面';
-COMMENT ON COLUMN dict_base_character.variant_t IS '异体字清单（繁体），variant_s 为对应简体，下标一一对应（ck 约束）。客观字形、等价可互换；辞典层「其他写法」（dict_variant_character，挂释义）是另一回事，是编纂判断';
+COMMENT ON TABLE dict_base_character IS '单字底座字位档案，v1.48：全平台一份、无 dictionary_id。一行一个字位，客观字段（繁简体、Unicode、字表归属、中古音、异体、古字、普通话参考）在此唯一维护；辞典条目 base_character_id 引用，本字全引用、借用只取字形。分条判据＝一行身份：繁体正字/简体规范字/中古音/异体字/古字任一不同即另起一行（§7.5.1）。借用字不进底座。status 管申请添加（待审/已通过/已驳回），平台级人员审核';
+COMMENT ON COLUMN dict_base_character.id IS '自增主键。跨表引用只认它，不用字面或业务键';
+COMMENT ON COLUMN dict_base_character.char_t IS '繁体正字，字位的身份主体：字典与韵书都按繁体著录，简体由 hn2s 算出。繁体本位，不随页面繁简切换';
+COMMENT ON COLUMN dict_base_character.char_s IS '简体规范字，由 char_t 经 OpenCC hn2s 自动转换，不手填。与 char_t 一起构成字位身份';
+COMMENT ON COLUMN dict_base_character.unicode_codepoint IS 'Unicode 码位（U+5582），触发器从 char_t 算出，不接受调用方传值。用途：确认字没打错、向字体与输入法反馈缺字';
 COMMENT ON COLUMN dict_base_character.list_section IS '通用规范汉字表分级：level1 一级 / level2 二级 / level3 三级 / supplement 补充字表（不属前三级的都归此档，客观判定）。list_order 为表内序号';
+COMMENT ON COLUMN dict_base_character.list_order IS '字表内序号：通用规范汉字表按原编号填，补充字表按各表自定序号';
+COMMENT ON COLUMN dict_base_character.mc_status IS '有音 本字自有此音 / 取古字之音 本字无音、取所从出字之音 / 查证确无（页面写「无」）/ 尚未查证 已建档尚未查证。查证确无必填 searched_scope（ck 约束）';
+COMMENT ON COLUMN dict_base_character.rhyme_book_id IS '中古音所据韵书（廣韵 / 集韵 / 洪武正韵…），与 mc_text 拼成「《玉篇》於韋切」';
+COMMENT ON COLUMN dict_base_character.rhyme_scheme IS 'guangyun 廣韵 / pingshui 平水韵：同一套声韵调在两套韵书里韵目名称不同，此列说明按哪套称呼';
+COMMENT ON COLUMN dict_base_character.mc_initial_id IS '中古声母，引用 dict_mc_phonology(type=initial)。全平台共用一套，不挂 dictionary_id';
+COMMENT ON COLUMN dict_base_character.mc_final_id IS '中古韵母，引用 dict_mc_phonology(type=final)。摄、开合、等、重纽理论上都是它的派生属性';
+COMMENT ON COLUMN dict_base_character.mc_tone_id IS '中古调类（平 / 上 / 去 / 入），引用 dict_mc_phonology(type=tone)';
+COMMENT ON COLUMN dict_base_character.she IS '摄（通摄 / 江摄 / 止摄…）。检索维度，与 dict_mc_group 的分组对应，可与 mc_final_id 推出的值核对';
+COMMENT ON COLUMN dict_base_character.kaihe IS '开合：open 开口 / closed 合口。四等俱全的韵才有开合对立';
+COMMENT ON COLUMN dict_base_character.deng IS '等：1 / 2 / 3 / 4（只允许 1–4）。三等兼有重纽的另看 chongniu';
+COMMENT ON COLUMN dict_base_character.chongniu IS '重纽：A / B（三等支脂祭真谆宵侵盐等韵的两种反切来源）。无重纽对立的韵留空';
+COMMENT ON COLUMN dict_base_character.from_char_t IS '底字字形：正文括号里那个取音依据字（清（倉）的倉），一般是异体或古字。from_base_id 是它已建字位时的外键，未建时用本列存字面';
+COMMENT ON COLUMN dict_base_character.from_base_id IS '取音依据字已建字位时指向那一行；未建字位时改用 from_char_t 存字面。两列留一即可，都填时以本列为准';
+COMMENT ON COLUMN dict_base_character.searched_scope IS 'mc_status=not_found 时必填（ck_base_mc_searched）：查过哪些韵书、哪些库，作为「查证确无」的依据范围';
+COMMENT ON COLUMN dict_base_character.mc_text IS '中古音正文，原文照录不解析：七岡切，平唐，清（倉）／安敢切／音媚／无。书名由 rhyme_book_id 回答，三者拼成页面上的「《玉篇》於韋切」';
+COMMENT ON COLUMN dict_base_character.variant_t IS '异体字清单（繁体），variant_s 为对应简体，下标一一对应（ck 约束）。客观字形、等价可互换；辞典层「其他写法」（dict_variant_character，挂释义）是另一回事，是编纂判断';
+COMMENT ON COLUMN dict_base_character.variant_s IS '异体字清单（简体），与 variant_t 下标一一对应（ck_base_variant_pair），由 hn2s 转换';
+COMMENT ON COLUMN dict_base_character.ancient_t IS '古字清单（繁体）：已废不用、只见于古籍的写法。与异体字分开——异体是可互换的当代写法';
+COMMENT ON COLUMN dict_base_character.ancient_s IS '古字清单（简体），与 ancient_t 下标一一对应（ck_base_ancient_pair）';
+COMMENT ON COLUMN dict_base_character.putonghua_pron IS '普通话读音（带调号规范拼音，wèi；不用 wei4）。底座一份、多部辞典共用，条目层 putonghua_pron 同义';
+COMMENT ON COLUMN dict_base_character.putonghua_meaning IS '普通话释义（简体），编辑校对参考，不上公开页。公开页释义一律取 dict_meaning。普通话是现代标准语、规范书写就是简体，不设繁体列；只此一列、无 _t/_s 之分';
+COMMENT ON COLUMN dict_base_character.status IS '待审 新申请待审 / 已通过 辞典可引用 / 已驳回。只管这个字位能不能用，不管条目内容对不对';
+COMMENT ON COLUMN dict_base_character.proposed_by IS '申请添加这个字位的人（dict_user.id）';
+COMMENT ON COLUMN dict_base_character.reviewed_by IS '平台级审核人（dict_user.id）。辞典编辑无审核权，见需求说明书 §7.5.1';
+COMMENT ON COLUMN dict_base_character.note IS '补充说明：为什么补这个字、查证过程、争议点。不对外展示';
+COMMENT ON COLUMN dict_base_character.created_at IS '创建时间，插入时自动写入';
+COMMENT ON COLUMN dict_base_character.updated_at IS '最后更新时间，由 set_updated_at() 触发器自动维护';
+COMMENT ON COLUMN dict_base_character.created_by IS '创建人，dict_user.id；系统导入留空';
 
 -- 一个字位一个客观身份：这五项任一不同即另起一行，库里只防「完全相同」的重复行。
 CREATE UNIQUE INDEX uq_base_identity ON dict_base_character (
@@ -859,36 +924,32 @@ CREATE TABLE dict_character (
 
     -- 底座引用（v1.48）：单字条目指向 dict_base_character 的客观字位。
     -- 引用范围复用已有的 char_origin_type，不另设一列：
-    --   benzi 本字 → 全引用（字形＋中古音＋普通话参考＋异体古字）；
-    --   borrowed 借用 → 只取字形——借来的字记的是所借之字的音，底座其他内容用不上。
+    --   本字 → 全引用（字形＋中古音＋普通话参考＋异体古字）；
+    --   借用字 → 只取字形——借来的字记的是所借之字的音，底座其他内容用不上。
     -- 多字条目无字位，base_character_id 为空。
     base_character_id     bigint  REFERENCES dict_base_character(id),
 
-    character_type        text    NOT NULL DEFAULT 'single'
-                          CHECK (character_type IN ('single', 'multi')),   -- 只有两档：熟语归 multi，靠 section_name 区分
+    character_type        text    NOT NULL DEFAULT '单字'
+                          CHECK (character_type IN ('单字', '多字')),   -- 只有两档：熟语归 multi，靠 section_name 区分
     section_name          text,                    -- 一级字表 / 二级字表 / 词表 / 熟语表…（编排用，与类型无关）
     section_order         int,                     -- 通用规范字表按原编号；自编表自定序号
 
     standard_character_t  text    NOT NULL,
     standard_character_s  text    NOT NULL DEFAULT '',
-    standard_character_t_status text NOT NULL DEFAULT 'auto'
-                          CHECK (standard_character_t_status IN ('auto', 'checked', 'edited')),
-    standard_character_s_status text NOT NULL DEFAULT 'auto'
-                          CHECK (standard_character_s_status IN ('auto', 'checked', 'edited')),
-
-    -- Unicode 码位：单字才有，由触发器从 standard_character_t 自动算，人不用填。
-    -- 格式 U+5582（大写十六进制、固定四位起）。**多字为 NULL 不是空串**——
-    -- 「一个词没有单一码位」与「这个字还没查到码位」是两件事，空串会把它们混成一件。
-    -- 用途：排版核对（这个字到底是不是我以为的那个字）、向字体/输入法反馈缺字、导出时给外部系统认字。
-    unicode_codepoint     text,
+    standard_character_t_status text NOT NULL DEFAULT '自动'
+                          CHECK (standard_character_t_status IN ('自动', '已核', '已改')),
+    standard_character_s_status text NOT NULL DEFAULT '自动'
+                          CHECK (standard_character_s_status IN ('自动', '已核', '已改')),
 
     homoform_order        int     NOT NULL DEFAULT 1 CHECK (homoform_order >= 1),
 
     replace_character_t   text,
     replace_character_s   text,
-    ancient_character_t   text,
-    ancient_character_s   text,
 
+    -- 归一键（派生列）：不是字头的副本，是字头经 OpenCC t2hn 归整成大陆标准繁体、
+    -- 再过 dict_char_key() 的结果。两者只在异体、全半角、多字空格上不同——
+    -- 「為／爲」显示形不同、归一键相同；「一不做，二不休」显示形带空格、键里没有。
+    -- 由应用层算（OpenCC 不在 SQL 里）：char_key = dict_char_key(t2hn(standard_character_t))。
     char_key              text    NOT NULL,
     -- 简体形归一键：char_key 转简体（OpenCC hn2s）后再走 dict_char_key()。
     -- 为什么需要两个键：简化字是一对多的（发＝發/髮、干＝干/乾/幹），分条之后
@@ -896,71 +957,45 @@ CREATE TABLE dict_character (
     -- 跨辞典对齐认 char_key（同一个字），同字头聚合（简体检索归组）认 char_key_s（同一个写法）；同形序号只按 char_key 编，不管简体（见 homoform_order 注）。
     -- 由应用层算；空串表示还没算（部分索引不参与唯一约束），不是「没有简体」。
     char_key_s            text    NOT NULL DEFAULT '',
-    char_origin_type      text    NOT NULL DEFAULT 'benzi'
-                          CHECK (char_origin_type IN ('benzi', 'borrowed')),
+    char_origin_type      text    NOT NULL DEFAULT '本字'
+                          CHECK (char_origin_type IN ('本字', '借用字')),
     borrow_method         text
-                          CHECK (borrow_method IN ('phonetic', 'phono_semantic', 'semantic_reading')),
+                          CHECK (borrow_method IN ('假借', '形声', '训读')),
     borrow_note           text,
-    origin_evidence       text
-                          CHECK (origin_evidence IN ('corpus_search', 'literature', 'consensus', 'informant')),
-    origin_evidence_note  text,
 
-    status                text    NOT NULL DEFAULT 'normal'
-                          CHECK (status IN ('normal', 'doubt', 'pending_verification', 'protected')),
+    status                text    NOT NULL DEFAULT '正常'
+                          CHECK (status IN ('正常', '存疑', '待考证', '保护')),
     doubt_note            text,
-
-    source_type           text    NOT NULL DEFAULT 'unknown'
-                          CHECK (source_type IN ('document', 'fieldwork', 'original', 'unknown')),
-    source_note           text,
-
-    putonghua_pron        text,
-    putonghua_meaning_t   text,
-    putonghua_meaning_s   text,
 
     created_at            timestamptz NOT NULL DEFAULT now(),
     updated_at            timestamptz NOT NULL DEFAULT now(),
     created_by            bigint  REFERENCES dict_user(id)
 );
-COMMENT ON TABLE  dict_character IS '条目：全部条目共表，靠 character_type 分结构。中古音已移入底座 dict_base_character（v1.48），picture_id 移入 dict_character_picture';
-COMMENT ON COLUMN dict_character.character_type IS 'single 单字 / multi 多字（含成语、惯用语、歇后语）。**只有两档**：熟语在结构上就是多字，靠 section_name 分栏目；整句谚语进例句或语料，不是条目。**建条目时定下，之后不改**，录错请删除重录';
+COMMENT ON TABLE  dict_character IS '条目：全部条目共表，靠 character_type 分结构。中古音已移入底层字位 dict_base_character（v1.48），picture_id 移入 dict_character_picture；来源不挂条目，分别记在异读/读音/释义/例句等具体事实层';
+COMMENT ON COLUMN dict_character.id IS '自增主键。跨表引用只认它，不用字面或业务键';
+COMMENT ON COLUMN dict_character.dictionary_id IS '所属辞典。条目、读音、释义、例句都按辞典隔离，跨辞典对齐只走 char_key';
+COMMENT ON COLUMN dict_character.base_character_id IS '指向底座字位（dict_base_character）。单字必填、多字留空（一个词没有字位）。借用字也指，但只取字形不取中古音';
+COMMENT ON COLUMN dict_character.character_type IS '单字 / 多字（含成语、惯用语、歇后语）。**只有两档**：熟语在结构上就是多字，靠 section_name 分栏目；整句谚语进例句或语料，不是条目。**建条目时定下，之后不改**，录错请删除重录';
 COMMENT ON COLUMN dict_character.section_name IS '栏目：一级字表 / 二级字表 / 词表 / 熟语表…。这是**编排**属性，与 character_type 的**结构**属性分开：熟语所以是熟语，是因为它在熟语表里，不是因为它有个 phrase 类型';
+COMMENT ON COLUMN dict_character.section_order IS '条目在所属栏目内的排列序。通用规范汉字表按原编号，自编栏目自定；导出与页面排序都用它';
 COMMENT ON COLUMN dict_character.standard_character_t IS '字头固定繁体为显示主形，简体并列显示（不参与繁简切换）';
+COMMENT ON COLUMN dict_character.standard_character_s IS '字头简体，由繁体经 hn2s 自动转换。繁体是显示主形，简体并列括注，不参与繁简切换';
+COMMENT ON COLUMN dict_character.standard_character_t_status IS '自动 机器转换 / 已核 人工核过 / 已改 人工改过。说的是繁简转换可信度，不是审核状态';
+COMMENT ON COLUMN dict_character.standard_character_s_status IS '自动 / 已核 / 已改，同 standard_character_t_status，管的是简体那一格';
 COMMENT ON COLUMN dict_character.homoform_order IS '同形字/同形词序号。只在本辞典内有效，不跨辞典对齐。**按 char_key（繁体字头组）编号，不管简体**——繁体正字相同的一组内连续（夥[1]、夥[2]）；繁体正字不同的（發/髮、臺/檯/颱）各自从 1 起，互不连续；简体视图不另行编号，字头照繁体本位显示「髮（发）」「發（发）」。**分合判据两类不同**：单字分条四种情况（① 字形即繁体正字不同；② 字形相同而中古音不同；③ 字形相同且中古音相同而简化字或异体字不同——这三条按顺序比；④ 借用字额外单立），多字看读音是否别义——见文档 §7.5.1 与视图 v_homoform_suspect';
+COMMENT ON COLUMN dict_character.replace_character_t IS '替代字（繁体）：字头是 Unicode 扩展 B 及以上、一般字体显示不出来时，推荐读者改用的可显示字形。只解决显示问题，不改字头，也不等于「其他写法」；普通字留空';
+COMMENT ON COLUMN dict_character.replace_character_s IS '替代字（简体），与 replace_character_t 对应；仅字头缺字时填';
 COMMENT ON COLUMN dict_character.char_key IS '跨辞典对齐键，保存时由应用层算：OpenCC t2hn 归整为修订版大陆标准繁体 → dict_char_key() → 去空白。**标点保留**——熟语里的逗号是内容不是噪声；宽度差异（全角/半角）不算差异。对照查询只认这一列。注意 t2hn 会让「个/個/箇」三分（个＝助词、個＝量词名词、箇＝指示代词），这是用字约定不是 bug，跨辞典遇到时走 dict_character_alias';
 COMMENT ON COLUMN dict_character.char_key_s IS '简体形归一键：char_key 经 OpenCC hn2s 转简后再走 dict_char_key()。用途——同字头聚合、按简体输入检索时归组，页面显示「同字头另有 N 条」。**本辞典繁体本位**：即便在简体视图，字头也显示「髮（发）」「發（发）」，繁体主字在前、简体括注在后。**同形序号不按这一列编**（见 homoform_order 注），跨辞典对齐**不用**这一列';
-COMMENT ON COLUMN dict_character.char_origin_type IS 'benzi 本字 / borrowed 借用字（两档，不设「当代惯用字」）。**兼作底座引用范围**：benzi 从 base_character_id 全引用（字形＋中古音＋普通话参考＋异体古字），borrowed 只取字形、底座其他内容不取';
-COMMENT ON COLUMN dict_character.borrow_method IS '借用必填：phonetic 假借 / phono_semantic 形声 / semantic_reading 训读。它决定中古音能否用于同源比较';
+COMMENT ON COLUMN dict_character.char_origin_type IS '本字 / 借用字（两档，不设「当代惯用字」）。**兼作底座引用范围**：本字从 base_character_id 全引用（字形＋中古音＋普通话参考＋异体古字），借用字只取字形、底座其他内容不取';
+COMMENT ON COLUMN dict_character.borrow_method IS '借用必填：假借 / 形声 / 训读。它决定中古音能否用于同源比较';
 COMMENT ON COLUMN dict_character.borrow_note IS '选填：为什么挑这个字（意义有联系 / 当下多见 / 两者兼有）。为空时审核台标黄提示，不阻断';
-COMMENT ON COLUMN dict_character.status IS 'normal 正常 / doubt 存疑 / pending_verification 待考证 / protected 受保护（普通编辑者不可提交修订）';
-COMMENT ON COLUMN dict_character.putonghua_pron IS '普通话读音，公开页展示（条目信息区、中古音韵下一行）。两个参照系之一：中古音说「它原来怎么读」，普通话说「官话里怎么读」，方言读音夹在中间。**格式：带调号的规范拼音（wèi），不用 wei4**——读者拿它对的是字典与输入法里的写法。普通话释义（putonghua_meaning_t/_s）不上公开页，属编辑校对参考';
+COMMENT ON COLUMN dict_character.status IS '正常 / 存疑 / 待考证 / 保护（普通编辑者不可提交修订）';
+COMMENT ON COLUMN dict_character.doubt_note IS 'status=存疑 或 待考证 时写清疑点：哪里拿不准、还差什么证据。公开页据此显示「存疑」';
+COMMENT ON COLUMN dict_character.created_at IS '创建时间，插入时自动写入';
+COMMENT ON COLUMN dict_character.updated_at IS '最后更新时间，由 set_updated_at() 触发器自动维护';
+COMMENT ON COLUMN dict_character.created_by IS '创建人，dict_user.id；系统导入留空';
 
-
--- ---------------------------------------------------------------------
--- Unicode 码位：系统自动填，编者的表单里没有这一栏
---
---   ascii() 在 UTF8 库上返回首字符的 Unicode 码点（不是首字节），所以单字一行
---   一句就够，不需要另存一列数字再去拼「U+」。用触发器而不是生成列，是因为
---   要跟着 standard_character_t 的每一次修改走，而生成列在 PG 16 里对多字节
---   字符串的表达式支持不如触发器直白；也不让应用层算——应用层算的东西，
---   换一个写入方（导入脚本、修数据的 SQL）就会漏。
--- ---------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION trg_character_unicode() RETURNS trigger AS $$
-BEGIN
-    IF NEW.character_type = 'single' AND coalesce(NEW.standard_character_t, '') <> '' THEN
-        NEW.unicode_codepoint := 'U+' || upper(to_hex(ascii(NEW.standard_character_t)));
-    ELSE
-        NEW.unicode_codepoint := NULL;   -- 多字没有单一码位
-    END IF;
-    RETURN NEW;
-END $$ LANGUAGE plpgsql;
-
-COMMENT ON FUNCTION trg_character_unicode() IS '从 standard_character_t 自动算单字 Unicode 码位（U+5582）；多字置 NULL。不信任调用方传值——导入、改库、接口三条写入路径都要同一结果';
-
--- 一个触发器管两条路：INSERT 与任何 UPDATE。纯字符串运算，不做列过滤也够快；
--- 拆成两个（INSERT / UPDATE OF ...）只会让「改字头忘了重算」多一种可能。
-CREATE TRIGGER trg_character_unicode
-    BEFORE INSERT OR UPDATE ON dict_character
-    FOR EACH ROW EXECUTE FUNCTION trg_character_unicode();
 
 -- 同一辞典内：归一键 + 同形序号唯一。这是「艙[1]」「艙[2]」能共存的原因
 CREATE UNIQUE INDEX uq_character_key ON dict_character (dictionary_id, char_key, homoform_order);
@@ -987,29 +1022,42 @@ CREATE TABLE dict_variant_reading (
     id                     bigserial PRIMARY KEY,
     dictionary_id          bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
     character_id           bigint  NOT NULL REFERENCES dict_character(id) ON DELETE CASCADE,
-    region_id              bigint  NOT NULL REFERENCES dict_region(id),   -- 2 级地域：县级方言区
     variant_reading_serial int     NOT NULL CHECK (variant_reading_serial >= 1),
-    variant_reading_type   text    NOT NULL DEFAULT 'none'
-                           CHECK (variant_reading_type IN ('none', 'literary', 'colloquial', 'peripheral', 'habitual')),
+    variant_reading_type   text    NOT NULL DEFAULT '无'
+                           CHECK (variant_reading_type IN ('无', '文读', '白读', '旁读', '惯读')),
     example_pron           text,                 -- 编辑时参考，对外不展示
     note_t                 text    NOT NULL DEFAULT '',
     note_s                 text    NOT NULL DEFAULT '',
-    note_t_status          text    NOT NULL DEFAULT 'auto' CHECK (note_t_status IN ('auto', 'checked', 'edited')),
-    note_s_status          text    NOT NULL DEFAULT 'auto' CHECK (note_s_status IN ('auto', 'checked', 'edited')),
+    note_t_status          text    NOT NULL DEFAULT '自动' CHECK (note_t_status IN ('自动', '已核', '已改')),
+    note_s_status          text    NOT NULL DEFAULT '自动' CHECK (note_s_status IN ('自动', '已核', '已改')),
     reference              text,
-    source_type            text    NOT NULL DEFAULT 'unknown'
-                           CHECK (source_type IN ('document', 'fieldwork', 'original', 'unknown')),
+    source_type            text    NOT NULL DEFAULT '待考'
+                           CHECK (source_type IN ('文献', '田野', '本站首发', '待考')),
     source_note            text,
     created_at             timestamptz NOT NULL DEFAULT now(),
     updated_at             timestamptz NOT NULL DEFAULT now(),
     created_by             bigint  REFERENCES dict_user(id),
-    UNIQUE (character_id, region_id, variant_reading_serial)
+    UNIQUE (character_id, variant_reading_serial)
 );
-COMMENT ON TABLE  dict_variant_reading IS '异读：**只有单字使用**。异读＝**同一字形来源下的读法层**（文/白/旁/惯），不是「意义不同」的标记——单字先按字形来源定同形（同形同源才是一条），同一条目内再分层。多字条目不分异读，每个（条目 × 方言区）只有一条 variant_reading_type=none 的默认行，由触发器 trg_variant_reading_scope 保证（文档 §7.5.1）';
+COMMENT ON TABLE  dict_variant_reading IS '异读：**只有单字使用**。异读＝**同一字形来源下的读法层**（文/白/旁/惯），是**辞典层面**的读法分类，不分方言点——同一个字的文读只有一条，硖石、盐官的文读是这条异读下的两条读音（dict_pron）。异读不是「意义不同」的标记：单字先按字形来源定同形（同形同源才是一条），同一条目内再分读法层。多字条目不分异读，整个条目只有一条 variant_reading_type=none 的默认行，由触发器 trg_variant_reading_scope 保证（文档 §7.5.1）。**方言点在下一层 dict_pron.region_id**';
+COMMENT ON COLUMN dict_variant_reading.id IS '自增主键。跨表引用只认它，不用字面或业务键';
+COMMENT ON COLUMN dict_variant_reading.dictionary_id IS '冗余自条目，便于按辞典直接过滤，省一次联表';
+COMMENT ON COLUMN dict_variant_reading.character_id IS '所属条目（单字）。多字条目只有一条 type=none 的默认行，由 trg_variant_reading_scope 保证';
+COMMENT ON COLUMN dict_variant_reading.variant_reading_serial IS '异读序号，同一条目内从 1 起，1 为主。对应条目页上异读 Tab 的顺序。方言点不参与这一层——同一个字的文读是一条，各点的文读是它下面的读音';
 COMMENT ON COLUMN dict_variant_reading.variant_reading_type IS 'none 无 / literary 文读 / colloquial 白读 / peripheral 旁读（外地方言借入）/ habitual 惯读。**多字只能是 none**：同义异念记作又音（dict_pron.pron_serial），异义拆成同形条目';
-COMMENT ON COLUMN dict_variant_reading.note_t IS '异读整体说明（不是某个方言点的读音说明）。读音级的说明在 dict_pron.note_t，两层不要混';
+COMMENT ON COLUMN dict_variant_reading.example_pron IS '示例读音，如「文 vaon2 / 白 maon2」。只为编辑一眼认出这层是哪一读，对外不展示';
+COMMENT ON COLUMN dict_variant_reading.note_t IS '异读整体说明（辞典层面，不属任何方言点；如「文读＝读书音，多用于书面语」）。读音级的说明在 dict_pron.note_t，两层不要混';
+COMMENT ON COLUMN dict_variant_reading.note_s IS 'note_t 的简体，导入时按 hn2s 生成或人工校对';
+COMMENT ON COLUMN dict_variant_reading.note_t_status IS '自动 机器转换 / 已核 人工核过 / 已改 人工改过，管 note_t 这一格';
+COMMENT ON COLUMN dict_variant_reading.note_s_status IS '自动 / 已核 / 已改，管 note_s 这一格';
+COMMENT ON COLUMN dict_variant_reading.reference IS '参考出处：书名页码或链接，人工速记用。正式书证走 dict_citation';
+COMMENT ON COLUMN dict_variant_reading.source_type IS '「这个字分文白等读法层」这个判断的来源：文献 / 田野 / 本站首发 / 待考。读音本身的出处另见 dict_pron.source_type';
+COMMENT ON COLUMN dict_variant_reading.source_note IS '来源说明：据哪部方志、哪次调查得出这个读法分层';
+COMMENT ON COLUMN dict_variant_reading.created_at IS '创建时间，插入时自动写入';
+COMMENT ON COLUMN dict_variant_reading.updated_at IS '最后更新时间，由 set_updated_at() 触发器自动维护';
+COMMENT ON COLUMN dict_variant_reading.created_by IS '创建人，dict_user.id；系统导入留空';
 
-CREATE INDEX idx_variant_reading ON dict_variant_reading (character_id, region_id);
+CREATE INDEX idx_variant_reading ON dict_variant_reading (character_id);
 
 
 -- ---------------------------------------------------------------------
@@ -1025,7 +1073,7 @@ CREATE INDEX idx_variant_reading ON dict_variant_reading (character_id, region_i
 --   多字不需要异读层，因为中间没有第三种情况。
 --
 --   但表结构上不能不给：dict_pron 挂在 dict_variant_reading 上，多字也得
---   有一行容器。于是约定「每个（条目 × 方言区）恰好一条 type=none 的行」，
+--   有一行容器。于是约定「整个条目恰好一条 type=none 的行」，
 --   由本触发器守住——否则有人手工加了第二条异读，界面不显示，导出却会
 --   多出一套读音，没人知道它从哪来。
 -- ---------------------------------------------------------------------
@@ -1035,11 +1083,11 @@ DECLARE
     n  int;
 BEGIN
     SELECT character_type INTO ct FROM dict_character WHERE id = NEW.character_id;
-    IF ct IS NULL OR ct = 'single' THEN
+    IF ct IS NULL OR ct = '单字' THEN
         RETURN NEW;                       -- 单字：异读自由，不限条数
     END IF;
 
-    IF NEW.variant_reading_type <> 'none' THEN
+    IF NEW.variant_reading_type <> '无' THEN
         RAISE EXCEPTION '多字条目不区分异读，variant_reading_type 必须为 none（条目 % 是 %，当前填 %）',
             NEW.character_id, ct, NEW.variant_reading_type;
     END IF;
@@ -1047,11 +1095,10 @@ BEGIN
     SELECT COUNT(*) INTO n
       FROM dict_variant_reading
      WHERE character_id = NEW.character_id
-       AND region_id    = NEW.region_id
        AND id IS DISTINCT FROM NEW.id;
 
     IF n > 0 THEN
-        RAISE EXCEPTION '条目 % 在该方言区已有读音组；多字不区分异读——同义的另一种念法记作又音（dict_pron.pron_serial），意义不同的请拆成两个同形条目', NEW.character_id;
+        RAISE EXCEPTION '条目 % 已有读音组；多字不区分异读——同义的另一种念法记作又音（dict_pron.pron_serial），意义不同的请拆成两个同形条目', NEW.character_id;
     END IF;
 
     RETURN NEW;
@@ -1059,7 +1106,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER trg_variant_reading_scope
-    BEFORE INSERT OR UPDATE OF character_id, region_id, variant_reading_type ON dict_variant_reading
+    BEFORE INSERT OR UPDATE OF character_id, variant_reading_type ON dict_variant_reading
     FOR EACH ROW EXECUTE FUNCTION check_variant_reading_scope();
 
 
@@ -1078,18 +1125,19 @@ CREATE TABLE dict_pron (
     region_id          bigint  NOT NULL REFERENCES dict_region(id),   -- 1 级地域：村镇方言点
     pron_serial        int     NOT NULL CHECK (pron_serial >= 1),
     roman_complete     text    NOT NULL,          -- 含声调：tshaon1（多字：zyoe-tshaon）。**一律记本调**
-    roman_no_tone      text    NOT NULL,          -- 无声调：tshaon（供检索与 Rime）
+    -- 无声调形不手填：由 roman_complete 去调号自动算出（生成列），避免同一个音填两遍
+    roman_no_tone      text    GENERATED ALWAYS AS (regexp_replace(roman_complete, '[0-9]', '', 'g')) STORED,
     ipa                text,                      -- 实际读音；**空则由音节拼**（本调与变调各一段），非空才是人工覆盖
     note_t             text    NOT NULL DEFAULT '',
     note_s             text    NOT NULL DEFAULT '',
-    note_t_status      text    NOT NULL DEFAULT 'auto' CHECK (note_t_status IN ('auto', 'checked', 'edited')),
-    note_s_status      text    NOT NULL DEFAULT 'auto' CHECK (note_s_status IN ('auto', 'checked', 'edited')),
+    note_t_status      text    NOT NULL DEFAULT '自动' CHECK (note_t_status IN ('自动', '已核', '已改')),
+    note_s_status      text    NOT NULL DEFAULT '自动' CHECK (note_s_status IN ('自动', '已核', '已改')),
     -- 来源类型：这一条念法是凭什么记下来的。**只有类型，没有具体凭据**——
-    -- 具体凭据分两条路走：文献 → dict_citation(target_type='pron')，
+    -- 具体凭据分两条路走：文献 → dict_citation(target_type=''读音'')，
     -- 语料 → dict_pron_corpus。类型是「凭据有多硬」的声明，指针是实例，
     -- 两者不能合并（一条读音可以既有文献书证、又有田野录音）。
-    source_type        text    NOT NULL DEFAULT 'unknown'
-                       CHECK (source_type IN ('document', 'fieldwork', 'original', 'unknown')),
+    source_type        text    NOT NULL DEFAULT '待考'
+                       CHECK (source_type IN ('文献', '田野', '本站首发', '待考')),
     source_note        text,
     created_at         timestamptz NOT NULL DEFAULT now(),
     updated_at         timestamptz NOT NULL DEFAULT now(),
@@ -1097,10 +1145,23 @@ CREATE TABLE dict_pron (
     UNIQUE (variant_reading_id, region_id, pron_serial)
 );
 COMMENT ON TABLE  dict_pron IS '读音：一个词在一个方言点的一种念法。**同一读音组下可以有多行**（pron_serial 区分），那是又音——无意义区别的自由变读；有意义区别的已在上一层分成异读（单字）或同形条目（多字）。整词拼音是权威值（连读变调无法由单字拼出）';
-COMMENT ON COLUMN dict_pron.roman_complete IS '完整拼音（含调）。**一律记本调**：多字的每个音节取 dict_pron_syllable.tone_id（本调），不取 sandhi_tone_id——拼音不设计变调写法，读者看到的拼写就是字的本调。多字用连字符连接，如 zyoe-tshaon';
+COMMENT ON COLUMN dict_pron.id IS '自增主键。跨表引用只认它，不用字面或业务键';
+COMMENT ON COLUMN dict_pron.dictionary_id IS '冗余自异读，便于按辞典过滤';
+COMMENT ON COLUMN dict_pron.variant_reading_id IS '所属异读。多字条目的读音挂在它那条 type=none 的默认异读行下';
+COMMENT ON COLUMN dict_pron.region_id IS '方言点，1 级地域（村镇）。同一异读在不同点的不同念法，是不同读音行';
 COMMENT ON COLUMN dict_pron.pron_serial IS '又音序号。同一（异读 × 方言点）下有几种念法就有几行，1 为主读音。文白两读用在同一个词里而不区别意义，就落在这里，不另建异读行（§7.5.1）';
+COMMENT ON COLUMN dict_pron.roman_complete IS '完整拼音（含调）。**一律记本调**：多字的每个音节取 dict_pron_syllable.tone_id（本调），不取 sandhi_tone_id——拼音不设计变调写法，读者看到的拼写就是字的本调。多字用连字符连接，如 zyoe-tshaon';
+COMMENT ON COLUMN dict_pron.roman_no_tone IS '无声调拼音，如 tshaon。**生成列：由 roman_complete 去掉调号自动算出，不接受写入**。拼音检索与 Rime 词库取这一列';
 COMMENT ON COLUMN dict_pron.ipa IS '整词 IPA。**空着是常态**：由各音节按 initial/final 的 ipa + 本调调值拼出，有变调的音节再拼成「本调⁻变调」（如 ɕi⁴⁴ dɛ¹¹³⁻⁴⁴）。只有拼不出来、或实际读音偏离音系表时才手填——手填即覆盖，系统不再拼。与 roman_complete 分工：拼音记本调，IPA 记实际读法（含变调）';
-COMMENT ON COLUMN dict_pron.source_type IS '这条念法的凭据类型：document 文献书证 / fieldwork 田野采集 / original 本站首发 / unknown 待考。**与 dict_variant_reading.source_type 不是一回事**：异读那一层说的是「这个字在本点有文读」这个判断的来源，读音这一层说的是「这个念法本身」的出处——同一个异读层下的两个又音可以一条来自方志、一条来自录音。类型与具体凭据分开：类型只是声明，具体指针见 dict_citation（文献）与 dict_pron_corpus（语料）。**不阻断提交**：unknown 也合法（§6.4），缺口由 v_pron_source_gap 摊开';
+COMMENT ON COLUMN dict_pron.note_t IS '这条念法的说明（繁体）：特殊音值、来源、发音人习惯。与异读层 note_t 分工——那层说「有几种读法」，这层说「这一种怎么念」';
+COMMENT ON COLUMN dict_pron.note_s IS 'note_t 的简体';
+COMMENT ON COLUMN dict_pron.note_t_status IS '自动 / 已核 / 已改，管 note_t 这一格';
+COMMENT ON COLUMN dict_pron.note_s_status IS '自动 / 已核 / 已改，管 note_s 这一格';
+COMMENT ON COLUMN dict_pron.source_type IS '这条念法的凭据类型：文献（书证）/ 田野（采集）/ 本站首发 / 待考。**与 dict_variant_reading.source_type 不是一回事**：异读那一层说的是「这个字在本点有文读」这个判断的来源，读音这一层说的是「这个念法本身」的出处——同一个异读层下的两个又音可以一条来自方志、一条来自录音。类型与具体凭据分开：类型只是声明，具体指针见 dict_citation（文献）与 dict_pron_corpus（语料）。**不阻断提交**：待考也合法（§6.4），缺口由 v_pron_source_gap 摊开';
+COMMENT ON COLUMN dict_pron.source_note IS '凭据的具体说明：页码、录音编号、调查日期。具体指针另走 dict_citation 与 dict_pron_corpus';
+COMMENT ON COLUMN dict_pron.created_at IS '创建时间，插入时自动写入';
+COMMENT ON COLUMN dict_pron.updated_at IS '最后更新时间，由 set_updated_at() 触发器自动维护';
+COMMENT ON COLUMN dict_pron.created_by IS '创建人，dict_user.id；系统导入留空';
 
 CREATE INDEX idx_pron_variant ON dict_pron (variant_reading_id);
 CREATE INDEX idx_pron_region  ON dict_pron (dictionary_id, region_id);
@@ -1188,19 +1249,31 @@ CREATE TABLE dict_pron_syllable (
     sandhi_value    text,                                    -- 连读实际调值，如 '44'；显示作 本调⁻变调
     ipa             text,                                    -- 空则由声韵调拼；非空为手工覆盖
     roman           text,                                     -- 该音节完整拼音，如 tshaon1
-    roman_no_tone   text,
+    roman_no_tone   text GENERATED ALWAYS AS (regexp_replace(roman, '[0-9]', '', 'g')) STORED,
     note            text,
     created_at      timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now(),
     UNIQUE (pron_id, seq)
 );
 COMMENT ON TABLE  dict_pron_syllable IS '逐字音节。单字条目＝seq=1 的特例；多字允许只填整词串、音节留空后补（6.2.14）。声母/韵母/本调三项是主数据，拼音与 IPA 都可由它们拼出；ipa / roman 两列留空即为「按音系表拼」，非空为人工覆盖';
+COMMENT ON COLUMN dict_pron_syllable.id IS '自增主键。跨表引用只认它，不用字面或业务键';
+COMMENT ON COLUMN dict_pron_syllable.dictionary_id IS '冗余自读音行，便于按辞典过滤';
+COMMENT ON COLUMN dict_pron_syllable.pron_id IS '所属整词读音。单字条目下只有一个音节，多字有几个字就有几行';
+COMMENT ON COLUMN dict_pron_syllable.seq IS '音节序号，从 1 起，与字序一致（UNIQUE(pron_id, seq)）。单字条目恒为 1';
 COMMENT ON COLUMN dict_pron_syllable.char_id IS '指向词条内的单字条目，可空。为空表示该音节有音无字或为借字，此时靠 surface_t 显示';
+COMMENT ON COLUMN dict_pron_syllable.surface_t IS '这个音节写出来的字（繁体）。有音无字或借字时靠本列显示，char_id 留空';
+COMMENT ON COLUMN dict_pron_syllable.surface_s IS 'surface_t 的简体';
 COMMENT ON COLUMN dict_pron_syllable.initial_id IS '声母，必须指向 type=initial、同辞典、且 region 为空或等于本读音方言点的音系项。由触发器校验，裸外键拦不住跨方言点误用';
+COMMENT ON COLUMN dict_pron_syllable.final_id IS '韵母，引用 dict_phonology(type=final)。必须是本方言点生效项（同辞典、region 为空或等于本点），由触发器校验';
 COMMENT ON COLUMN dict_pron_syllable.tone_id IS '本调，引用 dict_phonology(type=tone)。调类条数不设上限，10 调以上不改代码';
+COMMENT ON COLUMN dict_pron_syllable.sandhi_tone_id IS '变调值对应的调类，系统回填：sandhi_value 与本点某个调类同值且唯一时才填，否则为空（连读调值常不在本调清单里）';
 COMMENT ON COLUMN dict_pron_syllable.sandhi_value IS '连读实际调值，如 44。**这是人填的那一格**——本调必须填调类（tone_id），变调只填调值；该调值若与本点某个调类同值且唯一，系统回填 sandhi_tone_id，否则留空（连读调值常常不在本调清单里）。展示时与本调调值用上标减号连接（113⁻44），两者都要给——只给变调读者会以为那是本调';
 COMMENT ON COLUMN dict_pron_syllable.ipa IS '该音节 IPA。**空着是常态**：由 initial_id / final_id 的 ipa 加本调调值拼出，有变调再拼成「本调⁻变调」。手填即覆盖（音系表缺 IPA、或实际音值偏离基准时用）。与 roman 的关系：IPA 是音值，roman 是拼写，两者都由同三项推出，互不换算';
 COMMENT ON COLUMN dict_pron_syllable.roman IS '该音节完整拼音，如 tshaon1。由 initial.roman + final.roman + tone.roman 按序拼成（零声母跳过第一段），**记本调**；留空则由系统拼';
+COMMENT ON COLUMN dict_pron_syllable.roman_no_tone IS '该音节无声调拼音，如 tshaon。**生成列：由 roman 去调号自动算出**；roman 为空时它也为空，显示时由声母与韵母拼';
+COMMENT ON COLUMN dict_pron_syllable.note IS '该音节的说明：特殊音值、文白、训读等。按音节记，不按整词记';
+COMMENT ON COLUMN dict_pron_syllable.created_at IS '创建时间，插入时自动写入';
+COMMENT ON COLUMN dict_pron_syllable.updated_at IS '最后更新时间，由 set_updated_at() 触发器自动维护';
 
 CREATE INDEX idx_syllable_pron ON dict_pron_syllable (pron_id, seq);
 CREATE INDEX idx_syllable_char ON dict_pron_syllable (char_id);
@@ -1217,10 +1290,10 @@ CREATE TABLE dict_meaning (
     meaning_class      text,
     meaning_main_t     text    NOT NULL,
     meaning_main_s     text    NOT NULL DEFAULT '',
-    meaning_main_t_status text NOT NULL DEFAULT 'auto' CHECK (meaning_main_t_status IN ('auto', 'checked', 'edited')),
-    meaning_main_s_status text NOT NULL DEFAULT 'auto' CHECK (meaning_main_s_status IN ('auto', 'checked', 'edited')),
-    source_type        text    NOT NULL DEFAULT 'unknown'
-                       CHECK (source_type IN ('document', 'fieldwork', 'original', 'unknown')),
+    meaning_main_t_status text NOT NULL DEFAULT '自动' CHECK (meaning_main_t_status IN ('自动', '已核', '已改')),
+    meaning_main_s_status text NOT NULL DEFAULT '自动' CHECK (meaning_main_s_status IN ('自动', '已核', '已改')),
+    source_type        text    NOT NULL DEFAULT '待考'
+                       CHECK (source_type IN ('文献', '田野', '本站首发', '待考')),
     source_note        text,
     created_at         timestamptz NOT NULL DEFAULT now(),
     updated_at         timestamptz NOT NULL DEFAULT now(),
@@ -1228,8 +1301,20 @@ CREATE TABLE dict_meaning (
     UNIQUE (variant_reading_id, meaning_serial)
 );
 COMMENT ON TABLE  dict_meaning IS '释义挂在异读下：同一字不同异读各自有释义，页面随 Tab 切换';
+COMMENT ON COLUMN dict_meaning.id IS '自增主键。跨表引用只认它，不用字面或业务键';
+COMMENT ON COLUMN dict_meaning.dictionary_id IS '冗余自异读，便于按辞典过滤';
+COMMENT ON COLUMN dict_meaning.variant_reading_id IS '所属异读。同一字不同异读各有释义，条目页随 Tab 切换';
+COMMENT ON COLUMN dict_meaning.meaning_serial IS '义项序号，同一异读内从 1 起（UNIQUE(variant_reading_id, meaning_serial)）。页面上按此顺序编号 ①②③';
 COMMENT ON COLUMN dict_meaning.meaning_class IS '词性：名词/动词/形容词/数词/量词/代词/副词/介词/连词/助词/叹词/拟声词/不成词语素/文言名动形/熟语';
-COMMENT ON COLUMN dict_meaning.source_type IS 'document 文献引用 / fieldwork 田野采集 / original 本站首发 / unknown 待考。非 document 不要求填文献，但 original 必须记贡献者与首次时间';
+COMMENT ON COLUMN dict_meaning.meaning_main_t IS '释义正文（繁体）。一条只说一件事——几个义项写进同一格，后面就再也拆不开';
+COMMENT ON COLUMN dict_meaning.meaning_main_s IS '释义正文（简体），由繁体转出或人工校对';
+COMMENT ON COLUMN dict_meaning.meaning_main_t_status IS '自动 / 已核 / 已改，管 meaning_main_t 这一格';
+COMMENT ON COLUMN dict_meaning.meaning_main_s_status IS '自动 / 已核 / 已改，管 meaning_main_s 这一格';
+COMMENT ON COLUMN dict_meaning.source_type IS '文献引用 / 田野采集 / 本站首发 / 待考。非文献不要求填文献，但本站首发必须记贡献者与首次时间';
+COMMENT ON COLUMN dict_meaning.source_note IS '来源说明：据哪部书哪一页，或哪位发音人、哪次调查。original 必须记贡献者与首次时间';
+COMMENT ON COLUMN dict_meaning.created_at IS '创建时间，插入时自动写入';
+COMMENT ON COLUMN dict_meaning.updated_at IS '最后更新时间，由 set_updated_at() 触发器自动维护';
+COMMENT ON COLUMN dict_meaning.created_by IS '创建人，dict_user.id；系统导入留空';
 
 CREATE INDEX idx_meaning_variant ON dict_meaning (variant_reading_id);
 
@@ -1243,23 +1328,40 @@ CREATE TABLE dict_sentence (
     dictionary_id     bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
     meaning_id        bigint  NOT NULL REFERENCES dict_meaning(id) ON DELETE CASCADE,
     sentence_serial   int     NOT NULL CHECK (sentence_serial >= 1),
-    sentence_type     text    NOT NULL DEFAULT 'contemporary'
-                      CHECK (sentence_type IN ('contemporary', 'classical')),
+    sentence_type     text    NOT NULL DEFAULT '现代'
+                      CHECK (sentence_type IN ('现代', '文言')),
     sentence_main_t   text    NOT NULL,
     sentence_main_s   text    NOT NULL DEFAULT '',
-    sentence_main_t_status text NOT NULL DEFAULT 'auto' CHECK (sentence_main_t_status IN ('auto', 'checked', 'edited')),
-    sentence_main_s_status text NOT NULL DEFAULT 'auto' CHECK (sentence_main_s_status IN ('auto', 'checked', 'edited')),
+    sentence_main_t_status text NOT NULL DEFAULT '自动' CHECK (sentence_main_t_status IN ('自动', '已核', '已改')),
+    sentence_main_s_status text NOT NULL DEFAULT '自动' CHECK (sentence_main_s_status IN ('自动', '已核', '已改')),
     explanation_t     text    NOT NULL DEFAULT '',
     explanation_s     text    NOT NULL DEFAULT '',
-    source_type       text    NOT NULL DEFAULT 'unknown'
-                      CHECK (source_type IN ('document', 'fieldwork', 'original', 'unknown')),
+    source_type       text    NOT NULL DEFAULT '待考'
+                      CHECK (source_type IN ('文献', '田野', '本站首发', '待考')),
     source_note       text,
     created_at        timestamptz NOT NULL DEFAULT now(),
     updated_at        timestamptz NOT NULL DEFAULT now(),
     created_by        bigint  REFERENCES dict_user(id),
     UNIQUE (meaning_id, sentence_serial)
 );
+COMMENT ON TABLE dict_sentence IS '例句挂在释义下：一条释义可有多条例句，当代例句与古籍用典靠 sentence_type 区分。例句是释义的证据，不是装饰';
+COMMENT ON COLUMN dict_sentence.id IS '自增主键。跨表引用只认它，不用字面或业务键';
+COMMENT ON COLUMN dict_sentence.dictionary_id IS '冗余自释义，便于按辞典过滤';
+COMMENT ON COLUMN dict_sentence.meaning_id IS '所属义项。一句例句只证一个义项，跨义项请另录一条';
+COMMENT ON COLUMN dict_sentence.sentence_serial IS '例句序号，同一义项内从 1 起（UNIQUE(meaning_id, sentence_serial)）';
 COMMENT ON COLUMN dict_sentence.sentence_type IS 'contemporary 当代例句 / classical 用典（古籍用例）';
+COMMENT ON COLUMN dict_sentence.sentence_main_t IS '例句正文（繁体），方言原话。不要先写普通话再回译';
+COMMENT ON COLUMN dict_sentence.sentence_main_s IS '例句正文（简体）';
+COMMENT ON COLUMN dict_sentence.sentence_main_t_status IS '自动 / 已核 / 已改，管 sentence_main_t 这一格';
+COMMENT ON COLUMN dict_sentence.sentence_main_s_status IS '自动 / 已核 / 已改，管 sentence_main_s 这一格';
+COMMENT ON COLUMN dict_sentence.explanation_t IS '例句的普通话解释 / 译文（繁体）。读例句的人多数看不懂方言，这一格尽量不留空';
+COMMENT ON COLUMN dict_sentence.explanation_s IS '解释的简体';
+COMMENT ON COLUMN dict_sentence.source_type IS '文献 / 田野 / 本站首发 / 待考。用典类例句一般来自文献';
+COMMENT ON COLUMN dict_sentence.source_note IS '来源说明：书名页码，或调查记录编号';
+COMMENT ON COLUMN dict_sentence.created_at IS '创建时间，插入时自动写入';
+COMMENT ON COLUMN dict_sentence.updated_at IS '最后更新时间，由 set_updated_at() 触发器自动维护';
+COMMENT ON COLUMN dict_sentence.created_by IS '创建人，dict_user.id；系统导入留空';
+
 
 CREATE INDEX idx_sentence_meaning ON dict_sentence (meaning_id);
 
@@ -1315,14 +1417,14 @@ CREATE TABLE dict_audio_import_batch (
     id             bigserial PRIMARY KEY,
     dictionary_id  bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
     region_id      bigint  NOT NULL REFERENCES dict_region(id),   -- 这批音频属于哪个方言点
-    scope          text    NOT NULL CHECK (scope IN ('syllable', 'entry')),
+    scope          text    NOT NULL CHECK (scope IN ('音节', '条目')),
     speaker_id     bigint  REFERENCES dict_speaker(id),           -- 整批同一个发音人；也可留空逐条选
     file_count     int     NOT NULL DEFAULT 0,
     matched_count  int     NOT NULL DEFAULT 0,
     ambiguous_count int    NOT NULL DEFAULT 0,
     unmatched_count int    NOT NULL DEFAULT 0,
-    status         text    NOT NULL DEFAULT 'parsing'
-                   CHECK (status IN ('parsing', 'reviewing', 'submitted', 'discarded')),
+    status         text    NOT NULL DEFAULT '解析中'
+                   CHECK (status IN ('解析中', '审核中', '已提交', '已废弃')),
     note           text,
     created_at     timestamptz NOT NULL DEFAULT now(),
     updated_at     timestamptz NOT NULL DEFAULT now(),
@@ -1335,13 +1437,13 @@ CREATE TABLE dict_audio_import_item (
     file_name       text    NOT NULL,             -- 原始文件名，保留原样用于回溯
     storage_key     text    NOT NULL,             -- 上传后的对象存储 key
     duration_ms     int     CHECK (duration_ms > 0),
-    match_status    text    NOT NULL DEFAULT 'unmatched'
-                    CHECK (match_status IN ('matched', 'homoform', 'ambiguous', 'unmatched')),
+    match_status    text    NOT NULL DEFAULT '未匹配'
+                    CHECK (match_status IN ('已匹配', '同形', '多候选', '未匹配')),
     matched_pron_id bigint  REFERENCES dict_pron(id),        -- 唯一命中时直接定到读音行
     matched_char_id bigint  REFERENCES dict_character(id),   -- 按条目比对时命中到字条
     candidate_count int     NOT NULL DEFAULT 0,   -- 同形/同名候选数，人工挑选时显示
-    review_status   text    NOT NULL DEFAULT 'pending'
-                    CHECK (review_status IN ('pending', 'accepted', 'rejected')),
+    review_status   text    NOT NULL DEFAULT '待审'
+                    CHECK (review_status IN ('待审', '已采纳', '已驳回')),
     reviewed_by     bigint  REFERENCES dict_user(id),
     reviewed_at     timestamptz,
     created_audio_id bigint REFERENCES dict_reference_audio(id),  -- 采纳后生成的那条音频
@@ -1456,10 +1558,10 @@ CREATE TABLE dict_revision (
     character_id     bigint  NOT NULL REFERENCES dict_character(id) ON DELETE CASCADE,
     version_no       int     NOT NULL,
     base_version_id  bigint  REFERENCES dict_revision(id),  -- 冲突检测基线（6.2.5）
-    status           text    NOT NULL DEFAULT 'pending'
-                     CHECK (status IN ('pending', 'approved', 'rejected', 'doubt')),
+    status           text    NOT NULL DEFAULT '待审'
+                     CHECK (status IN ('待审', '已通过', '已驳回', '存疑')),
     summary          text    NOT NULL CHECK (char_length(summary) >= 5),   -- 编辑摘要必填，少于 5 字不允许提交
-    source_variant   text    NOT NULL DEFAULT 't' CHECK (source_variant IN ('t', 's')),
+    source_variant   text    NOT NULL DEFAULT '繁' CHECK (source_variant IN ('繁', '简')),
     snapshot         jsonb   NOT NULL,
     is_rollback      boolean NOT NULL DEFAULT false,
     reviewed_by      bigint  REFERENCES dict_user(id),
@@ -1470,10 +1572,10 @@ CREATE TABLE dict_revision (
     updated_at       timestamptz NOT NULL DEFAULT now(),
     UNIQUE (character_id, version_no)
 );
-COMMENT ON TABLE  dict_revision IS '修订。status：pending 待审 / approved 通过（生成版本）/ rejected 驳回 / doubt 标记存疑（上线但条目显示存疑）';
+COMMENT ON TABLE  dict_revision IS '修订。status：待审 / 已通过（生成版本）/ 已驳回 / 存疑（上线但条目显示存疑）';
 COMMENT ON COLUMN dict_revision.base_version_id IS '提交时比对基线版本号；期间已有新修订提交则拦截并要求合并或放弃';
 COMMENT ON COLUMN dict_revision.summary IS '编辑摘要，char_length >= 5 是库级约束：界面置灰之外再加一道，防止绕过前端提交';
-COMMENT ON COLUMN dict_revision.source_variant IS '本次录入用的是繁体还是简体，决定哪一侧是 edited、哪一侧是 auto';
+COMMENT ON COLUMN dict_revision.source_variant IS '本次录入用的是繁体还是简体，决定哪一侧是已改、哪一侧是自动';
 COMMENT ON COLUMN dict_revision.snapshot IS '该版完整内容快照（含读音、释义、例句）。审核通过时由程序展开写回正文表';
 
 CREATE INDEX idx_revision_queue  ON dict_revision (dictionary_id, status, created_at);
@@ -1487,7 +1589,7 @@ CREATE TABLE dict_revision_field (
     id           bigserial PRIMARY KEY,
     revision_id  bigint  NOT NULL REFERENCES dict_revision(id) ON DELETE CASCADE,
     field_path   text    NOT NULL,          -- 如 meanings[2].sentences[1].sentence_main_t
-    change_type  text    NOT NULL CHECK (change_type IN ('add', 'modify', 'delete')),
+    change_type  text    NOT NULL CHECK (change_type IN ('新增', '修改', '删除')),
     old_value    jsonb,
     new_value    jsonb,
     UNIQUE (revision_id, field_path)
@@ -1579,7 +1681,7 @@ CREATE TABLE dict_notification (
     actor_id         bigint  REFERENCES dict_user(id),      -- 触发者；无触发者（系统）可空
     dictionary_id    bigint  REFERENCES dict_dictionary(id) ON DELETE CASCADE,
     type             text    NOT NULL
-                     CHECK (type IN ('rejected', 'mentioned', 'replied', 'review_assigned', 'watched_changed', 'reported')),
+                     CHECK (type IN ('驳回', '提及', '回复', '分配审核', '关注变更', '举报')),
     payload          jsonb   NOT NULL DEFAULT '{}'::jsonb,
     dedup_key        text    NOT NULL,      -- 人 × 辞典 × 日期 × 类型 拼成的合并键
     aggregate_count  int     NOT NULL DEFAULT 1,
@@ -1624,7 +1726,7 @@ CREATE TABLE dict_sensitive_word (
     id             bigserial PRIMARY KEY,
     dictionary_id  bigint  REFERENCES dict_dictionary(id) ON DELETE CASCADE,  -- 空＝全局
     word           text    NOT NULL,
-    action         text    NOT NULL DEFAULT 'block' CHECK (action IN ('block', 'flag')),
+    action         text    NOT NULL DEFAULT '封禁' CHECK (action IN ('封禁', '标记')),
     created_at     timestamptz NOT NULL DEFAULT now()
 );
 COMMENT ON COLUMN dict_sensitive_word.dictionary_id IS '为空表示全平台生效；非空只对该辞典生效（6.8.1）';
@@ -1637,18 +1739,18 @@ CREATE UNIQUE INDEX uq_sensitive_word
 CREATE TABLE dict_report (
     id             bigserial PRIMARY KEY,
     dictionary_id  bigint  REFERENCES dict_dictionary(id) ON DELETE CASCADE,
-    target_type    text    NOT NULL CHECK (target_type IN ('character', 'discussion_post', 'corpus', 'user')),
+    target_type    text    NOT NULL CHECK (target_type IN ('条目', '讨论帖', '语料', '用户')),
     target_id      bigint  NOT NULL,
     reason         text    NOT NULL,
     reporter_id    bigint  REFERENCES dict_user(id),
-    status         text    NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'handled', 'dismissed')),
+    status         text    NOT NULL DEFAULT '待处理' CHECK (status IN ('待处理', '已处理', '已驳回')),
     handled_by     bigint  REFERENCES dict_user(id),
     handled_at     timestamptz,
     handled_note   text,
     created_at     timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE INDEX idx_report_open ON dict_report (status, created_at) WHERE status = 'open';
+CREATE INDEX idx_report_open ON dict_report (status, created_at) WHERE status = '待处理';
 
 
 -- =====================================================================
@@ -1673,11 +1775,11 @@ CREATE TABLE dict_document (
     note            text,
 
     -- 授权五字段
-    license_type    text    NOT NULL DEFAULT 'unknown'
-                    CHECK (license_type IN ('licensed', 'public_domain', 'unlicensed', 'unknown')),
+    license_type    text    NOT NULL DEFAULT '未知'
+                    CHECK (license_type IN ('已授权', '公有领域', '未授权', '未知')),
     license_holder  text,
-    license_scope   text    NOT NULL DEFAULT 'reference_only'
-                    CHECK (license_scope IN ('full_quote', 'format_only', 'reference_only')),
+    license_scope   text    NOT NULL DEFAULT '仅参考'
+                    CHECK (license_scope IN ('全文引用', '仅格式', '仅参考')),
     license_expire  date,                   -- 空＝长期
     source_url      text,
 
@@ -1687,7 +1789,7 @@ CREATE TABLE dict_document (
     created_by      bigint  REFERENCES dict_user(id)
 );
 COMMENT ON TABLE  dict_document IS '文献库。授权五字段必填，决定引用能展示到哪一级（L1/L2/L3）';
-COMMENT ON COLUMN dict_document.license_type IS 'licensed 已获授权 / public_domain 公共领域 / unlicensed 未获授权 / unknown 不明';
+COMMENT ON COLUMN dict_document.license_type IS '已授权 / 公有领域 / 未授权 / 不明';
 COMMENT ON COLUMN dict_document.license_scope IS 'full_quote 全文可引（可到 L2/L3）/ format_only 仅可引格式引文 / reference_only 仅内部参校（L1）';
 COMMENT ON COLUMN dict_document.license_expire IS '到期后引用自动降级为 L1。为空表示长期有效';
 
@@ -1705,12 +1807,12 @@ CREATE TABLE dict_citation (
     dictionary_id  bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
     document_id    bigint  NOT NULL REFERENCES dict_document(id),
     target_type    text    NOT NULL
-                   CHECK (target_type IN ('character', 'meaning', 'sentence', 'pron', 'mc', 'corpus')),
+                   CHECK (target_type IN ('条目', '释义', '例句', '读音', '中古音', '语料')),
     target_id      bigint  NOT NULL,
     page_from      int,
     page_to        int,
-    quote_type     text    NOT NULL DEFAULT 'direct'
-                   CHECK (quote_type IN ('direct', 'cross_reference', 'disputed')),
+    quote_type     text    NOT NULL DEFAULT '直引'
+                   CHECK (quote_type IN ('直引', '参见', '争鸣')),
     excerpt_t      text,
     excerpt_s      text,
     note           text,
@@ -1741,8 +1843,8 @@ CREATE TABLE dict_corpus (
 
     text_t              text    NOT NULL DEFAULT '',
     text_s              text    NOT NULL DEFAULT '',
-    text_t_status       text    NOT NULL DEFAULT 'auto' CHECK (text_t_status IN ('auto', 'checked', 'edited')),
-    text_s_status       text    NOT NULL DEFAULT 'auto' CHECK (text_s_status IN ('auto', 'checked', 'edited')),
+    text_t_status       text    NOT NULL DEFAULT '自动' CHECK (text_t_status IN ('自动', '已核', '已改')),
+    text_s_status       text    NOT NULL DEFAULT '自动' CHECK (text_s_status IN ('自动', '已核', '已改')),
     ipa                 text,
     translation_t       text    NOT NULL DEFAULT '',
     translation_s       text    NOT NULL DEFAULT '',
@@ -1750,11 +1852,11 @@ CREATE TABLE dict_corpus (
     time_end_ms         int,
     segments            jsonb   NOT NULL DEFAULT '[]'::jsonb,   -- [{start,end,text_t,text_s,ipa}]
 
-    license_status      text    NOT NULL DEFAULT 'unknown'
-                        CHECK (license_status IN ('signed', 'verbal', 'unknown')),
+    license_status      text    NOT NULL DEFAULT '未知'
+                        CHECK (license_status IN ('已签', '口头', '未知')),
     consent_note        text,
-    source_type         text    NOT NULL DEFAULT 'fieldwork'
-                        CHECK (source_type IN ('document', 'fieldwork', 'original', 'unknown')),
+    source_type         text    NOT NULL DEFAULT '田野'
+                        CHECK (source_type IN ('文献', '田野', '本站首发', '待考')),
     note                text,
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),
@@ -1762,12 +1864,12 @@ CREATE TABLE dict_corpus (
     -- 田野采集必须有发音人；文献摘录、本站首发不要求（§6.5.1）。
     -- 没有这条，会出现「采了一段话但不知道谁说的」，而这正是最该查的一项。
     CONSTRAINT ck_corpus_fieldwork_speaker
-        CHECK (source_type <> 'fieldwork' OR speaker_id IS NOT NULL)
+        CHECK (source_type <> '田野' OR speaker_id IS NOT NULL)
 );
 COMMENT ON TABLE  dict_corpus IS '语料。四件套：整段转写（繁简双份）+ 整段 IPA + 普通话译文 + 时间戳';
-COMMENT ON COLUMN dict_corpus.license_status IS 'signed 已签署 / verbal 口头同意 / unknown 不明。unknown 不得公开展示，仅内部可见（6.5.4）';
+COMMENT ON COLUMN dict_corpus.license_status IS '已签 已签署 / 口头 口头同意 / 未知 不明。未知不得公开展示，仅内部可见（6.5.4）';
 COMMENT ON COLUMN dict_corpus.segments IS '分段结构。1.0 不做对齐编辑界面，只支持粘贴导入与按段查看（6.5.7）';
-COMMENT ON COLUMN dict_corpus.region_id IS '语料所属方言点（region_kind=''point''），必填。采集时就得定下来：一条不知道是哪个点的录音，事后无法补判——听的人不是本地人，判不了';
+COMMENT ON COLUMN dict_corpus.region_id IS '语料所属方言点（region_kind=''方言点''），必填。采集时就得定下来：一条不知道是哪个点的录音，事后无法补判——听的人不是本地人，判不了';
 COMMENT ON COLUMN dict_corpus.speaker_id IS '发音人，指向共享发音人库（4.1）。本表只要求「有档案」，不要求这个人的归属点与本条语料一致——采集现场常有口音混杂的发音合作人（如本地人的外地配偶），如实记下比拒收有用；不一致由视图 v_corpus_speaker_region_mismatch 摊开可见';
 
 CREATE INDEX idx_corpus_region ON dict_corpus (dictionary_id, region_id);
@@ -1906,8 +2008,8 @@ CREATE TABLE dict_payout (
     period_end    date    NOT NULL,
     amount        numeric(12, 2) NOT NULL,
     currency      text    NOT NULL DEFAULT 'CNY',
-    status        text    NOT NULL DEFAULT 'draft'
-                  CHECK (status IN ('draft', 'confirmed', 'paid')),
+    status        text    NOT NULL DEFAULT '草稿'
+                  CHECK (status IN ('草稿', '已确认', '已发放')),
     note          text,
     created_at    timestamptz NOT NULL DEFAULT now(),
     updated_at    timestamptz NOT NULL DEFAULT now()
@@ -2003,10 +2105,10 @@ DECLARE
 BEGIN
     FOR r IN
         SELECT * FROM (VALUES
-            ('initial', p_initial_id),
-            ('final',   p_final_id),
-            ('tone',    p_tone_id),
-            ('tone',    p_sandhi_id)
+            ('声母', p_initial_id),
+            ('韵母',   p_final_id),
+            ('调类',    p_tone_id),
+            ('调类',    p_sandhi_id)
         ) AS v(expected_type, ph_id)
         WHERE ph_id IS NOT NULL
     LOOP
@@ -2196,7 +2298,7 @@ CREATE TRIGGER trg_region_depth_cascade
 
 
 -- ---------------------------------------------------------------------
--- 「属于哪个方言点」这件事，只能填方言点（region_kind = 'point'）
+-- 「属于哪个方言点」这件事，只能填方言点（region_kind = '方言点'）
 --   四个地方要填点：音系行、拼写规则行、发音人的归属点、语料的所属点。
 --   挂在县级（county）上不会报错，但 v_phonology_effective 只展开 point，
 --   于是音系那几行永远不生效——写了等于没写，而且看不出来。
@@ -2228,7 +2330,7 @@ BEGIN
     END IF;
 
     SELECT region_kind INTO v_kind FROM dict_region WHERE id = v_region;
-    IF v_kind IS DISTINCT FROM 'point' THEN
+    IF v_kind IS DISTINCT FROM '方言点' THEN
         RAISE EXCEPTION '% 的 % = % 不是方言点（region_kind=%，应为 point）：读音、发音人、语料只能挂在方言点上',
             TG_TABLE_NAME, v_col, v_region, v_kind;
     END IF;
@@ -2277,7 +2379,7 @@ BEGIN
     -- 所以层级检查本来排在后面；一条挂错层级的行会先撞上「基准集没有这一项」，
     -- 报错把人指向错误的方向（去补基准集），而真正的问题是层级填错。
     -- 这里前置一次同样的检查，纯粹为了让报错落在正确的因上。
-    PERFORM 1 FROM dict_region WHERE id = NEW.region_id AND region_kind = 'point';
+    PERFORM 1 FROM dict_region WHERE id = NEW.region_id AND region_kind = '方言点';
     IF NOT FOUND THEN
         RAISE EXCEPTION 'region_id % 不是方言点（region_kind 应为 point）：音系差异行只能挂在方言点上，挂到县级或归类层永远不生效', NEW.region_id;
     END IF;
@@ -2390,7 +2492,7 @@ SELECT
 FROM dict_phonology b
 JOIN dict_region r
   ON r.dictionary_id = b.dictionary_id
- AND r.region_kind = 'point'
+ AND r.region_kind = '方言点'
 LEFT JOIN dict_phonology o
   ON o.dictionary_id = b.dictionary_id
  AND o.region_id = r.id
@@ -2500,9 +2602,9 @@ SELECT
 FROM dict_pron_syllable s
 JOIN dict_pron p ON p.id = s.pron_id
 CROSS JOIN LATERAL (
-    VALUES ('initial', s.initial_id),
-           ('final',   s.final_id),
-           ('tone',    s.tone_id),
+    VALUES ('声母', s.initial_id),
+           ('韵母',   s.final_id),
+           ('调类',    s.tone_id),
            ('sandhi',  s.sandhi_tone_id)
 ) AS x(slot, used_id)
 JOIN dict_phonology used ON used.id = x.used_id
@@ -2536,7 +2638,7 @@ SELECT
     c.dictionary_id,
     c.char_key,
     c.char_key_s,
-    c.unicode_codepoint,
+    mc.unicode_codepoint,      -- 从底座取：条目层不再存
     c.standard_character_t,
     c.standard_character_s,
     c.homoform_order,
@@ -2562,19 +2664,19 @@ SELECT
         LIMIT 1
     ) AS first_meaning_t
 FROM dict_character c
-LEFT JOIN dict_base_character mc ON mc.id = c.base_character_id AND c.char_origin_type = 'benzi';
+LEFT JOIN dict_base_character mc ON mc.id = c.base_character_id AND c.char_origin_type = '本字';
 
 COMMENT ON VIEW v_character_summary IS '跨辞典对照取数口径示例。主匹配 char_key，char_key_s 供同字头聚合（简体查「发」能带出 發/髮 两条）；中古音签名（mc_sig + rhyme_scheme）供辅助匹配，空签名不参与。只并排，不合并、不做字段级对齐';
 
 
 -- ---------------------------------------------------------------------
--- 校对视图：中古音不是引自《廣韻》的字
---   编纂顺序是「有《廣韻》就只写《廣韻》，没有才去看别的书」。
---   所以 source_book 不是廣韻这件事本身，就等于「《廣韻》未收此字」。
+-- 校对视图：中古音不是引自《廣韵》的字
+--   编纂顺序是「有《廣韵》就只写《廣韵》，没有才去看别的书」。
+--   所以 source_book 不是廣韵这件事本身，就等于「《廣韵》未收此字」。
 --   按 mc_status 分组看，能直接分出三种情况：
 --     not_found → 查过若干书都没有，编辑者写了「无」
 --     unknown   → 已建档，但还没人查（缺口，不是结论）
---     attested  → 在《集韻》等后出韵书里找到了依据
+--     attested  → 在《集韵》等后出韵书里找到了依据
 --   前两种要分开统计：混在一起，就分不清「查不到」和「没查」。
 -- ---------------------------------------------------------------------
 CREATE VIEW v_char_mc_non_guangyun AS
@@ -2590,11 +2692,11 @@ SELECT
     b.rhyme_scheme,
     b.mc_text
 FROM dict_base_character b
-JOIN dict_character c ON c.base_character_id = b.id AND c.char_origin_type = 'benzi'
+JOIN dict_character c ON c.base_character_id = b.id AND c.char_origin_type = '本字'
 LEFT JOIN dict_rhyme_book rb ON rb.id = b.rhyme_book_id
-WHERE rb.code IS DISTINCT FROM 'guangyun';
+WHERE rb.code IS DISTINCT FROM '广韵';
 
-COMMENT ON VIEW v_char_mc_non_guangyun IS '《廣韻》未收、改引他书的字。韵书为空（待考）也在此列出，因为它同样没有廣韻依据。判定用 source_book_code 比 code 而不是比书名文本：写「广韵」「《廣韻》」都不会漏';
+COMMENT ON VIEW v_char_mc_non_guangyun IS '《廣韵》未收、改引他书的字。韵书为空（待考）也在此列出，因为它同样没有廣韵依据。判定用 source_book_code 比 code 而不是比书名文本：写「广韵」「《廣韵》」都不会漏';
 
 
 -- ---------------------------------------------------------------------
@@ -2625,7 +2727,7 @@ SELECT
     c.section_name,
     c.homoform_order,
     c.status,
-    (c.character_type = 'multi') AS blocks_submit
+    (c.character_type = '多字') AS blocks_submit
 FROM dict_character c
 WHERE NOT EXISTS (
         SELECT 1
@@ -2661,7 +2763,7 @@ SELECT
 FROM dict_character c
 JOIN dict_region r
   ON r.dictionary_id = c.dictionary_id
- AND r.region_kind = 'point'
+ AND r.region_kind = '方言点'
 WHERE NOT EXISTS (
         SELECT 1
         FROM dict_variant_reading vr
@@ -2691,9 +2793,9 @@ COMMENT ON VIEW v_entry_region_gap IS '条目 × 方言点的**缺口**：该点
 --   条目也能参与比对；宁可漏报（两边写法不同、实际同音），不误报。
 --
 --   两个排除：
---     · 借用字不参与（char_origin_type='borrowed'）：它记的是所借之字的
+--     · 借用字不参与（char_origin_type=''借用字''）：它记的是所借之字的
 --       音，与本字来源不同，本来就不该合并——两边任一为借用字就跳过。
---     · mc_status='not_found' 不参与：那是「查过，韵书里都没有」的结论，
+--     · mc_status=''查证确无'' 不参与：那是「查过，韵书里都没有」的结论，
 --       两条都写着「无」并不说明它们同音，只是都没查到。
 --   两边中古音都空时单列 reason='both_missing'：它们不是「同音」，而是
 --   「无法区分」，同样需要人看一眼（多半是待补，不是待合并）。
@@ -2708,7 +2810,7 @@ WITH single_mc AS (
         c.homoform_order,
         c.char_origin_type,
         c.status,
-        COALESCE(mc.mc_status, 'unknown') AS mc_status,
+        COALESCE(mc.mc_status, '尚未查证') AS mc_status,
         COALESCE(
             NULLIF(concat_ws('/',
                 mc.mc_initial_id::text,
@@ -2717,8 +2819,8 @@ WITH single_mc AS (
             NULLIF(mc.mc_text, '')
         ) AS mc_sig
     FROM dict_character c
-    LEFT JOIN dict_base_character mc ON mc.id = c.base_character_id AND c.char_origin_type = 'benzi'
-    WHERE c.character_type = 'single'
+    LEFT JOIN dict_base_character mc ON mc.id = c.base_character_id AND c.char_origin_type = '本字'
+    WHERE c.character_type = '单字'
 )
 SELECT
     a.dictionary_id,
@@ -2738,10 +2840,10 @@ JOIN single_mc b
   ON b.dictionary_id = a.dictionary_id
  AND b.char_key      = a.char_key
  AND b.id            > a.id
- AND a.char_origin_type <> 'borrowed'
- AND b.char_origin_type <> 'borrowed'
- AND a.mc_status        <> 'not_found'
- AND b.mc_status        <> 'not_found'
+ AND a.char_origin_type <> '借用字'
+ AND b.char_origin_type <> '借用字'
+ AND a.mc_status        <> '查证确无'
+ AND b.mc_status        <> '查证确无'
  AND COALESCE(a.mc_sig, '') = COALESCE(b.mc_sig, '');
 COMMENT ON VIEW v_homoform_suspect IS '可能该合并（或该改中古音）的单字同形条目：同一个 char_key 下两条例目的中古音签名相同。reason=same_mc 为「同音却分了两条」，both_missing 为「两条都没填，无法区分」。只列不改——合并与否是编纂判断（§7.5.1、Q17）';
 
@@ -2851,7 +2953,7 @@ COMMENT ON VIEW v_corpus_speaker_region_mismatch IS '语料点 ≠ 发音人归�
 -- 校对视图：读音行声明的来源类型，与它实际挂着的凭据对不上
 --
 --   读音行有 source_type（凭据类型）与两条凭据通道：
---     文献 → dict_citation(target_type='pron')
+--     文献 → dict_citation(target_type=''读音'')
 --     语料 → dict_pron_corpus
 --   类型与凭据是分开存的，所以要防「说了来源、却没有那个来源」：
 --
@@ -2882,7 +2984,7 @@ WITH base AS (
         r.region_name_t,
         r.region_name_s,
         (SELECT count(*) FROM dict_citation ci
-          WHERE ci.target_type = 'pron' AND ci.target_id = p.id) AS n_citation,
+          WHERE ci.target_type = '读音' AND ci.target_id = p.id) AS n_citation,
         (SELECT count(*) FROM dict_pron_corpus pc
           WHERE pc.pron_id = p.id) AS n_corpus
     FROM dict_pron p
@@ -2893,21 +2995,21 @@ WITH base AS (
 SELECT
     b.*,
     CASE
-        WHEN b.source_type = 'document'  AND b.n_citation = 0 THEN 'mismatch_document'
-        WHEN b.source_type = 'fieldwork' AND b.n_corpus   = 0 THEN 'mismatch_fieldwork'
-        WHEN b.source_type = 'original'  AND b.created_by IS NULL THEN 'mismatch_original'
-        WHEN b.source_type = 'unknown'   AND b.n_citation = 0 AND b.n_corpus = 0 THEN 'no_evidence'
+        WHEN b.source_type = '文献'  AND b.n_citation = 0 THEN 'mismatch_document'
+        WHEN b.source_type = '田野' AND b.n_corpus   = 0 THEN 'mismatch_fieldwork'
+        WHEN b.source_type = '本站首发'  AND b.created_by IS NULL THEN 'mismatch_original'
+        WHEN b.source_type = '待考'   AND b.n_citation = 0 AND b.n_corpus = 0 THEN 'no_evidence'
     END AS issue
 FROM base b
 WHERE CASE
-        WHEN b.source_type = 'document'  AND b.n_citation = 0 THEN true
-        WHEN b.source_type = 'fieldwork' AND b.n_corpus   = 0 THEN true
-        WHEN b.source_type = 'original'  AND b.created_by IS NULL THEN true
-        WHEN b.source_type = 'unknown'   AND b.n_citation = 0 AND b.n_corpus = 0 THEN true
+        WHEN b.source_type = '文献'  AND b.n_citation = 0 THEN true
+        WHEN b.source_type = '田野' AND b.n_corpus   = 0 THEN true
+        WHEN b.source_type = '本站首发'  AND b.created_by IS NULL THEN true
+        WHEN b.source_type = '待考'   AND b.n_citation = 0 AND b.n_corpus = 0 THEN true
         ELSE false
       END;
 
-COMMENT ON VIEW v_pron_source_gap IS '读音行「说了来源、却没有那个来源」的清单（§7.5.5）：document 无引用 / fieldwork 无语料 / original 无首发记录 / unknown 且两条凭据皆空。只提示不拦提交。修法通常是回读音行补一条引用或一条语料，而不是把 source_type 改成 unknown';
+COMMENT ON VIEW v_pron_source_gap IS '读音行「说了来源、却没有那个来源」的清单（§7.5.5）：文献无引用 / 田野无语料 / 本站首发无首发记录 / 待考且两条凭据皆空。只提示不拦提交。修法通常是回读音行补一条引用或一条语料，而不是把 source_type 改成 待考';
 
 
 -- =====================================================================

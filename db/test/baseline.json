@@ -30,7 +30,7 @@
    "primary_key": 1
   },
   "dict_character": {
-   "check": 9,
+   "check": 7,
    "foreign_key": 3,
    "primary_key": 1
   },
@@ -262,7 +262,7 @@
   },
   "dict_variant_reading": {
    "check": 5,
-   "foreign_key": 4,
+   "foreign_key": 3,
    "primary_key": 1,
    "unique": 1
   },
@@ -311,7 +311,6 @@
   "strict_word_similarity_dist_op",
   "strict_word_similarity_op",
   "trg_base_unicode",
-  "trg_character_unicode",
   "trg_phonology_diff_needs_base",
   "trg_pron_region_recheck",
   "trg_region_depth",
@@ -561,7 +560,7 @@
    "idx_variant_character"
   ],
   "dict_variant_reading": [
-   "dict_variant_reading_character_id_region_id_variant_reading_key",
+   "dict_variant_reading_character_id_variant_reading_serial_key",
    "dict_variant_reading_pkey",
    "idx_variant_reading"
   ],
@@ -578,7 +577,7 @@
   "dict_base_character": 12,
   "dict_brand": 7,
   "dict_category": 7,
-  "dict_character": 15,
+  "dict_character": 14,
   "dict_character_alias": 5,
   "dict_character_category": 2,
   "dict_character_picture": 5,
@@ -606,7 +605,7 @@
   "dict_payout": 9,
   "dict_phonology": 11,
   "dict_picture": 6,
-  "dict_pron": 14,
+  "dict_pron": 13,
   "dict_pron_audio": 5,
   "dict_pron_corpus": 5,
   "dict_pron_syllable": 8,
@@ -624,7 +623,7 @@
   "dict_tenant": 5,
   "dict_user": 8,
   "dict_variant_character": 8,
-  "dict_variant_reading": 13,
+  "dict_variant_reading": 12,
   "dict_word_component": 7
  },
  "tables": {
@@ -699,8 +698,7 @@
    "ancient_t",
    "ancient_s",
    "putonghua_pron",
-   "putonghua_meaning_t",
-   "putonghua_meaning_s",
+   "putonghua_meaning",
    "status",
    "proposed_by",
    "reviewed_by",
@@ -741,26 +739,16 @@
    "standard_character_s",
    "standard_character_t_status",
    "standard_character_s_status",
-   "unicode_codepoint",
    "homoform_order",
    "replace_character_t",
    "replace_character_s",
-   "ancient_character_t",
-   "ancient_character_s",
    "char_key",
    "char_key_s",
    "char_origin_type",
    "borrow_method",
    "borrow_note",
-   "origin_evidence",
-   "origin_evidence_note",
    "status",
    "doubt_note",
-   "source_type",
-   "source_note",
-   "putonghua_pron",
-   "putonghua_meaning_t",
-   "putonghua_meaning_s",
    "created_at",
    "updated_at",
    "created_by"
@@ -1354,7 +1342,6 @@
    "id",
    "dictionary_id",
    "character_id",
-   "region_id",
    "variant_reading_serial",
    "variant_reading_type",
    "example_pron",
@@ -1403,7 +1390,6 @@
    "trg_dict_category_updated"
   ],
   "dict_character": [
-   "trg_character_unicode",
    "trg_dict_character_updated"
   ],
   "dict_collection": [

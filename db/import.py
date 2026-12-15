@@ -45,9 +45,9 @@ COL = {
     "10": dict(code=1, type=2, name_t=3, name_s=4, note=5),
 }
 
-KIND = {"方言点": "point", "县级": "county", "归类": "group"}
-PTYPE = {"声母": "initial", "韵母": "final", "调类": "tone"}
-MCTYPE = {"声母组": "initial", "韵摄": "final"}
+KIND = {"方言点": "方言点", "县级": "县市", "归类": "片区"}
+PTYPE = {"声母": "声母", "韵母": "韵母", "调类": "调类"}
+MCTYPE = {"声母组": "声母", "韵摄": "韵母"}
 ACTION_REWRITE, ACTION_ABSENT, ACTION_KEEP = "改写", "缺席", "完全继承"
 
 SHEET_CODES = {
@@ -189,7 +189,7 @@ def read_regions(ws, iss):
 
 def read_phon_base(ws_initial, ws_final, iss):
     out = []
-    for sheet, ws, ptype in (("02-声母", ws_initial, "initial"), ("03-韵母", ws_final, "final")):
+    for sheet, ws, ptype in (("02-声母", ws_initial, "声母"), ("03-韵母", ws_final, "韵母")):
         seen = set()
         for r in range(2, ws.max_row + 1):
             code = txt(ws, r, COL["0203"]["code"])
@@ -223,7 +223,7 @@ def read_tones(ws, iss):
         tone = txt(ws, r, COL["04"]["tone"])
         if not tone:
             iss.err("04-调类", r, f"调号「{code}」没有调值——调值才是音值，调号只是编号")
-        out.append(dict(type="tone", code=code, name_t=txt(ws, r, COL["04"]["name_t"]) or "",
+        out.append(dict(type="调类", code=code, name_t=txt(ws, r, COL["04"]["name_t"]) or "",
                         name_s=txt(ws, r, COL["04"]["name_s"]) or "",
                         ipa=None, tone=tone, note=txt(ws, r, COL["04"]["note"]),
                         sort=10 * len(out) + 10))
@@ -247,7 +247,7 @@ def read_diffs(ws, regions, base, iss):
         if reg is None:
             iss.err("05-方言点差异", r, f"方言点「{point}」不在 01 表里")
             continue
-        if reg["kind"] != "point":
+        if reg["kind"] != "方言点":
             iss.err("05-方言点差异", r,
                     f"「{point}」在 01 表里是 {reg['kind']}，不是方言点：音系差异只能挂在方言点上")
             continue
@@ -280,14 +280,14 @@ def read_diffs(ws, regions, base, iss):
         if action == ACTION_REWRITE and not value:
             iss.err("05-方言点差异", r, "标「改写」却没写本点音值")
             continue
-        if action == ACTION_REWRITE and ptype != "tone" and value.replace(".", "").isdigit():
+        if action == ACTION_REWRITE and ptype != "调类" and value.replace(".", "").isdigit():
             iss.err("05-方言点差异", r, f"声母/韵母的改写要填 IPA，填的是数字「{value}」——像是把调值写错行了")
             continue
 
         out.append(dict(region=point, type=ptype, code=code,
                         absent=(action == ACTION_ABSENT),
-                        ipa=value if (ptype != "tone" and action == ACTION_REWRITE) else None,
-                        tone=value if (ptype == "tone" and action == ACTION_REWRITE) else None,
+                        ipa=value if (ptype != "调类" and action == ACTION_REWRITE) else None,
+                        tone=value if (ptype == "调类" and action == ACTION_REWRITE) else None,
                         note=txt(ws, r, COL["05"]["note"])))
     return out
 
@@ -318,9 +318,9 @@ def read_mc_phon(ws_i, ws_f, ws_t, groups, iss):
     gmap = {(g["type"], g["name_s"] or g["name_t"]): g["code"] for g in groups}
     out = []
     for sheet, ws, ptype, has_group in (
-            ("06-中古音-声母", ws_i, "initial", True),
-            ("07-中古音-韵母", ws_f, "final", True),
-            ("08-中古音-调类", ws_t, "tone", False)):
+            ("06-中古音-声母", ws_i, "声母", True),
+            ("07-中古音-韵母", ws_f, "韵母", True),
+            ("08-中古音-调类", ws_t, "调类", False)):
         seen = set()
         for r in range(2, ws.max_row + 1):
             code = txt(ws, r, COL["06"]["code"])
@@ -338,11 +338,11 @@ def read_mc_phon(ws_i, ws_f, ws_t, groups, iss):
             if has_group:
                 gname = txt(ws, r, COL["06"]["group"])
                 if not gname:
-                    iss.err(sheet, r, f"「{name_t}」没填{'组' if ptype == 'initial' else '摄'}")
+                    iss.err(sheet, r, f"「{name_t}」没填{'组' if ptype == '声母' else '摄'}")
                     continue
                 parent = gmap.get((ptype, gname))
                 if not parent:
-                    iss.err(sheet, r, f"{'组' if ptype == 'initial' else '摄'}「{gname}」不在 10 表里")
+                    iss.err(sheet, r, f"{'组' if ptype == '声母' else '摄'}「{gname}」不在 10 表里")
                     continue
             out.append(dict(type=ptype, code=code, name_t=name_t,
                             name_s=txt(ws, r, COL["06"]["name_s"]) or "",
@@ -390,7 +390,7 @@ def ensure_dictionary(cur, slug, name_t):
     if row:
         tid = row[0]
     else:
-        cur.execute("INSERT INTO dict_tenant (name, type, note) VALUES (%s, 'org', '') RETURNING id",
+        cur.execute("INSERT INTO dict_tenant (name, type, note) VALUES (%s, '机构', '') RETURNING id",
                     (tenant,))
         tid = cur.fetchone()[0]
     cur.execute("SELECT id FROM dict_brand WHERE tenant_id = %s AND name_t = '潮人语'", (tid,))
@@ -571,11 +571,11 @@ def main(argv):
     books = read_books(sheets["09"], iss)
 
     print(f"读入：{path}")
-    print(f"  01 地域 {len(regions)} · 02/03 声韵 {len(base) - sum(1 for b in base if b['type']=='tone')}"
-          f" · 04 调类 {sum(1 for b in base if b['type']=='tone')} · 05 差异 {len(diffs)}")
-    print(f"  06 声母 {sum(1 for m in mc if m['type']=='initial')}"
-          f" · 07 韵 {sum(1 for m in mc if m['type']=='final')}"
-          f" · 08 调 {sum(1 for m in mc if m['type']=='tone')}"
+    print(f"  01 地域 {len(regions)} · 02/03 声韵 {len(base) - sum(1 for b in base if b['type']=='调类')}"
+          f" · 04 调类 {sum(1 for b in base if b['type']=='调类')} · 05 差异 {len(diffs)}")
+    print(f"  06 声母 {sum(1 for m in mc if m['type']=='声母')}"
+          f" · 07 韵 {sum(1 for m in mc if m['type']=='韵母')}"
+          f" · 08 调 {sum(1 for m in mc if m['type']=='调类')}"
           f" · 09 韵书 {len(books)} · 10 分组 {len(groups)}")
     print()
 

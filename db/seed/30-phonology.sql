@@ -43,7 +43,7 @@ BEGIN;
 -- ---------- 基准集：声母（示例结构，未启用） ----------
 -- 只有拼音字母（= code = roman）与 IPA，没有名称。
 -- INSERT INTO dict_phonology (dictionary_id, region_id, type, code, name_t, name_s, roman, ipa, sort_order)
--- SELECT d.id, NULL, 'initial', v.code, '', '', v.code, v.ipa, v.ord
+-- SELECT d.id, NULL, '声母', v.code, '', '', v.code, v.ipa, v.ord
 -- FROM dict_dictionary d,
 --      (VALUES
 --          ('p',  'p',   10),
@@ -55,18 +55,18 @@ BEGIN;
 --   AND NOT EXISTS (
 --       SELECT 1 FROM dict_phonology p
 --       WHERE p.dictionary_id = d.id AND p.region_id IS NULL
---         AND p.type = 'initial' AND p.code = v.code
+--         AND p.type = '声母' AND p.code = v.code
 --   );
 
 -- ---------- 基准集：韵母（示例结构，未启用） ----------
--- 同上，type 改 'final'，如 aon / ɑ̃、ioq / ioʔ。
+-- 同上，type 改 '韵母'，如 aon / ɑ̃、ioq / ioʔ。
 -- 入声韵的塞尾写在 ipa 里，不写进拼音。
 
 -- ---------- 基准集：调类（示例结构，未启用） ----------
 -- 调号进 code 与 roman（拼音末尾那个数字），调名进 name_t / name_s，
 -- 调值单独进 tone_value——调值与调名是两件事，同调类在各点调值可不同。
 -- INSERT INTO dict_phonology (dictionary_id, region_id, type, code, name_t, name_s, roman, tone_value, sort_order)
--- SELECT d.id, NULL, 'tone', v.code, v.name_t, v.name_s, v.code, v.tone_value, v.ord
+-- SELECT d.id, NULL, '调类', v.code, v.name_t, v.name_s, v.code, v.tone_value, v.ord
 -- FROM dict_dictionary d,
 --      (VALUES
 --          ('1', '陰平', '阴平', '53',  10),
@@ -82,34 +82,34 @@ BEGIN;
 --   AND NOT EXISTS (
 --       SELECT 1 FROM dict_phonology p
 --       WHERE p.dictionary_id = d.id AND p.region_id IS NULL
---         AND p.type = 'tone' AND p.code = v.code
+--         AND p.type = '调类' AND p.code = v.code
 --   );
 
 -- ---------- 方言点差异：改写 ----------
 -- 拼音字母/调号（= code）不动，只换 IPA 或调值。调类改写只填 tone_value，
 -- 不重复抄调名——调名与基准同一项，抄一份就有「基准改名、这里还是旧名」的风险。
 -- INSERT INTO dict_phonology (dictionary_id, region_id, type, code, roman, tone_value, sort_order)
--- SELECT d.id, r.id, 'tone', '3', '3', '33', 30
+-- SELECT d.id, r.id, '调类', '3', '3', '33', 30
 -- FROM dict_dictionary d
 -- JOIN dict_region r ON r.dictionary_id = d.id AND r.region_name_t = '许村'
 -- WHERE d.slug = 'haining'
 --   AND NOT EXISTS (
 --       SELECT 1 FROM dict_phonology p
 --       WHERE p.dictionary_id = d.id AND p.region_id = r.id
---         AND p.type = 'tone' AND p.code = '3'
+--         AND p.type = '调类' AND p.code = '3'
 --   );
 
 -- ---------- 方言点差异：缺席 ----------
 -- 名称与音值必须留空（库里 CHECK 会拦）。
 -- INSERT INTO dict_phonology (dictionary_id, region_id, type, code, is_absent, note)
--- SELECT d.id, r.id, 'tone', '8', true, '本点无阳入'
+-- SELECT d.id, r.id, '调类', '8', true, '本点无阳入'
 -- FROM dict_dictionary d
 -- JOIN dict_region r ON r.dictionary_id = d.id AND r.region_name_t = '许村'
 -- WHERE d.slug = 'haining'
 --   AND NOT EXISTS (
 --       SELECT 1 FROM dict_phonology p
 --       WHERE p.dictionary_id = d.id AND p.region_id = r.id
---         AND p.type = 'tone' AND p.code = '8'
+--         AND p.type = '调类' AND p.code = '8'
 --   );
 
 -- ---------- 拼音怎么拼 ----------

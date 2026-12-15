@@ -12,14 +12,14 @@ BEGIN;
 
 -- 运营主体（租户）。机构或个人都允许，type=individual 用于个人自办辞典。
 INSERT INTO dict_tenant (name, type, note)
-SELECT '海宁市潮百相公益发展协会', 'org', '「潮人语」语保品牌的运营主体'
+SELECT '海宁市潮百相公益发展协会', '机构', '「潮人语」语保品牌的运营主体'
 WHERE NOT EXISTS (
     SELECT 1 FROM dict_tenant WHERE name = '海宁市潮百相公益发展协会'
 );
 
 -- 品牌＝署名，不是站点。个人自办辞典可以不挂品牌（dict_dictionary.brand_id 可空）。
 INSERT INTO dict_brand (tenant_id, name_t, name_s, ownership, owner_note)
-SELECT t.id, '潮人语', '潮人语', 'own', '协会自有品牌'
+SELECT t.id, '潮人语', '潮人语', '自有', '协会自有品牌'
 FROM dict_tenant t
 WHERE t.name = '海宁市潮百相公益发展协会'
   AND NOT EXISTS (SELECT 1 FROM dict_brand b WHERE b.name_t = '潮人语');

@@ -5,35 +5,43 @@
     python db/import_entries.py 条目填报.xlsx --apply      # 真写库
     python db/import_entries.py 条目填报.xlsx --apply --verbose
 
-和三张表的关系（详见 docs/templates/潮人语辞典-条目填报表.xlsx 的填写须知）：
+和五张表的关系（详见 docs/templates/潮人语辞典-条目填报表.xlsx 的填写须知）：
 
     21-条目  → dict_base_character（底层字位，缺则补）+ dict_character
     22-读音  → dict_variant_reading（异读，辞典层面，不分方言点）+ dict_pron（按方言点）+ dict_pron_syllable
     23-释义  → dict_meaning（挂异读下；同字同异读序号挂一份，异读不分方言点）
+    24-文献  → dict_document（参考文献库：文献号唯一，书名等工作语言简体不分繁简）
+    25-引用  → dict_citation（文献引用/脚注，挂 条目 / 读音 / 释义）
 
 设计取舍：
 
 1. **按「字头（繁）+ 同形序号」关联**，不另编条目号。同一部辞典 char_key 唯一，
    字头本身就是最稳的键；编号要靠人维护，抄错一位就把读音挂到别的字上。
+   24-文献 用「文献号」作键，25-引用 靠文献号挂书。
 2. **拼音与 IPA 由声韵调拼**，编纂者只填三个字母。拼法与页面一致：
    roman = 声母.roman + 韵母.roman + 调号，零声母跳过第一段；IPA 末尾挂调值上标。
 3. **能预判的错在写库前拦**。触发器报的是「ck_phonology_absent_scope」这类话，
    编纂者看不懂也不知道改哪一行，所以先按 v_phonology_effective 查一遍
    「这个点有没有这个音」，报到「第几行、哪个点缺哪个音」。
-4. **重导是幂等的**：条目按 (dictionary_id, char_key, homoform_order) 认，
-   异读按 (character_id, serial) 认（辞典层面，不分方言点），读音按 (variant, region, serial) 认。
-   重复导入只更新，不新建。修订只在「条目第一次出现」时写 version_no=1。
+4. **来源类型不手填，按凭据推导**：有文献引用＝文献；读音另有语料＝田野；
+   都没有＝本站首发。人只填凭据（25-引用），标签由这里算。
+5. **重导是幂等的**：条目按 (dictionary_id, char_key, homoform_order) 认，
+   异读按 (character_id, serial) 认（辞典层面，不分方言点），读音按 (variant, region, serial) 认，
+   文献按 (dictionary_id, code) 认，引用按目标整组替换（见下）。重复导入只更新，不新建。
+   修订只在「条目第一次出现」时写 version_no=1。
 
 不做的（这一版）：
 
 - 多字与熟语（跳过异读层，链路不同，等 T13 导入接口）
 - 又音（同一异读下多条读音，本版每个异读只写 serial=1）
 - 例句（dict_sentence，表结构已留，等这一版跑稳再补）
-- 图片、音频、书证指针（dict_citation / dict_pron_corpus），这些靠页面录
+- 图片、音频、语料（dict_pron_corpus）；语料证据在页面录。
+- 25-引用 以表为准：表里出现的对象（同目标），其 dict_citation 整组替换为表里的行
+  （按表内行序排 sort_order）；表里没出现的对象不动。页面另挂在同目标上的引用会被覆盖。
 """
 import os
 import sys
-import json
+import datetime
 
 import psycopg2
 from psycopg2.extras import Json
@@ -46,11 +54,15 @@ DSN = os.environ.get(
 # v1.60 起库里的值域就是简体中文，这几张表只用于校验「填的字认不认识」，不再翻译
 MAP_ORIGIN = {"本字": "本字", "借用字": "借用字"}
 MAP_BORROW = {"假借": "假借", "形声": "形声", "训读": "训读"}
-MAP_SRC = {"文献": "文献", "田野": "田野", "本站首发": "本站首发", "待考": "待考", "": "待考"}
 MAP_VTYPE = {"无": "无", "文读": "文读", "白读": "白读", "旁读": "旁读", "惯读": "惯读", "": "无"}
+LICENSE_TYPES = ("已授权", "公有领域", "未授权", "未知")
+LICENSE_SCOPES = ("全文引用", "仅格式", "仅参考")
+TARGETS = ("条目", "读音", "释义")
+QUOTES = ("直引", "参见", "争鸣")
 SUP = dict(zip("0123456789", "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079"))
 
 SHEET_E, SHEET_P, SHEET_M = "21-条目", "22-读音", "23-释义"
+SHEET_D, SHEET_C = "24-文献", "25-引用"
 FIRST_ROW = 3          # 第 1 行表头、第 2 行填写提示、第 3 行起是数据
 EXAMPLE_MARK = "示例"
 
@@ -85,6 +97,28 @@ def cell(ws, r, c):
     return str(v).strip()
 
 
+def date_cell(ws, r, c):
+    """日期格：Excel 日期 / 字符串都认；认不出的原样返回字符串，交给体检报错。"""
+    v = ws.cell(row=r, column=c).value
+    if v is None:
+        return ""
+    if hasattr(v, "year") and hasattr(v, "month") and hasattr(v, "day"):
+        try:
+            return datetime.date(int(v.year), int(v.month), int(v.day))
+        except Exception:
+            return str(v).strip()
+    s = str(v).strip()
+    if not s:
+        return ""
+    try:
+        parts = s.replace("/", "-").split(" ")[0].split("-")
+        if len(parts) == 3:
+            return datetime.date(int(parts[0]), int(parts[1]), int(parts[2]))
+    except Exception:
+        pass
+    return s
+
+
 def as_int(s, default=None):
     s = (s or "").strip()
     if not s:
@@ -96,20 +130,23 @@ def as_int(s, default=None):
 
 
 class Book:
-    """读进来的三张表，保持行序，便于报「第几行」。"""
+    """读进来的五张表，保持行序，便于报「第几行」。"""
 
     def __init__(self):
-        self.entries = []   # dict
-        self.prons = []
-        self.meanings = []
+        self.entries = []   # 21-条目
+        self.prons = []     # 22-读音
+        self.meanings = []  # 23-释义
+        self.documents = []  # 24-文献
+        self.citations = []  # 25-引用
         self.rep = Report()
 
 
 def read_book(path):
     wb = load_workbook(path, data_only=True)
-    for need in (SHEET_E, SHEET_P, SHEET_M):
-        if need not in wb.sheetnames:
-            raise SystemExit("找不到工作表「%s」——请用 tools/make_entry_template.py 生成的模板" % need)
+    missing = [s for s in (SHEET_E, SHEET_P, SHEET_M, SHEET_D, SHEET_C) if s not in wb.sheetnames]
+    if missing:
+        raise SystemExit("找不到工作表：%s——请用 tools/make_entry_template.py 重新生成的模板"
+                         % "、".join("「%s」" % s for s in missing))
 
     b = Book()
 
@@ -119,7 +156,7 @@ def read_book(path):
         s = cell(ws, r, 2)
         if not t and not s:
             continue
-        if cell(ws, r, 10) == EXAMPLE_MARK:
+        if cell(ws, r, 8) == EXAMPLE_MARK:
             b.rep.skipped += 1
             continue
         b.entries.append(
@@ -130,9 +167,7 @@ def read_book(path):
                 borrow=cell(ws, r, 5),
                 section=cell(ws, r, 6),
                 section_order=as_int(cell(ws, r, 7)),
-                source=cell(ws, r, 8) or "待考",
-                source_note=cell(ws, r, 9),
-                note=cell(ws, r, 10),
+                note=cell(ws, r, 8),
             )
         )
 
@@ -141,7 +176,7 @@ def read_book(path):
         t = cell(ws, r, 1)
         if not t:
             continue
-        if cell(ws, r, 12) == EXAMPLE_MARK:
+        if cell(ws, r, 11) == EXAMPLE_MARK:
             b.rep.skipped += 1
             continue
         b.prons.append(
@@ -156,8 +191,7 @@ def read_book(path):
                 tone=cell(ws, r, 8),
                 sandhi=cell(ws, r, 9),
                 ipa=cell(ws, r, 10),
-                source=cell(ws, r, 11) or "待考",
-                note=cell(ws, r, 12),
+                note=cell(ws, r, 11),
             )
         )
 
@@ -166,7 +200,7 @@ def read_book(path):
         t = cell(ws, r, 1)
         if not t:
             continue
-        if cell(ws, r, 8) == EXAMPLE_MARK:
+        if cell(ws, r, 7) == EXAMPLE_MARK:
             b.rep.skipped += 1
             continue
         b.meanings.append(
@@ -177,8 +211,49 @@ def read_book(path):
                 meaning_serial=as_int(cell(ws, r, 4), 1) or 1,
                 text=cell(ws, r, 5),
                 mclass=cell(ws, r, 6),
-                source=cell(ws, r, 7) or "待考",
-                source_note=cell(ws, r, 8),
+                note=cell(ws, r, 7),
+            )
+        )
+
+    ws = wb[SHEET_D]
+    for r in range(FIRST_ROW, ws.max_row + 1):
+        code = cell(ws, r, 1)
+        title = cell(ws, r, 2)
+        if not code and not title:
+            continue
+        if cell(ws, r, 17) == EXAMPLE_MARK:
+            b.rep.skipped += 1
+            continue
+        b.documents.append(
+            dict(
+                row=r, code=code, title=title,
+                author=cell(ws, r, 3), publisher=cell(ws, r, 4),
+                publish_year=cell(ws, r, 5), edition=cell(ws, r, 6),
+                volume=cell(ws, r, 7), total_pages=cell(ws, r, 8),
+                series=cell(ws, r, 9), language=cell(ws, r, 10),
+                holding_url=cell(ws, r, 11),
+                license_type=cell(ws, r, 12), license_holder=cell(ws, r, 13),
+                license_scope=cell(ws, r, 14), license_expire=date_cell(ws, r, 15),
+                source_url=cell(ws, r, 16), note=cell(ws, r, 17),
+            )
+        )
+
+    ws = wb[SHEET_C]
+    for r in range(FIRST_ROW, ws.max_row + 1):
+        # 一行引用至少要有「挂在」和「字头」
+        if not cell(ws, r, 1) and not cell(ws, r, 2):
+            continue
+        if cell(ws, r, 12) == EXAMPLE_MARK:
+            b.rep.skipped += 1
+            continue
+        b.citations.append(
+            dict(
+                row=r, target=cell(ws, r, 1), t=cell(ws, r, 2),
+                homo=as_int(cell(ws, r, 3), 1) or 1,
+                vserial=cell(ws, r, 4), point=cell(ws, r, 5), mserial=cell(ws, r, 6),
+                doc=cell(ws, r, 7), page_from=cell(ws, r, 8), page_to=cell(ws, r, 9),
+                quote=cell(ws, r, 10) or "直引", excerpt=cell(ws, r, 11),
+                note=cell(ws, r, 12),
             )
         )
     return b
@@ -253,8 +328,95 @@ def build_roman_ipa(effective, rid, p, rep):
     return roman, roman_no_tone, ipa
 
 
+def check_documents(b, rep):
+    doc_codes = set()
+    for d in b.documents:
+        if not d["code"]:
+            rep.err(SHEET_D, d["row"], "文献号空着——引用时靠它指代这本书")
+            continue
+        if d["code"] in doc_codes:
+            rep.err(SHEET_D, d["row"], "文献号「%s」在本页出现了两次" % d["code"])
+        doc_codes.add(d["code"])
+        if not d["title"]:
+            rep.err(SHEET_D, d["row"], "书名空着")
+        if d["license_type"] and d["license_type"] not in LICENSE_TYPES:
+            rep.err(SHEET_D, d["row"], "授权类型「%s」不认识，只能填 已授权 / 公有领域 / 未授权 / 未知" % d["license_type"])
+        if d["license_scope"] and d["license_scope"] not in LICENSE_SCOPES:
+            rep.err(SHEET_D, d["row"], "引用范围「%s」不认识，只能填 全文引用 / 仅格式 / 仅参考" % d["license_scope"])
+        for label, raw in (("出版年", d["publish_year"]), ("总页数", d["total_pages"])):
+            if raw and as_int(raw) is None:
+                rep.err(SHEET_D, d["row"], "%s「%s」不是数字" % (label, raw))
+        if isinstance(d["license_expire"], str) and d["license_expire"]:
+            rep.err(SHEET_D, d["row"], "授权到期「%s」不是日期，写成 2030-12-31 这种（或留空）" % d["license_expire"])
+    return doc_codes
+
+
+def check_citations(b, rep, regions, entry_keys, good_reading_keys, meaning_keys, doc_codes):
+    for c in b.citations:
+        tgt = c["target"]
+        t = c["t"]
+        homo = c["homo"]
+        if tgt not in TARGETS:
+            rep.err(SHEET_C, c["row"], "「挂在」填「%s」不认识，只能填 条目 / 读音 / 释义" % tgt)
+            continue
+        if not t:
+            rep.err(SHEET_C, c["row"], "字头空着")
+            continue
+        if (t, homo) not in entry_keys:
+            rep.err(SHEET_C, c["row"], "字头「%s」（同形序号 %d）没在 21-条目 里出现" % (t, homo))
+            continue
+        if not c["doc"]:
+            rep.err(SHEET_C, c["row"], "文献号空着——25-引用 每一行都要指向 24-文献 里的一本书")
+        elif c["doc"] not in doc_codes:
+            rep.err(SHEET_C, c["row"], "文献号「%s」不在 24-文献 里（先在那页登记这本书）" % c["doc"])
+        if c["quote"] not in QUOTES:
+            rep.err(SHEET_C, c["row"], "引用方式「%s」不认识，只能填 直引 / 参见 / 争鸣" % c["quote"])
+
+        pf = as_int(c["page_from"])
+        pt = as_int(c["page_to"])
+        if c["page_from"] and (pf is None or pf <= 0):
+            rep.err(SHEET_C, c["row"], "起页「%s」不是正整数" % c["page_from"])
+        if c["page_to"] and (pt is None or pt <= 0):
+            rep.err(SHEET_C, c["row"], "止页「%s」不是正整数" % c["page_to"])
+        if pf and pt and pf > pt:
+            rep.err(SHEET_C, c["row"], "起页 %d 大于止页 %d" % (pf, pt))
+        c["page_from_n"], c["page_to_n"] = pf, pt
+
+        vs = as_int(c["vserial"], 1)
+        ms = as_int(c["mserial"], 1)
+        if c["vserial"] and vs is None:
+            rep.err(SHEET_C, c["row"], "异读序号「%s」不是整数" % c["vserial"])
+        if c["mserial"] and ms is None:
+            rep.err(SHEET_C, c["row"], "义项序号「%s」不是整数" % c["mserial"])
+        c["vs_n"], c["ms_n"] = vs or 1, ms or 1
+
+        if tgt == "条目":
+            if c["vserial"] or c["point"] or c["mserial"]:
+                rep.err(SHEET_C, c["row"], "挂在「条目」时，异读序号 / 方言点 / 义项序号 留空")
+        elif tgt == "读音":
+            if c["mserial"]:
+                rep.err(SHEET_C, c["row"], "挂在「读音」时，义项序号 留空")
+            if not c["point"]:
+                rep.err(SHEET_C, c["row"], "挂在「读音」时必须填方言点")
+            elif c["point"] not in regions:
+                rep.err(SHEET_C, c["row"], "方言点「%s」不在库里" % c["point"])
+            elif (t, homo, c["point"], c["vs_n"]) not in good_reading_keys:
+                rep.err(SHEET_C, c["row"], "22-读音 里没有「%s」%s（异读序号 %d）这条读音"
+                        % (t, c["point"], c["vs_n"]))
+        elif tgt == "释义":
+            if c["point"]:
+                rep.err(SHEET_C, c["row"], "挂在「释义」时，方言点 留空")
+            if not c["mserial"]:
+                rep.err(SHEET_C, c["row"], "挂在「释义」时必须填义项序号")
+            elif (t, homo, c["vs_n"], c["ms_n"]) not in meaning_keys:
+                rep.err(SHEET_C, c["row"], "23-释义 里没有「%s」异读序号 %d、义项序号 %d 这条释义"
+                        % (t, c["vs_n"], c["ms_n"]))
+
+
 def check(b, cur, did, regions, effective):
     rep = b.rep
+    doc_codes = check_documents(b, rep)
+
     seen = set()
     for e in b.entries:
         if not e["t"]:
@@ -268,12 +430,11 @@ def check(b, cur, did, regions, effective):
             rep.err(SHEET_E, e["row"], "用字性质「%s」不认识，只能填 本字 / 借用字" % e["origin"])
         if e["origin"] == "借用字" and e["borrow"] not in MAP_BORROW:
             rep.err(SHEET_E, e["row"], "借用字必须填借用方式（假借 / 形声 / 训读）")
-        if e["source"] not in MAP_SRC:
-            rep.err(SHEET_E, e["row"], "来源类型「%s」不认识，只能填 文献 / 田野 / 本站首发 / 待考" % e["source"])
 
     entry_keys = set((e["t"], e["homo"]) for e in b.entries)
     reading_keys = set()
-    good_reading = set()   # 只有声韵调都查得到的才算「有读音」，否则释义挂不上去
+    good_reading_keys = set()   # 声韵调都查得到、能落库的读音行
+    good_reading = set()        # 有至少一条可用读音的条目
     for p in b.prons:
         if (p["t"], p["homo"]) not in entry_keys:
             rep.err(SHEET_P, p["row"], "字头「%s」（同形序号 %d）没在 21-条目 里出现" % (p["t"], p["homo"]))
@@ -292,12 +453,14 @@ def check(b, cur, did, regions, effective):
         if p["final"] and p["tone"]:
             if build_roman_ipa(effective, regions[p["point"]], p, rep):
                 good_reading.add((p["t"], p["homo"]))
+                good_reading_keys.add((p["t"], p["homo"], p["point"], p["serial"]))
         k = (p["t"], p["homo"], p["point"], p["serial"])
         if k in reading_keys:
             rep.err(SHEET_P, p["row"], "同一个字、同一个点、异读序号 %d 出现了两次" % p["serial"])
         reading_keys.add(k)
 
     has_reading = good_reading
+    meaning_keys = set()
     for m in b.meanings:
         if (m["t"], m["homo"]) not in entry_keys:
             rep.err(SHEET_M, m["row"], "字头「%s」（同形序号 %d）没在 21-条目 里出现" % (m["t"], m["homo"]))
@@ -305,12 +468,13 @@ def check(b, cur, did, regions, effective):
             rep.err(SHEET_M, m["row"], "释义空着")
         if (m["t"], m["homo"]) not in has_reading:
             rep.err(SHEET_M, m["row"], "「%s」一条读音都没有，释义在页面上无处可挂" % m["t"])
-        if m["source"] not in MAP_SRC:
-            rep.err(SHEET_M, m["row"], "来源类型「%s」不认识" % m["source"])
+        meaning_keys.add((m["t"], m["homo"], m["serial"], m["meaning_serial"]))
 
     for e in b.entries:
         if (e["t"], e["homo"]) not in has_reading:
             rep.warn(SHEET_E, e["row"], "「%s」没有读音，导入后页面只有字头" % e["t"])
+
+    check_citations(b, rep, regions, entry_keys, good_reading_keys, meaning_keys, doc_codes)
     return len([x for x in rep.items if x[0] == "错误"])
 
 
@@ -329,7 +493,42 @@ def ensure_user(cur):
 
 def apply(b, cur, did, regions, effective, verbose=False):
     uid = ensure_user(cur)
-    stat = dict(base=0, char=0, vr=0, pron=0, syl=0, mean=0, rev=0)
+    stat = dict(doc=0, cite=0, base=0, char=0, vr=0, pron=0, syl=0, mean=0, rev=0)
+
+    # 0) 24-文献：按 (dictionary_id, code) upsert
+    doc_ids = {}
+    for d in b.documents:
+        cur.execute(
+            """insert into dict_document
+                 (dictionary_id, code, title, author, publisher, publish_year, edition, volume,
+                  total_pages, series, holding_url, language, note,
+                  license_type, license_holder, license_scope, license_expire, source_url, created_by)
+               values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+               on conflict (dictionary_id, code) do update set
+                 title = excluded.title, author = excluded.author,
+                 publisher = excluded.publisher, publish_year = excluded.publish_year,
+                 edition = excluded.edition, volume = excluded.volume,
+                 total_pages = excluded.total_pages, series = excluded.series,
+                 holding_url = excluded.holding_url, language = excluded.language,
+                 note = excluded.note, license_type = excluded.license_type,
+                 license_holder = excluded.license_holder, license_scope = excluded.license_scope,
+                 license_expire = excluded.license_expire, source_url = excluded.source_url
+               returning id""",
+            (did, d["code"], d["title"], d["author"] or None, d["publisher"] or None,
+             as_int(d["publish_year"]), d["edition"] or None, d["volume"] or None,
+             as_int(d["total_pages"]), d["series"] or None, d["holding_url"] or None,
+             d["language"] or None, d["note"] or None,
+             d["license_type"] or "未知", d["license_holder"] or None,
+             d["license_scope"] or "仅参考",
+             d["license_expire"] if isinstance(d["license_expire"], datetime.date) else None,
+             d["source_url"] or None, uid),
+        )
+        doc_ids[d["code"]] = cur.fetchone()[0]
+        stat["doc"] += 1
+
+    entry_ids = {}     # (字头, 同形) -> character.id
+    pron_ids = {}      # (字头, 同形, 方言点, 异读序号) -> pron.id
+    meaning_ids = {}   # (字头, 同形, 异读序号, 义项序号) -> meaning.id
 
     for e in b.entries:
         # 1) 底层字位（全平台一份，按 繁+简 认）
@@ -376,6 +575,7 @@ def apply(b, cur, did, regions, effective, verbose=False):
             )
             char_id = cur.fetchone()[0]
             stat["char"] += 1
+        entry_ids[(e["t"], e["homo"])] = char_id
 
         # 3) 读音：异读 → 读音 → 音节
         for p in [x for x in b.prons if (x["t"], x["homo"]) == (e["t"], e["homo"])]:
@@ -393,11 +593,11 @@ def apply(b, cur, did, regions, effective, verbose=False):
                 """insert into dict_variant_reading
                      (dictionary_id, character_id, variant_reading_serial, variant_reading_type,
                       note_t, note_s, source_type, created_by)
-                   values (%s,%s,%s,%s,%s,%s,%s,%s)
+                   values (%s,%s,%s,%s,%s,%s,'本站首发',%s)
                    on conflict (character_id, variant_reading_serial)
                    do update set variant_reading_type = excluded.variant_reading_type
                    returning id""",
-                (did, char_id, p["serial"], vtype, note, note, MAP_SRC[p["source"]], uid),
+                (did, char_id, p["serial"], vtype, note, note, uid),
             )
             vr_id = cur.fetchone()[0]
             stat["vr"] += 1
@@ -406,14 +606,15 @@ def apply(b, cur, did, regions, effective, verbose=False):
                 """insert into dict_pron
                      (dictionary_id, variant_reading_id, region_id, pron_serial,
                       roman_complete, ipa, source_type, created_by)
-                   values (%s,%s,%s,1,%s,%s,%s,%s)
+                   values (%s,%s,%s,1,%s,%s,'本站首发',%s)
                    on conflict (variant_reading_id, region_id, pron_serial)
                    do update set roman_complete = excluded.roman_complete,
                                  ipa            = excluded.ipa
                    returning id""",
-                (did, vr_id, rid, roman, ipa, MAP_SRC[p["source"]], uid),
+                (did, vr_id, rid, roman, ipa, uid),
             )
             pron_id = cur.fetchone()[0]
+            pron_ids[(e["t"], e["homo"], p["point"], p["serial"])] = pron_id
             stat["pron"] += 1
 
             ini = ph_lookup(effective, rid, "声母", p["initial"]) if p["initial"] else None
@@ -452,14 +653,17 @@ def apply(b, cur, did, regions, effective, verbose=False):
                     """insert into dict_meaning
                          (dictionary_id, variant_reading_id, meaning_serial, meaning_class,
                           meaning_main_t, meaning_main_s, source_type, source_note, created_by)
-                       values (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                       values (%s,%s,%s,%s,%s,%s,'本站首发',%s,%s)
                        on conflict (variant_reading_id, meaning_serial) do update set
                          meaning_class = excluded.meaning_class,
                          meaning_main_t = excluded.meaning_main_t,
-                         meaning_main_s = excluded.meaning_main_s""",
+                         meaning_main_s = excluded.meaning_main_s,
+                         source_note = excluded.source_note
+                       returning id""",
                     (did, vr_id, m["meaning_serial"], m["mclass"] or None,
-                     m["text"], m["text"], MAP_SRC[m["source"]], m["source_note"] or None, uid),
+                     m["text"], m["text"], m["note"] or None, uid),
                 )
+                meaning_ids[(e["t"], e["homo"], m["serial"], m["meaning_serial"])] = cur.fetchone()[0]
                 stat["mean"] += 1
 
         # 5) 首版修订（只在没有版本时写）
@@ -493,6 +697,50 @@ def apply(b, cur, did, regions, effective, verbose=False):
             )
             stat["rev"] += 1
 
+    # 6) 25-引用：按目标整组替换（表里出现的对象才动）
+    grouped = {}
+    for c in b.citations:
+        if c["target"] == "条目":
+            tid = entry_ids.get((c["t"], c["homo"]))
+        elif c["target"] == "读音":
+            tid = pron_ids.get((c["t"], c["homo"], c["point"], c["vs_n"]))
+        else:
+            tid = meaning_ids.get((c["t"], c["homo"], c["vs_n"], c["ms_n"]))
+        if not tid:
+            continue
+        grouped.setdefault((c["target"], tid), []).append(c)
+
+    for (ttype, tid), rows in grouped.items():
+        cur.execute(
+            "delete from dict_citation where dictionary_id = %s and target_type = %s and target_id = %s",
+            (did, ttype, tid),
+        )
+        for i, c in enumerate(rows):
+            cur.execute(
+                """insert into dict_citation
+                     (dictionary_id, document_id, target_type, target_id, page_from, page_to,
+                      quote_type, excerpt, note, sort_order, created_by)
+                   values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                (did, doc_ids[c["doc"]], ttype, tid, c["page_from_n"], c["page_to_n"],
+                 c["quote"], c["excerpt"] or None, c["note"] or None, i, uid),
+            )
+            stat["cite"] += 1
+
+    # 7) 来源类型按凭据推导：有引用＝文献；读音有语料＝田野；都没有＝本站首发
+    for pron_id in set(pron_ids.values()):
+        cur.execute(
+            """select (select count(*) from dict_citation where target_type='读音' and target_id=%s),
+                      (select count(*) from dict_pron_corpus where pron_id=%s)""",
+            (pron_id, pron_id),
+        )
+        nc, np = cur.fetchone()
+        cur.execute("update dict_pron set source_type=%s where id=%s",
+                    ("文献" if nc else ("田野" if np else "本站首发"), pron_id))
+    for mid in set(meaning_ids.values()):
+        cur.execute("select count(*) from dict_citation where target_type='释义' and target_id=%s", (mid,))
+        cur.execute("update dict_meaning set source_type=%s where id=%s",
+                    ("文献" if cur.fetchone()[0] else "本站首发", mid))
+
     return stat
 
 
@@ -506,8 +754,8 @@ def main():
     path = args[0]
     print("读入：%s" % path)
     b = read_book(path)
-    print("  21 条目 %d · 22 读音 %d · 23 释义 %d%s"
-          % (len(b.entries), len(b.prons), len(b.meanings),
+    print("  21 条目 %d · 22 读音 %d · 23 释义 %d · 24 文献 %d · 25 引用 %d%s"
+          % (len(b.entries), len(b.prons), len(b.meanings), len(b.documents), len(b.citations),
              "（跳过示例行 %d）" % b.rep.skipped if b.rep.skipped else ""))
     print()
 
@@ -538,6 +786,8 @@ def main():
         return 1
     conn.commit()
     print("\n已写库：")
+    print("  文献     写入 %(doc)d" % stat)
+    print("  引用     写入 %(cite)d" % stat)
     print("  底层字位 新增 %(base)d" % stat)
     print("  条目     新增 %(char)d" % stat)
     print("  异读     写入 %(vr)d" % stat)

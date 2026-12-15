@@ -129,7 +129,7 @@ depth 用例立刻失败，恢复后转绿。绿勾不证明什么，红叉才�
 docs/templates/潮人语辞典-条目填报表.xlsx     # 模板，第一张 sheet 是填写须知
 ```
 
-另有一份**按库结构生成的试填表**，字段名、枚举值、中文注释全部来自 `db/schema.sql`。它是**结构评审用的试填表**（边填边挑 schema 的毛病，维护者自用），**不是编纂者的批量填报通道**——英文列名、要手工维护各表行号与参考 id 的填法不可能拿来批量录入。批量填报只走上面那份 21/22/23 三表模板与 `import_entries.py`：
+另有一份**按库结构生成的试填表**，字段名、枚举值、中文注释全部来自 `db/schema.sql`。它是**结构评审用的试填表**（边填边挑 schema 的毛病，维护者自用），**不是编纂者的批量填报通道**——英文列名、要手工维护各表行号与参考 id 的填法不可能拿来批量录入。批量填报只走上面那份 21–25 五表模板与 `import_entries.py`：
 
 ```
 tools/make_template_from_schema.py                        # 生成器，schema 改了重跑，不要手改 xlsx
@@ -160,13 +160,15 @@ python db/import_entries_schema.py 按库结构填报表.xlsx --apply   # 真写
 - 生成列 `roman_no_tone`、触发器算的 `unicode_codepoint`、`created_at/updated_at/created_by` 不写
 - 条目字头就是 `char_key` / `char_key_s`（v1.62 起不再有 `standard_character_*` 列）：`char_key = dict_char_key(t2hn(字头))`，NFKC 折平 → 半角标点归全角（`，；：？！（）～`）→ 去空白 → 小写；`char_key_s` 再由 `hn2s` 转简后走同一函数。库里有 CHECK 要求两者已是归一形，填表的 `char_key` 必须填归一形（导入器体检会直接给出应填的值）
 
-三张表靠「字头（繁）+ 同形序号」互相关联：
+五张表（21/22/23 靠「字头（繁）+ 同形序号」对齐；24-文献 用「文献号」；25-引用 指向前面几张表）：
 
 | 表 | 落到哪 |
 | --- | --- |
 | 21-条目 | `dict_base_character`（缺则补）+ `dict_character` |
 | 22-读音 | `dict_variant_reading` + `dict_pron` + `dict_pron_syllable` |
 | 23-释义 | `dict_meaning`（挂异读下；同字同异读序号的所有点各挂一份） |
+| 24-文献 | `dict_document`（参考文献库：`code` 文献号唯一；书名等用工作语言简体，单列不分繁简） |
+| 25-引用 | `dict_citation`（脚注：挂 条目 / 读音 / 释义 + 文献号 + 页码 + 引用方式 + 原文摘录） |
 
 ```bash
 python db/import_entries.py 填报.xlsx           # 体检
@@ -177,7 +179,11 @@ python db/import_entries.py 填报.xlsx --apply   # 真写
 
 重导幂等：条目按 `(dictionary_id, char_key, homoform_order)`、异读按 `(字, 序号)`（辞典层面，不分方言点）、读音按 `(异读, 点, 序号)` 认，重复导入只更新不新建；修订只在条目第一次出现时写 `version_no=1`。
 
-这一版只做**单字**：多字与熟语跳过异读层，又音、例句、书证指针还没接。导入的 `created_by` 统一挂非登录账号 `_import`（v1.51 的历史数据口径）。
+`source_type`（来源类型）不手填，由导入器按凭据推导：有文献引用＝`文献`；读音另有语料（`dict_pron_corpus`）＝`田野`；都没有＝`本站首发`。`dict_meaning.source_note` 落 23-释义 的「备注」列。
+
+25-引用 以表为准：表里出现的对象（同 `target_type + target_id`），其 `dict_citation` 整组替换为表里的行，表内行序即 `sort_order`；表里没出现的对象不动。同一对象可挂多行（多部文献、不同页码），页面按行序标 `[1][2]`。
+
+这一版只做**单字**：多字与熟语跳过异读层，又音、例句、语料证据（`dict_pron_corpus`）还没接。导入的 `created_by` 统一挂非登录账号 `_import`（v1.51 的历史数据口径）。
 
 ## 几个容易踩的点
 

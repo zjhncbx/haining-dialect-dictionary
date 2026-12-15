@@ -416,7 +416,8 @@
   "dict_document": [
    "dict_document_pkey",
    "idx_document_license",
-   "idx_document_title_trgm"
+   "idx_document_title_trgm",
+   "uq_document_code"
   ],
   "dict_draft": [
    "dict_draft_pkey",
@@ -778,8 +779,7 @@
    "page_from",
    "page_to",
    "quote_type",
-   "excerpt_t",
-   "excerpt_s",
+   "excerpt",
    "note",
    "sort_order",
    "created_at",
@@ -917,8 +917,8 @@
   "dict_document": [
    "id",
    "dictionary_id",
-   "title_t",
-   "title_s",
+   "code",
+   "title",
    "author",
    "publisher",
    "publish_year",

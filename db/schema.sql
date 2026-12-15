@@ -1763,8 +1763,8 @@ CREATE INDEX idx_report_open ON dict_report (status, created_at) WHERE status = 
 CREATE TABLE dict_document (
     id              bigserial PRIMARY KEY,
     dictionary_id   bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
-    title_t         text    NOT NULL,
-    title_s         text    NOT NULL DEFAULT '',
+    code            text    NOT NULL,       -- 文献号：引用、填表时用的短名，同一辞典内唯一
+    title           text    NOT NULL,       -- 书名：工作语言（简体），不分繁简两份
     author          text,
     publisher       text,
     publish_year    int,
@@ -1791,11 +1791,14 @@ CREATE TABLE dict_document (
     created_by      bigint  REFERENCES dict_user(id)
 );
 COMMENT ON TABLE  dict_document IS '文献库。授权五字段必填，决定引用能展示到哪一级（L1/L2/L3）';
-COMMENT ON COLUMN dict_document.license_type IS '已授权 / 公有领域 / 未授权 / 不明';
-COMMENT ON COLUMN dict_document.license_scope IS 'full_quote 全文可引（可到 L2/L3）/ format_only 仅可引格式引文 / reference_only 仅内部参校（L1）';
+COMMENT ON COLUMN dict_document.code IS '文献号：引用与填表时指代这本书的短名（如 haining-fangyanzhi-2006），同一辞典内唯一。不是书名、不是 ISBN；同一书另一版次另起一个号';
+COMMENT ON COLUMN dict_document.title IS '书名。用工作语言（简体）单列著录，不再分繁简两份；原书名为繁体也统一转简体';
+COMMENT ON COLUMN dict_document.license_type IS '已授权 / 公有领域 / 未授权 / 未知';
+COMMENT ON COLUMN dict_document.license_scope IS '全文引用（可到 L2/L3）/ 仅格式（仅可引格式引文）/ 仅参考（仅内部参校，L1）';
 COMMENT ON COLUMN dict_document.license_expire IS '到期后引用自动降级为 L1。为空表示长期有效';
 
-CREATE INDEX idx_document_title_trgm ON dict_document USING gin (title_t gin_trgm_ops);
+CREATE UNIQUE INDEX uq_document_code ON dict_document (dictionary_id, code);
+CREATE INDEX idx_document_title_trgm ON dict_document USING gin (title gin_trgm_ops);
 CREATE INDEX idx_document_license ON dict_document (dictionary_id, license_scope, license_expire);
 
 
@@ -1815,16 +1818,16 @@ CREATE TABLE dict_citation (
     page_to        int,
     quote_type     text    NOT NULL DEFAULT '直引'
                    CHECK (quote_type IN ('直引', '参见', '争鸣')),
-    excerpt_t      text,
-    excerpt_s      text,
+    excerpt        text,                    -- 原文摘录：工作语言（简体）单列
     note           text,
     sort_order     int     NOT NULL DEFAULT 0,
     created_at     timestamptz NOT NULL DEFAULT now(),
     created_by     bigint  REFERENCES dict_user(id)
 );
 COMMENT ON TABLE  dict_citation IS '文献引用。target_type 区分引用落在哪一类对象上；**读音（pron）也在这张表**——读音的书证按页定位。语料不出处在这里（见 dict_pron_corpus），两者可以同时存在。「同一事实引两部文献、页码不同」就插两行，按 sort_order 排列。图片附件见 dict_source_attachment';
-COMMENT ON COLUMN dict_citation.note IS '编辑者文字注释：引这条书证时想说的内部备注——版本取舍、疑误、田野背景。与 excerpt_t/excerpt_s 不同：excerpt 是原文摘录，note 是编辑者自己的话。**内部可见**：公开页是否显示跟随该引用的授权级别（L1/L2/L3）';
-COMMENT ON COLUMN dict_citation.quote_type IS 'direct 直接引用 / cross_reference 参校 / disputed 存疑待证（6.4.3）';
+COMMENT ON COLUMN dict_citation.excerpt IS '原文摘录：从书上抄下的一句原文（工作语言简体，单列不分繁简）。与 note 分工：excerpt 是书上原话，note 是编辑者自己的话';
+COMMENT ON COLUMN dict_citation.note IS '编辑者文字注释：引这条书证时想说的内部备注——版本取舍、疑误、田野背景。与 excerpt 不同：excerpt 是原文摘录，note 是编辑者自己的话。**内部可见**：公开页是否显示跟随该引用的授权级别（L1/L2/L3）';
+COMMENT ON COLUMN dict_citation.quote_type IS '直引 直接引用 / 参见 参校 / 争鸣 存疑待证（6.4.3）';
 
 CREATE INDEX idx_citation_target   ON dict_citation (target_type, target_id);
 CREATE INDEX idx_citation_document ON dict_citation (document_id);

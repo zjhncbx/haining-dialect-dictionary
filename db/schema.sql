@@ -61,16 +61,16 @@
 --   B. 调类外键的落点从 dict_pron 改到 dict_pron_syllable。
 --      多字条目一个读音有多个调，dict_pron 单列存不下；单字是 seq=1 特例。
 --      若仍在 dict_pron 存 tone_id，多字要么留空要么只存首字调，都是错的。
---   C. 中古音收进底座 dict_base_character，不再有辞典级 dict_char_mc。
+--   C. 中古音收进底层字位 dict_base_character，不再有辞典级 dict_char_mc。
 --      中古音是字的客观属性，与繁简体、异体、古字一样全平台一份；
 --      每部辞典各自重录就是 v1.48 要消灭的「每个字典重新搞一遍」。
 --      一个字位只记一条中古音：
 --        · 韵书里的「一字多切」（《廣韵》「長」直良切 又 知丈切）不是「一字多音」：
---          中古音不同即分条（§7.5.1 判据②）——底座里另起一行。
+--          中古音不同即分条（§7.5.1 判据②）——底层字位里另起一行。
 --          方言里同一切语下的另一种念法是又音，不另立条目，记 dict_pron.pron_serial。
 --        · 异书互见（《廣韵》七岡切 /《集韵》千岡切）是同一个音的不同著录，
 --          编纂实际是「有《廣韵》就只写《廣韵》，没有再看别的书」，只采信一部。
---      辞典条目通过 base_character_id 引用底座行，本字全引用、借用只取字形。
+--      辞典条目通过 base_character_id 引用底层字位行，本字全引用、借用只取字形。
 --   D. 中古音栏写「无」的，是一条查证结论，不是「字晚起」。
 --      编纂实际写法只有一个字：无。它表示「韵书里查不到、也没有古字或
 --      异体字可以取音」——哪怕只在《洪武正韵》里找到依据，就不会写「无」。
@@ -507,7 +507,7 @@ CREATE TABLE dict_rhyme_book (
 COMMENT ON TABLE  dict_mc_phonology IS '中古音系基准：声母 / 韵母 / 调类三类，**全平台共用一套**，没有 dictionary_id。单字的中古音通过 dict_base_character 的三个外键引到这里，检索按这里的 code 走（§6.3.11）';
 COMMENT ON COLUMN dict_mc_phonology.code IS '稳定编号，不随名称改动。检索与跨辞典对齐都认这一列；name_t 只用于显示';
 COMMENT ON COLUMN dict_mc_phonology.parent_code IS '分组代号，指向 dict_mc_group：声母填組（ini_bang…），韵母填攝（fin_tong…），**调类留空**（四声之下不再分组）。存代号不存名字——名字要繁简双份，写在 40 行上会重复且必然抄岔';
-COMMENT ON COLUMN dict_mc_phonology.id IS '自增主键。底座字位的 mc_initial_id / mc_final_id / mc_tone_id 引用的就是它';
+COMMENT ON COLUMN dict_mc_phonology.id IS '自增主键。底层字位的 mc_initial_id / mc_final_id / mc_tone_id 引用的就是它';
 COMMENT ON COLUMN dict_mc_phonology.type IS 'initial 声母 / final 韵母 / tone 调类。与 code 一起构成唯一键（UNIQUE(type, code)），同名也只在同类内唯一';
 COMMENT ON COLUMN dict_mc_phonology.name_t IS '繁体名：幫 / 東 / 平。name_s 为简体。检索与引用认 code，名称只用于显示';
 COMMENT ON COLUMN dict_mc_phonology.name_s IS '简体名：帮 / 东 / 平，与 name_t 一一对应';
@@ -797,15 +797,15 @@ $$ LANGUAGE sql IMMUTABLE;
 COMMENT ON FUNCTION dict_char_key(text) IS '归一键的规范化（v1.62）：NFKC 折平全半角 → 半角标点归全角（, ; : ? ! ( ) ~）→ 去空白 → 英文小写。**保留标点且统一全角**：熟语里的逗号是内容。宽度差异不算差异，内容差异交给 dict_character_alias。真正的字头归一（t2hn）与简体归一（hn2s）在应用层用潮人语专用 OpenCC 方案做（zjhncbx/opencc-haining-wu-traditional）';
 
 -- ---------------------------------------------------------------------
--- 5.8 底座字位档案（v1.48：跨辞典共享，全平台一份，无 dictionary_id）
+-- 5.8 底层字位档案（v1.48：跨辞典共享，全平台一份，无 dictionary_id）
 --   一个字位的客观信息只存这里，每部辞典引用而不重录：
 --     繁体正字 / 简体规范字 / Unicode / 字表栏目与序号 / 中古音 /
 --     异体字 / 古字 / 普通话参考读音与释义。
 --   **一行 = 一个字位**：繁体正字、简体规范字、中古音、异体字、古字
 --   任一不同即另起一行——这就是 §7.5.1 的分条判据本身。
---   借用字不进底座：它记的是所借之字的音，本质是辞典自创的同形字，
+--   借用字不进底层字位：它记的是所借之字的音，本质是辞典自创的同形字，
 --   辞典条目 char_origin_type=borrowed 只取字形。
---   底座没有的字可申请添加：status=pending，平台级人员审核 approved/rejected。
+--   底层字位没有的字可申请添加：status=pending，平台级人员审核 approved/rejected。
 --   不挂 dictionary_id、不挂 character_id：它是字的档案，不是某部辞典的条目。
 -- ---------------------------------------------------------------------
 CREATE TABLE dict_base_character (
@@ -862,7 +862,7 @@ CREATE TABLE dict_base_character (
     CONSTRAINT ck_base_variant_pair CHECK (cardinality(variant_t) = cardinality(variant_s)),
     CONSTRAINT ck_base_ancient_pair CHECK (cardinality(ancient_t) = cardinality(ancient_s))
 );
-COMMENT ON TABLE dict_base_character IS '单字底座字位档案，v1.48：全平台一份、无 dictionary_id。一行一个字位，客观字段（繁简体、Unicode、字表归属、中古音、异体、古字、普通话参考）在此唯一维护；辞典条目 base_character_id 引用，本字全引用、借用只取字形。分条判据＝一行身份：繁体正字/简体规范字/中古音/异体字/古字任一不同即另起一行（§7.5.1）。借用字不进底座。status 管申请添加（待审/已通过/已驳回），平台级人员审核';
+COMMENT ON TABLE dict_base_character IS '单字底层字位档案，v1.48：全平台一份、无 dictionary_id。一行一个字位，客观字段（繁简体、Unicode、字表归属、中古音、异体、古字、普通话参考）在此唯一维护；辞典条目 base_character_id 引用，本字全引用、借用只取字形。分条判据＝一行身份：繁体正字/简体规范字/中古音/异体字/古字任一不同即另起一行（§7.5.1）。借用字不进底层字位。status 管申请添加（待审/已通过/已驳回），平台级人员审核';
 COMMENT ON COLUMN dict_base_character.id IS '自增主键。跨表引用只认它，不用字面或业务键';
 COMMENT ON COLUMN dict_base_character.char_t IS '繁体正字，字位的身份主体：字典与韵书都按繁体著录，简体由 hn2s 算出。繁体本位，不随页面繁简切换';
 COMMENT ON COLUMN dict_base_character.char_s IS '简体规范字，由 char_t 经 OpenCC hn2s 自动转换，不手填。与 char_t 一起构成字位身份';
@@ -887,7 +887,7 @@ COMMENT ON COLUMN dict_base_character.variant_t IS '异体字清单（繁体）�
 COMMENT ON COLUMN dict_base_character.variant_s IS '异体字清单（简体），与 variant_t 下标一一对应（ck_base_variant_pair），由 hn2s 转换';
 COMMENT ON COLUMN dict_base_character.ancient_t IS '古字清单（繁体）：已废不用、只见于古籍的写法。与异体字分开——异体是可互换的当代写法';
 COMMENT ON COLUMN dict_base_character.ancient_s IS '古字清单（简体），与 ancient_t 下标一一对应（ck_base_ancient_pair）';
-COMMENT ON COLUMN dict_base_character.putonghua_pron IS '普通话读音（带调号规范拼音，wèi；不用 wei4）。底座一份、多部辞典共用，条目层 putonghua_pron 同义';
+COMMENT ON COLUMN dict_base_character.putonghua_pron IS '普通话读音（带调号规范拼音，wèi；不用 wei4）。底层字位一份、多部辞典共用，条目层 putonghua_pron 同义';
 COMMENT ON COLUMN dict_base_character.putonghua_meaning IS '普通话释义（简体），编辑校对参考，不上公开页。公开页释义一律取 dict_meaning。普通话是现代标准语、规范书写就是简体，不设繁体列；只此一列、无 _t/_s 之分';
 COMMENT ON COLUMN dict_base_character.status IS '待审 新申请待审 / 已通过 辞典可引用 / 已驳回。只管这个字位能不能用，不管条目内容对不对';
 COMMENT ON COLUMN dict_base_character.proposed_by IS '申请添加这个字位的人（dict_user.id）';
@@ -908,13 +908,13 @@ CREATE INDEX idx_base_final   ON dict_base_character (mc_final_id, mc_tone_id);
 CREATE INDEX idx_base_book    ON dict_base_character (rhyme_book_id);
 CREATE INDEX idx_base_text_trgm ON dict_base_character USING gin (mc_text gin_trgm_ops);
 
--- Unicode 码位由 char_t 自动算（多字不进底座，故无 NULL 情形）
+-- Unicode 码位由 char_t 自动算（多字不进底层字位，故无 NULL 情形）
 CREATE OR REPLACE FUNCTION trg_base_unicode() RETURNS trigger AS $$
 BEGIN
     NEW.unicode_codepoint := 'U+' || upper(to_hex(ascii(NEW.char_t)));
     RETURN NEW;
 END $$ LANGUAGE plpgsql;
-COMMENT ON FUNCTION trg_base_unicode() IS '从 char_t 自动算底座字位 Unicode 码位（U+5582），不信任调用方传值';
+COMMENT ON FUNCTION trg_base_unicode() IS '从 char_t 自动算底层字位 Unicode 码位（U+5582），不信任调用方传值';
 CREATE TRIGGER trg_base_unicode
     BEFORE INSERT OR UPDATE ON dict_base_character
     FOR EACH ROW EXECUTE FUNCTION trg_base_unicode();
@@ -925,10 +925,10 @@ CREATE TABLE dict_character (
     id                    bigserial PRIMARY KEY,
     dictionary_id         bigint  NOT NULL REFERENCES dict_dictionary(id) ON DELETE CASCADE,
 
-    -- 底座引用（v1.48）：单字条目指向 dict_base_character 的客观字位。
+    -- 底层字位引用（v1.48）：单字条目指向 dict_base_character 的客观字位。
     -- 引用范围复用已有的 char_origin_type，不另设一列：
     --   本字 → 全引用（字形＋中古音＋普通话参考＋异体古字）；
-    --   借用字 → 只取字形——借来的字记的是所借之字的音，底座其他内容用不上。
+    --   借用字 → 只取字形——借来的字记的是所借之字的音，底层字位其他内容用不上。
     -- 多字条目无字位，base_character_id 为空。
     base_character_id     bigint  REFERENCES dict_base_character(id),
 
@@ -980,7 +980,7 @@ CREATE TABLE dict_character (
 COMMENT ON TABLE  dict_character IS '条目：全部条目共表，靠 character_type 分结构。中古音已移入底层字位 dict_base_character（v1.48），picture_id 移入 dict_character_picture；来源不挂条目，分别记在异读/读音/释义/例句等具体事实层';
 COMMENT ON COLUMN dict_character.id IS '自增主键。跨表引用只认它，不用字面或业务键';
 COMMENT ON COLUMN dict_character.dictionary_id IS '所属辞典。条目、读音、释义、例句都按辞典隔离，跨辞典对齐只走 char_key';
-COMMENT ON COLUMN dict_character.base_character_id IS '指向底座字位（dict_base_character）。单字必填、多字留空（一个词没有字位）。借用字也指，但只取字形不取中古音';
+COMMENT ON COLUMN dict_character.base_character_id IS '指向底层字位（dict_base_character）。单字必填、多字留空（一个词没有字位）。借用字也指，但只取字形不取中古音';
 COMMENT ON COLUMN dict_character.character_type IS '单字 / 多字（含成语、惯用语、歇后语）。**只有两档**：熟语在结构上就是多字，靠 section_name 分栏目；整句谚语进例句或语料，不是条目。**建条目时定下，之后不改**，录错请删除重录';
 COMMENT ON COLUMN dict_character.section_name IS '栏目：一级字表 / 二级字表 / 词表 / 熟语表…。这是**编排**属性，与 character_type 的**结构**属性分开：熟语所以是熟语，是因为它在熟语表里，不是因为它有个 phrase 类型';
 COMMENT ON COLUMN dict_character.section_order IS '条目在所属栏目内的排列序。通用规范汉字表按原编号，自编栏目自定；导出与页面排序都用它';
@@ -989,7 +989,7 @@ COMMENT ON COLUMN dict_character.replace_character_t IS '替代字（繁体）�
 COMMENT ON COLUMN dict_character.replace_character_s IS '替代字（简体），与 replace_character_t 对应；仅字头缺字时填';
 COMMENT ON COLUMN dict_character.char_key IS '字头本体（v1.62：不再另存 standard_character_t/_s），也是跨辞典对齐键。保存时由应用层算：OpenCC t2hn 归整为修订版大陆标准繁体 → dict_char_key()（NFKC 折平 → 半角标点归全角 → 去空白 → 小写）。**标点保留且统一用全角**——熟语里的逗号是内容不是噪声；编辑录入时实时引导成这个键形再落库。对照查询只认这一列。注意 t2hn 会让「个/個/箇」三分（个＝助词、個＝量词名词、箇＝指示代词），这是用字约定不是 bug，跨辞典遇到时走 dict_character_alias';
 COMMENT ON COLUMN dict_character.char_key_s IS '简体形（显示括注 + 聚合键），保存时由应用层算：char_key 经 OpenCC hn2s 转简后再走 dict_char_key()，同为全角标点、无空白。用途——同字头聚合、按简体输入检索时归组，页面显示「同字头另有 N 条」与简体括注。**本辞典繁体本位**：即便在简体视图，字头也显示「髮（发）」「發（发）」，繁体主字在前、简体括注在后。**同形序号不按这一列编**（见 homoform_order 注），跨辞典对齐**不用**这一列';
-COMMENT ON COLUMN dict_character.char_origin_type IS '本字 / 借用字（两档，不设「当代惯用字」）。**兼作底座引用范围**：本字从 base_character_id 全引用（字形＋中古音＋普通话参考＋异体古字），借用字只取字形、底座其他内容不取';
+COMMENT ON COLUMN dict_character.char_origin_type IS '本字 / 借用字（两档，不设「当代惯用字」）。**兼作底层字位引用范围**：本字从 base_character_id 全引用（字形＋中古音＋普通话参考＋异体古字），借用字只取字形、底层字位其他内容不取';
 COMMENT ON COLUMN dict_character.borrow_method IS '借用必填：假借 / 形声 / 训读。它决定中古音能否用于同源比较';
 COMMENT ON COLUMN dict_character.borrow_note IS '选填：为什么挑这个字（意义有联系 / 当下多见 / 两者兼有）。为空时审核台标黄提示，不阻断';
 COMMENT ON COLUMN dict_character.status IS '正常 / 存疑 / 待考证 / 保护（普通编辑者不可提交修订）';
@@ -1374,7 +1374,7 @@ CREATE INDEX idx_sentence_meaning ON dict_sentence (meaning_id);
 --   并存竞争 / 已弃用——「哈裏」和旧稿写法都只是「其他写法」（v1.49）。
 --   挂释义而非条目：写法随义项与用法变。单字也一样——「上」某义写「浪」、
 --   「無」白读在有些辞典写「嘸」，都是某条释义下的其他写法。
---   异体字（等价可互换）是底座的客观字形清单，不在这里判断关系（§7.1.2）。
+--   异体字（等价可互换）是底层字位的客观字形清单，不在这里判断关系（§7.1.2）。
 --   表名沿用 dict_variant_character，改名要动外键，收益为零。
 -- ---------------------------------------------------------------------
 CREATE TABLE dict_variant_character (
@@ -1906,7 +1906,7 @@ CREATE INDEX idx_corpus_character_char ON dict_corpus_character (character_id);
 --
 --   为什么不下到音节：读音行是「整词的念法」，出处就是「这个词在哪听
 --   到的」。拆到音节就变成「这个字的音从哪本书来」，那是中古音
---   （底座 dict_base_character 的中古音）在做的事，两件事不能混（§7.5.5）。
+--   （底层字位 dict_base_character 的中古音）在做的事，两件事不能混（§7.5.5）。
 -- ---------------------------------------------------------------------
 CREATE TABLE dict_pron_corpus (
     pron_id       bigint  NOT NULL REFERENCES dict_pron(id) ON DELETE CASCADE,
@@ -2643,7 +2643,7 @@ SELECT
     c.dictionary_id,
     c.char_key,
     c.char_key_s,
-    mc.unicode_codepoint,      -- 从底座取：条目层不再存
+    mc.unicode_codepoint,      -- 从底层字位取：条目层不再存
     c.homoform_order,
     c.character_type,
     -- 中古音签名：跨辞典匹配的第二条路径（§6.3.7 ①、§7.4 ③）。

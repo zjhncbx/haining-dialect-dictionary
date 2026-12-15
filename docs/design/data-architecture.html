@@ -214,7 +214,7 @@
           <text x="446" y="112" font-size="10.5" fill="#334155">一行一个字位：繁体正字 / 简体规范字 / 中古音 /</text>
           <text x="446" y="128" font-size="10.5" fill="#334155">异体 / 古字，任一不同即另起一行</text>
           <text x="446" y="144" font-size="10.5" fill="#334155">异体·古字是繁简成对数组（下标一一对应）</text>
-          <text x="446" y="160" font-size="10.5" fill="#334155">status=pending 由平台级人员审核收录</text>
+          <text x="446" y="160" font-size="10.5" fill="#334155">status=待审 由平台级人员审核收录</text>
           <text x="446" y="188" font-size="10" fill="#64748b">uq_base_identity：五项身份完全相同即拒绝</text>
         </g>
 
@@ -432,10 +432,10 @@
           <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">字位标识。**全平台一份，无 dictionary_id**——它是字的档案，不是某部辞典的条目</div></div>
           <div class="f"><div class="f-top"><code>char_t / char_s</code></div><div class="fd">繁体正字（主键语义，繁体本位）+ 简体规范字；unicode_codepoint 由触发器从 char_t 自动算，不信任调用方传值</div></div>
           <div class="f"><div class="f-top"><code>list_section</code><span class="b en">4 值</span></div><div class="fd">通用规范汉字表分级：一 / 二 / 三级字表 + 补充字表；list_order 表内序号</div></div>
-          <div class="f"><div class="f-top"><code>mc_status</code><span class="b en">4 值</span></div><div class="fd">attested 本字自有此音 / from_base 取所从出字之音 / not_found 查证确无（「无」也是一条）/ unknown 尚未查证；not_found 必填 searched_scope</div></div>
+          <div class="f"><div class="f-top"><code>mc_status</code><span class="b en">4 值</span></div><div class="fd">有音 本字自有此音 / 取古字之音 取所从出字之音 / 查证确无（「无」也是一条）/ 尚未查证；查证确无 必填 searched_scope</div></div>
           <div class="f"><div class="f-top"><code>rhyme_book_id</code><span class="b fk">FK</span></div><div class="fd">+ mc_initial / mc_final / mc_tone_id：中古音四外键，供按声韵调检索；mc_text **原文照录不解析**（七岡切，平唐，清（倉））；from_char_t / from_base_id 记底字</div></div>
           <div class="f"><div class="f-top"><code>variant_t/_s · ancient_t/_s</code></div><div class="fd">异体字、古字：客观字形清单，繁简成对、下标一一对应（CHECK 约束）。等价可互换，是底层字位属性；编纂判断出的「其他写法」另存 12 号表</div></div>
-          <div class="f"><div class="f-top"><code>status</code><span class="b en">3 值</span></div><div class="fd">底层字位没有的字可申请添加：pending → 平台级人员审核 approved / rejected</div></div>
+          <div class="f"><div class="f-top"><code>status</code><span class="b en">3 值</span></div><div class="fd">底层字位没有的字可申请添加：待审 → 平台级人员审核 已通过 / 已驳回</div></div>
           <div class="f"><div class="f-top"><code>uq_base_identity</code><span class="b t">唯一</span></div><div class="fd">繁体正字 / 简体规范字 / 中古音正文 / 韵书 / 底字——任一不同即另起一行，库里只防「完全相同」</div></div>
         </div>
       </div>
@@ -483,7 +483,7 @@
           <div class="f"><div class="f-top"><code>pron_serial</code></div><div class="fd">又音序号：同一（异读 × 方言点）下几种念法就有几行，1 为主读音。文白两读同用不别义，落这里，不另建异读行</div></div>
           <div class="f"><div class="f-top"><code>roman_complete</code></div><div class="fd">完整拼音，**一律记本调**（多字连字符连接 zyoe-tshaon）；roman_no_tone 供检索与输入法词库</div></div>
           <div class="f"><div class="f-top"><code>ipa</code></div><div class="fd">**空着是常态**：由各音节按音系表拼出（含变调 113⁻⁴⁴）；非空才是人工覆盖</div></div>
-          <div class="f"><div class="f-top"><code>source_type</code><span class="b en">4 值</span></div><div class="fd">凭据有多硬的声明：document / fieldwork / original / unknown。类型与具体凭据分开——具体指针在 dict_citation 与 dict_pron_corpus；缺口由 v_pron_source_gap 摊开，不拦提交</div></div>
+          <div class="f"><div class="f-top"><code>source_type</code><span class="b en">4 值</span></div><div class="fd">凭据有多硬的声明：文献 / 田野 / 本站首发 / 待考。类型与具体凭据分开——具体指针在 dict_citation 与 dict_pron_corpus；缺口由 v_pron_source_gap 摊开，不拦提交</div></div>
         </div>
       </div>
 
@@ -512,7 +512,7 @@
           <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">录音实体只存一份；挂到哪几行读音由关联表 dict_pron_audio 决定（N:M，至多一条 is_primary）</div></div>
           <div class="f"><div class="f-top"><code>region_id + speaker_id</code><span class="b fk">FK</span></div><div class="fd">音频挂哪个点，就必须由归属该点的发音人念——触发器按「人 × 点」校验，跨表约束裸外键做不到</div></div>
           <div class="f"><div class="f-top"><code>storage_key</code></div><div class="fd">对象存储 key，不存 http 外链：外链会失效，且无法统计占用</div></div>
-          <div class="f"><div class="f-top"><code>license_status</code><span class="b en">3 值</span></div><div class="fd">signed / verbal 才可公开播放；unknown 仅内部可见</div></div>
+          <div class="f"><div class="f-top"><code>license_status</code><span class="b en">3 值</span></div><div class="fd">已签 / 口头 才可公开播放；未知 仅内部可见</div></div>
           <div class="f"><div class="f-top"><code>recorded_by</code></div><div class="fd">录音人（可能不是发音人）；采集员代录时两者不同，不能合并成一列</div></div>
         </div>
       </div>
@@ -527,7 +527,7 @@
           <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">义项标识；UNIQUE (variant_reading_id, meaning_serial)——同一字不同异读各自有释义，页面随 Tab 切换</div></div>
           <div class="f"><div class="f-top"><code>meaning_class</code><span class="b en">15 值</span></div><div class="fd">名词 / 动词 / … / 拟声词 / 不成词语素 / 文言名动形 / 熟语（参《现代汉语词典》）</div></div>
           <div class="f"><div class="f-top"><code>meaning_main_t/_s</code></div><div class="fd">释义正文繁简双份；转换状态 自动 / 已核 / 已改 各自留痕</div></div>
-          <div class="f"><div class="f-top"><code>source_type</code><span class="b en">4 值</span></div><div class="fd">original（本站首发）必须记贡献者与首次时间——「首发」也是出处</div></div>
+          <div class="f"><div class="f-top"><code>source_type</code><span class="b en">4 值</span></div><div class="fd">本站首发 必须记贡献者与首次时间——「首发」也是出处</div></div>
         </div>
       </div>
 
@@ -575,7 +575,7 @@
       <div class="step" style="--accent:#2563eb">
         <div class="step-l">05 条目表<small>本辞典 1 条</small></div>
         <div class="step-r">
-          <code>character_type</code>=single &nbsp;<code>base_character_id</code> → 本字全引用 &nbsp;<code>homoform_order</code>=1
+          <code>character_type</code>=单字 &nbsp;<code>base_character_id</code> → 本字全引用 &nbsp;<code>homoform_order</code>=1
         </div>
       </div>
       <div class="step" style="--accent:#7c3aed">
@@ -716,7 +716,7 @@
           <div class="gi"><code>dict_citation</code><span class="gd">引用：某读音 / 某释义依据某文献某页</span></div>
           <div class="gi"><code>dict_corpus</code><span class="gd">田野语料（活人正在说的话）</span></div>
           <div class="gi"><code>dict_corpus_character</code><span class="gd">语料 ↔ 字关联</span></div>
-          <div class="gi"><code>dict_pron_corpus</code><span class="gd">读音 ↔ 语料关联（fieldwork 凭据）</span></div>
+          <div class="gi"><code>dict_pron_corpus</code><span class="gd">读音 ↔ 语料关联（田野 凭据）</span></div>
           <div class="gi"><code>dict_source_attachment</code><span class="gd">文献附件</span></div>
           <div class="gi"><code>dict_corpus_annotation</code><span class="gd">语料标注</span></div>
         </div>
@@ -725,7 +725,7 @@
       <div class="grp" style="--accent:#2563eb">
         <div class="grp-head"><i class="dot"></i><h5>贡献与输出</h5><span class="n">4 表</span></div>
         <div class="glist">
-          <div class="gi"><code>dict_contributor_work</code><span class="gd">贡献者工作记录（original 出处的首发凭证）</span></div>
+          <div class="gi"><code>dict_contributor_work</code><span class="gd">贡献者工作记录（本站首发出处的首发凭证）</span></div>
           <div class="gi"><code>dict_payout</code><span class="gd">酬付记录</span></div>
           <div class="gi"><code>dict_output_profile</code><span class="gd">输出配置（导出口径）</span></div>
           <div class="gi"><code>dict_output_record</code><span class="gd">输出记录（给输入法 / 教材 / 研究的每次导出）</span></div>

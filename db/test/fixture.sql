@@ -14,7 +14,7 @@
 --
 -- 三个注意：
 --   1. dict_region.depth 不要手填，trg_region_depth 自己算。
---   2. Unicode 码位只存在底座（dict_base_character.unicode_codepoint），触发器自己算。
+--   2. Unicode 码位只存在底层字位（dict_base_character.unicode_codepoint），触发器自己算。
 --   3. 音系用 zq/uqe/9 这类真实数据里不会出现的 code：seed 与填报表导进来的
 --      基准集已经很满（28 声母 / 46 韵母 / 8 调类），用 p、ue、5 会撞唯一索引。
 --   3. 「龘」用真实读法：文读 ue5、白读 i5（硖石）。造数据也照真实来，

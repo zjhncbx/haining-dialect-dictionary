@@ -136,7 +136,7 @@ tools/make_template_from_schema.py                        # 生成器，schema �
 docs/templates/潮人语辞典-条目填报表-按库结构.xlsx          # 产物
 ```
 
-- 七张底层表各一个 sheet（底座字位 / 条目 / 异读 / 读音 / 音节 / 释义 / 例句），每张三行表头：真实字段名、schema 里的 `COMMENT` 原文、约束提示（必填 / 枚举 / 外键 / 默认值）
+- 七张底层表各一个 sheet（底层字位 / 条目 / 异读 / 读音 / 音节 / 释义 / 例句），每张三行表头：真实字段名、schema 里的 `COMMENT` 原文、约束提示（必填 / 枚举 / 外键 / 默认值）
 - `00-字段说明` 是竖排全量清单，七张表 133 个字段（另附参考表字段）一条不落——横向表里的注释格子窄，长句在那里读
 - `01-参考-韵书` 列 `dict_rhyme_book` 的 20 本韵书与 id，填 `rhyme_book_id` 时来这儿查；韵书属基础数据，在这份表里不加行，要加改 `db/seed/40-mc-phonology.sql`
 - `02-参考-中古音系`（`dict_mc_phonology` 251 项：41 声母 / 206 韵母 / 4 调类）、`04-参考-地域`（`dict_region`）同理，都是为了把 `mc_initial_id`、`region_id` 这些外键换成看得懂的 id

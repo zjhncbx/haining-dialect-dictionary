@@ -365,12 +365,12 @@ def apply(b, cur, did, regions, effective, verbose=False):
         else:
             cur.execute(
                 """insert into dict_character
-                     (dictionary_id, base_character_id, standard_character_t, standard_character_s,
+                     (dictionary_id, base_character_id,
                       char_key, char_key_s, homoform_order, character_type, section_name, section_order,
                       char_origin_type, borrow_method, created_by)
-                   values (%s,%s,%s,%s,%s,%s,%s,'单字',%s,%s,%s,%s,%s)
+                   values (%s,%s,%s,%s,%s,'单字',%s,%s,%s,%s,%s)
                    returning id""",
-                (did, base_id, e["t"], e["s"], char_key, char_key_s, e["homo"],
+                (did, base_id, char_key, char_key_s, e["homo"],
                  e["section"] or None, e["section_order"],
                  MAP_ORIGIN[e["origin"]], MAP_BORROW.get(e["borrow"]) or None, uid),
             )

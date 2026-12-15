@@ -6,7 +6,8 @@
 --
 -- 【实测】
 --   2026-11-09 在 PostgreSQL 16.2（Windows x64，initdb --locale=C）上
---   整份脚本在干净库一次执行通过：54 表、13 视图、43 个触发器（2026-12-07 v1.49 复验）
+--   整份脚本在干净库一次执行通过：54 表、13 视图、42 个触发器（2026-12-15 v1.62 复验；
+--   v1.49 首验时 43 个，v1.61 删 trg_character_unicode 后为 42）
 --   （11 个显式 + updated_at 批量挂的 29 个）、10 个函数、pg_trgm 已装。
 --   语句总数不在文档里标——按分号数会受函数体影响，口径对不上；以表/视图/触发器数为准。
 --   v1.28 的结构性改动：音频改多对多（dict_pron_audio）、新增中古音系
@@ -46,6 +47,8 @@
 --      ——由机器先填、人再改，避免「只有一半」的数据。
 --      每对配 `_t_status` / `_s_status`：auto（机器转，未核对）/
 --      checked（人工看过）/ edited（人工改过）。auto 在审核台显示黄标。
+--      **字头例外（v1.62）**：dict_character 的字头就是 char_key / char_key_s
+--      （归一键，全角标点、无空白），不另存 standard_character_t/_s 与核对状态。
 --   5) 枚举一律用 text + CHECK，不用 PG 的 enum 类型。
 --      理由：enum 加值要 ALTER TYPE，回滚麻烦；且字书、调类、字表这些
 --      取值集合会扩充，写死会逼着改表。CHECK 改起来只是一条 ALTER。
@@ -771,27 +774,27 @@ CREATE TRIGGER trg_audio_speaker_qualified
 --     · 异读 → 只有单字有；异形、替代字 → 两类都适用
 -- =====================================================================
 
--- char_key 的规范化：全半角折平（NFKC）→ 去空白 → 英文小写。
+-- char_key 的规范化（v1.62）：NFKC 折平全半角 → 半角标点归全角 → 去空白 → 英文小写。
 --
--- ⚠ **不删标点。** 条目本来就可能带标点，熟语尤其如此：「一不做，二不休」
---   里的逗号是节奏，是内容，不是排版噪声。上一版把标点一起清掉，等于把
---   「一不做二不休」和「一不做，二不休」判成同一条——同一条目两种写法会
---   挤在一个 char_key 上，uq_character_key 直接拒掉第二条，编者也看不懂
---   为什么存不进去。真要合并两种写法，走 dict_character_alias 人工指定。
+-- ⚠ **不删标点，且标点统一用全角。** 条目本来就可能带标点，熟语尤其如此：
+--   「一不做，二不休」里的逗号是节奏，是内容，不是排版噪声。上一版把标点
+--   一起清掉，等于把「一不做二不休」和「一不做，二不休」判成同一条。
 --
---   NFKC 解决的是宽度差异，不是内容差异：U+FF0C「，」→ U+002C「,」、
---   U+3000 全角空格 → 普通空格。所以「同一个逗号打成全角还是半角」仍算
---   同一条，不会因为输入法不同而把一条拆成两条——这也是上一版想解决而
---   没解决的真正问题（[:punct:] 按 locale 展开，C locale 下只认 ASCII）。
+--   NFKC 会把全角标点折成半角（「，」→「,」、「（」→「(」、「？」→「?」），
+--   而条目字头显示的是全角标点（「一不做，二不休」），所以折平之后再折回全角：
+--   半角逗号、分号、冒号、问号、叹号、括号、波浪号一律归全角。字头、归一键、
+--   显示形是同一个东西（见 dict_character.char_key），不再另存标准字头。
 --
 -- 注意：真正的「统一到繁体规范形」要用潮人语专用 OpenCC 方案 t2hn 在应用层算完再传入
 -- （仓库 zjhncbx/opencc-haining-wu-traditional，不是上游 t2gov——那一版会把「个/個/箇」
 -- 并成一个，也会把「吃/喫」并成一个，都不是我们要的用字约定）。
 -- 这个函数只保证「同一份输入必得同一个键」。
 CREATE OR REPLACE FUNCTION dict_char_key(p_text text) RETURNS text AS $$
-    SELECT lower(regexp_replace(normalize(coalesce(p_text, ''), NFKC), '[[:space:]]+', '', 'g'));
+    SELECT lower(regexp_replace(
+        translate(normalize(coalesce(p_text, ''), NFKC), ',;:?!()~', '，；：？！（）～'),
+        '[[:space:]]+', '', 'g'));
 $$ LANGUAGE sql IMMUTABLE;
-COMMENT ON FUNCTION dict_char_key(text) IS '归一键的规范化：NFKC 折平全半角（含全角空格）→ 去空白 → 英文小写。**保留标点**：熟语里的标点是内容。宽度差异不算差异，内容差异交给 dict_character_alias。真正的繁体归一（t2hn）与简体归一（hn2s）在应用层用潮人语专用 OpenCC 方案做（zjhncbx/opencc-haining-wu-traditional）';
+COMMENT ON FUNCTION dict_char_key(text) IS '归一键的规范化（v1.62）：NFKC 折平全半角 → 半角标点归全角（, ; : ? ! ( ) ~）→ 去空白 → 英文小写。**保留标点且统一全角**：熟语里的逗号是内容。宽度差异不算差异，内容差异交给 dict_character_alias。真正的字头归一（t2hn）与简体归一（hn2s）在应用层用潮人语专用 OpenCC 方案做（zjhncbx/opencc-haining-wu-traditional）';
 
 -- ---------------------------------------------------------------------
 -- 5.8 底座字位档案（v1.48：跨辞典共享，全平台一份，无 dictionary_id）
@@ -934,28 +937,25 @@ CREATE TABLE dict_character (
     section_name          text,                    -- 一级字表 / 二级字表 / 词表 / 熟语表…（编排用，与类型无关）
     section_order         int,                     -- 通用规范字表按原编号；自编表自定序号
 
-    standard_character_t  text    NOT NULL,
-    standard_character_s  text    NOT NULL DEFAULT '',
-    standard_character_t_status text NOT NULL DEFAULT '自动'
-                          CHECK (standard_character_t_status IN ('自动', '已核', '已改')),
-    standard_character_s_status text NOT NULL DEFAULT '自动'
-                          CHECK (standard_character_s_status IN ('自动', '已核', '已改')),
-
     homoform_order        int     NOT NULL DEFAULT 1 CHECK (homoform_order >= 1),
 
     replace_character_t   text,
     replace_character_s   text,
 
-    -- 归一键（派生列）：不是字头的副本，是字头经 OpenCC t2hn 归整成大陆标准繁体、
-    -- 再过 dict_char_key() 的结果。两者只在异体、全半角、多字空格上不同——
-    -- 「為／爲」显示形不同、归一键相同；「一不做，二不休」显示形带空格、键里没有。
-    -- 由应用层算（OpenCC 不在 SQL 里）：char_key = dict_char_key(t2hn(standard_character_t))。
+    -- 字头本体（v1.62）：只此一列，不再另存 standard_character_t/_s。
+    -- 是经 OpenCC t2hn 归整成修订版大陆标准繁体、再过 dict_char_key() 的规范形：
+    -- NFKC 折平 → 半角标点归全角 → 去空白 → 小写。编辑录入时由应用层实时
+    -- 引导/预览成这个键形（§7.4）；「為／爲」归一后同一个键，多字条目
+    -- 不加空格、标点一律全角（「一不做，二不休」）。显示字头就是它。
+    -- 由应用层算（OpenCC 不在 SQL 里）：char_key = dict_char_key(t2hn(输入字头))。
     char_key              text    NOT NULL,
-    -- 简体形归一键：char_key 转简体（OpenCC hn2s）后再走 dict_char_key()。
-    -- 为什么需要两个键：简化字是一对多的（发＝發/髮、干＝干/乾/幹），分条之后
-    -- 两条例目的 char_key 不同（繁体不同），但读者看到的字头是同一个「发」。
-    -- 跨辞典对齐认 char_key（同一个字），同字头聚合（简体检索归组）认 char_key_s（同一个写法）；同形序号只按 char_key 编，不管简体（见 homoform_order 注）。
-    -- 由应用层算；空串表示还没算（部分索引不参与唯一约束），不是「没有简体」。
+    -- 简体形（显示括注 + 聚合键）：char_key 经 OpenCC hn2s 转简后再过 dict_char_key()；
+    -- 同为全角标点、无空白。为什么需要两个键：简化字是一对多的（发＝發/髮、
+    -- 干＝干/乾/幹），分条之后两条例目的 char_key 不同（繁体不同），但读者
+    -- 看到的字头是同一个「发」。跨辞典对齐认 char_key（同一个字），同字头聚合
+    -- （简体检索归组）认 char_key_s（同一个写法）；同形序号只按 char_key 编，
+    -- 不管简体（见 homoform_order 注）。由应用层算；空串表示还没算
+    -- （部分索引不参与唯一约束），不是「没有简体」。
     char_key_s            text    NOT NULL DEFAULT '',
     char_origin_type      text    NOT NULL DEFAULT '本字'
                           CHECK (char_origin_type IN ('本字', '借用字')),
@@ -969,7 +969,13 @@ CREATE TABLE dict_character (
 
     created_at            timestamptz NOT NULL DEFAULT now(),
     updated_at            timestamptz NOT NULL DEFAULT now(),
-    created_by            bigint  REFERENCES dict_user(id)
+    created_by            bigint  REFERENCES dict_user(id),
+
+    -- 归一键必须是归一形（防绕过应用层直接写库；dict_char_key 是 IMMUTABLE）
+    CONSTRAINT ck_character_char_key_form
+        CHECK (char_key <> '' AND char_key = dict_char_key(char_key)),
+    CONSTRAINT ck_character_char_key_s_form
+        CHECK (char_key_s = dict_char_key(char_key_s))
 );
 COMMENT ON TABLE  dict_character IS '条目：全部条目共表，靠 character_type 分结构。中古音已移入底层字位 dict_base_character（v1.48），picture_id 移入 dict_character_picture；来源不挂条目，分别记在异读/读音/释义/例句等具体事实层';
 COMMENT ON COLUMN dict_character.id IS '自增主键。跨表引用只认它，不用字面或业务键';
@@ -978,15 +984,11 @@ COMMENT ON COLUMN dict_character.base_character_id IS '指向底座字位（dict
 COMMENT ON COLUMN dict_character.character_type IS '单字 / 多字（含成语、惯用语、歇后语）。**只有两档**：熟语在结构上就是多字，靠 section_name 分栏目；整句谚语进例句或语料，不是条目。**建条目时定下，之后不改**，录错请删除重录';
 COMMENT ON COLUMN dict_character.section_name IS '栏目：一级字表 / 二级字表 / 词表 / 熟语表…。这是**编排**属性，与 character_type 的**结构**属性分开：熟语所以是熟语，是因为它在熟语表里，不是因为它有个 phrase 类型';
 COMMENT ON COLUMN dict_character.section_order IS '条目在所属栏目内的排列序。通用规范汉字表按原编号，自编栏目自定；导出与页面排序都用它';
-COMMENT ON COLUMN dict_character.standard_character_t IS '字头固定繁体为显示主形，简体并列显示（不参与繁简切换）';
-COMMENT ON COLUMN dict_character.standard_character_s IS '字头简体，由繁体经 hn2s 自动转换。繁体是显示主形，简体并列括注，不参与繁简切换';
-COMMENT ON COLUMN dict_character.standard_character_t_status IS '自动 机器转换 / 已核 人工核过 / 已改 人工改过。说的是繁简转换可信度，不是审核状态';
-COMMENT ON COLUMN dict_character.standard_character_s_status IS '自动 / 已核 / 已改，同 standard_character_t_status，管的是简体那一格';
 COMMENT ON COLUMN dict_character.homoform_order IS '同形字/同形词序号。只在本辞典内有效，不跨辞典对齐。**按 char_key（繁体字头组）编号，不管简体**——繁体正字相同的一组内连续（夥[1]、夥[2]）；繁体正字不同的（發/髮、臺/檯/颱）各自从 1 起，互不连续；简体视图不另行编号，字头照繁体本位显示「髮（发）」「發（发）」。**分合判据两类不同**：单字分条四种情况（① 字形即繁体正字不同；② 字形相同而中古音不同；③ 字形相同且中古音相同而简化字或异体字不同——这三条按顺序比；④ 借用字额外单立），多字看读音是否别义——见文档 §7.5.1 与视图 v_homoform_suspect';
 COMMENT ON COLUMN dict_character.replace_character_t IS '替代字（繁体）：字头是 Unicode 扩展 B 及以上、一般字体显示不出来时，推荐读者改用的可显示字形。只解决显示问题，不改字头，也不等于「其他写法」；普通字留空';
 COMMENT ON COLUMN dict_character.replace_character_s IS '替代字（简体），与 replace_character_t 对应；仅字头缺字时填';
-COMMENT ON COLUMN dict_character.char_key IS '跨辞典对齐键，保存时由应用层算：OpenCC t2hn 归整为修订版大陆标准繁体 → dict_char_key() → 去空白。**标点保留**——熟语里的逗号是内容不是噪声；宽度差异（全角/半角）不算差异。对照查询只认这一列。注意 t2hn 会让「个/個/箇」三分（个＝助词、個＝量词名词、箇＝指示代词），这是用字约定不是 bug，跨辞典遇到时走 dict_character_alias';
-COMMENT ON COLUMN dict_character.char_key_s IS '简体形归一键：char_key 经 OpenCC hn2s 转简后再走 dict_char_key()。用途——同字头聚合、按简体输入检索时归组，页面显示「同字头另有 N 条」。**本辞典繁体本位**：即便在简体视图，字头也显示「髮（发）」「發（发）」，繁体主字在前、简体括注在后。**同形序号不按这一列编**（见 homoform_order 注），跨辞典对齐**不用**这一列';
+COMMENT ON COLUMN dict_character.char_key IS '字头本体（v1.62：不再另存 standard_character_t/_s），也是跨辞典对齐键。保存时由应用层算：OpenCC t2hn 归整为修订版大陆标准繁体 → dict_char_key()（NFKC 折平 → 半角标点归全角 → 去空白 → 小写）。**标点保留且统一用全角**——熟语里的逗号是内容不是噪声；编辑录入时实时引导成这个键形再落库。对照查询只认这一列。注意 t2hn 会让「个/個/箇」三分（个＝助词、個＝量词名词、箇＝指示代词），这是用字约定不是 bug，跨辞典遇到时走 dict_character_alias';
+COMMENT ON COLUMN dict_character.char_key_s IS '简体形（显示括注 + 聚合键），保存时由应用层算：char_key 经 OpenCC hn2s 转简后再走 dict_char_key()，同为全角标点、无空白。用途——同字头聚合、按简体输入检索时归组，页面显示「同字头另有 N 条」与简体括注。**本辞典繁体本位**：即便在简体视图，字头也显示「髮（发）」「發（发）」，繁体主字在前、简体括注在后。**同形序号不按这一列编**（见 homoform_order 注），跨辞典对齐**不用**这一列';
 COMMENT ON COLUMN dict_character.char_origin_type IS '本字 / 借用字（两档，不设「当代惯用字」）。**兼作底座引用范围**：本字从 base_character_id 全引用（字形＋中古音＋普通话参考＋异体古字），借用字只取字形、底座其他内容不取';
 COMMENT ON COLUMN dict_character.borrow_method IS '借用必填：假借 / 形声 / 训读。它决定中古音能否用于同源比较';
 COMMENT ON COLUMN dict_character.borrow_note IS '选填：为什么挑这个字（意义有联系 / 当下多见 / 两者兼有）。为空时审核台标黄提示，不阻断';
@@ -1003,9 +1005,9 @@ CREATE UNIQUE INDEX uq_character_key ON dict_character (dictionary_id, char_key,
 -- char_key_s 都是「台」、序号都是 1，简体视角的唯一性在新编号方案下不成立，
 -- 也不需要——简体视图也按繁体本位显示「髮（发）」「發（发）」，简体只是括注。
 
--- 检索：字头（繁/简）、拼音、释义走不同索引
-CREATE INDEX idx_character_t_trgm ON dict_character USING gin (standard_character_t gin_trgm_ops);
-CREATE INDEX idx_character_s_trgm ON dict_character USING gin (standard_character_s gin_trgm_ops);
+-- 检索：字头（char_key）与简体形（char_key_s）、拼音、释义走不同索引
+CREATE INDEX idx_character_key_trgm ON dict_character USING gin (char_key gin_trgm_ops);
+CREATE INDEX idx_character_key_s_trgm ON dict_character USING gin (char_key_s gin_trgm_ops);
 CREATE INDEX idx_character_type   ON dict_character (dictionary_id, character_type);
 CREATE INDEX idx_character_section ON dict_character (dictionary_id, section_name, section_order);
 
@@ -2639,8 +2641,6 @@ SELECT
     c.char_key,
     c.char_key_s,
     mc.unicode_codepoint,      -- 从底座取：条目层不再存
-    c.standard_character_t,
-    c.standard_character_s,
     c.homoform_order,
     c.character_type,
     -- 中古音签名：跨辞典匹配的第二条路径（§6.3.7 ①、§7.4 ③）。
@@ -2683,7 +2683,7 @@ CREATE VIEW v_char_mc_non_guangyun AS
 SELECT
     c.dictionary_id,
     c.id                    AS character_id,
-    b.char_t                AS standard_character_t,
+    c.char_key,
     c.char_origin_type,
     b.mc_status,
     rb.name_t               AS source_book,
@@ -2721,8 +2721,8 @@ CREATE VIEW v_entry_missing_meaning AS
 SELECT
     c.id                    AS character_id,
     c.dictionary_id,
-    c.standard_character_t,
-    c.standard_character_s,
+    c.char_key,
+    c.char_key_s,
     c.character_type,
     c.section_name,
     c.homoform_order,
@@ -2754,8 +2754,8 @@ CREATE VIEW v_entry_region_gap AS
 SELECT
     c.id             AS character_id,
     c.dictionary_id,
-    c.standard_character_t,
-    c.standard_character_s,
+    c.char_key,
+    c.char_key_s,
     c.character_type,
     r.id             AS region_id,
     r.region_name_t,
@@ -2806,7 +2806,6 @@ WITH single_mc AS (
         c.id,
         c.dictionary_id,
         c.char_key,
-        c.standard_character_t,
         c.homoform_order,
         c.char_origin_type,
         c.status,
@@ -2825,7 +2824,6 @@ WITH single_mc AS (
 SELECT
     a.dictionary_id,
     a.char_key,
-    a.standard_character_t,
     a.id                AS character_id_1,
     a.homoform_order    AS homoform_order_1,
     a.mc_status         AS mc_status_1,
@@ -2979,8 +2977,8 @@ WITH base AS (
         p.source_type,
         p.created_by,
         vr.character_id,
-        c.standard_character_t,
-        c.standard_character_s,
+        c.char_key,
+        c.char_key_s,
         r.region_name_t,
         r.region_name_s,
         (SELECT count(*) FROM dict_citation ci

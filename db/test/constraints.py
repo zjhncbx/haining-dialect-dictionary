@@ -112,6 +112,33 @@ def _unicode_auto(cur):
         raise AssertionError("「龘」的码位应为 U+9F98，实际 %r（trg_character_unicode 没生效？）" % got)
 
 
+@case("dict_character：char_key 带半角标点（未归一）→ 被 ck_character_char_key_form 拦下", group="constraints")
+def _char_key_must_be_normalized(cur):
+    expect_error(cur, """
+        insert into dict_character (dictionary_id, char_key)
+        select id, '一不做,二不休' from dict_dictionary where slug = 'haining'
+    """, code="23514", hint="ck_character_char_key_form")
+
+
+@case("dict_character：char_key 为空串 → 被 ck_character_char_key_form 拦下", group="constraints")
+def _char_key_not_empty(cur):
+    expect_error(cur, """
+        insert into dict_character (dictionary_id, char_key)
+        select id, '' from dict_dictionary where slug = 'haining'
+    """, code="23514", hint="ck_character_char_key_form")
+
+
+@case("正向：半角逗号归一为全角；char_key 写成「一不做，二不休」可以插入", group="constraints")
+def _char_key_fullwidth_ok(cur):
+    got = one(cur, "select dict_char_key('一不做,二不休')")
+    if got != "一不做，二不休":
+        raise AssertionError("半角逗号应归一为全角，实际 %r" % got)
+    expect_ok(cur, """
+        insert into dict_character (dictionary_id, char_key, character_type)
+        select id, '一不做，二不休', '多字' from dict_dictionary where slug = 'haining'
+    """)
+
+
 @case("正向：夹具整条链路合法（字位→条目→异读→读音→释义）能一路建起来", group="constraints")
 def _fixture_chain_ok(cur):
     n = one(cur, """

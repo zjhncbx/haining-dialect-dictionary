@@ -56,8 +56,7 @@ COLS = {
     ],
     "dict_character": [
         "dictionary_id", "base_character_id", "character_type", "section_name",
-        "section_order", "standard_character_t", "standard_character_s",
-        "standard_character_t_status", "standard_character_s_status", "homoform_order",
+        "section_order", "homoform_order",
         "replace_character_t", "replace_character_s", "char_key", "char_key_s",
         "char_origin_type", "borrow_method", "borrow_note", "status", "doubt_note",
     ],
@@ -112,8 +111,6 @@ ENUMS = {
     ("dict_base_character", "chongniu"): {"A", "B"},
     ("dict_base_character", "status"): {"待审", "已通过", "已驳回"},
     ("dict_character", "character_type"): {"单字", "多字"},
-    ("dict_character", "standard_character_t_status"): {"自动", "已核", "已改"},
-    ("dict_character", "standard_character_s_status"): {"自动", "已核", "已改"},
     ("dict_character", "char_origin_type"): {"本字", "借用字"},
     ("dict_character", "borrow_method"): {"假借", "形声", "训读"},
     ("dict_character", "status"): {"正常", "存疑", "待考证", "保护"},
@@ -142,9 +139,6 @@ DEFAULTS = {
     ("dict_base_character", "ancient_t"): [], ("dict_base_character", "ancient_s"): [],
     ("dict_base_character", "status"): "待审",
     ("dict_character", "character_type"): "单字",
-    ("dict_character", "standard_character_s"): "",
-    ("dict_character", "standard_character_t_status"): "自动",
-    ("dict_character", "standard_character_s_status"): "自动",
     ("dict_character", "homoform_order"): 1,
     ("dict_character", "char_key_s"): "",
     ("dict_character", "char_origin_type"): "本字",
@@ -173,7 +167,7 @@ DEFAULTS = {
 # 非空且无默认值的必填列
 REQUIRED = {
     "dict_base_character": ["char_t"],
-    "dict_character": ["dictionary_id", "standard_character_t", "char_key"],
+    "dict_character": ["dictionary_id", "char_key"],
     "dict_variant_reading": ["dictionary_id", "character_id", "variant_reading_serial"],
     "dict_pron": ["dictionary_id", "variant_reading_id", "region_id", "pron_serial",
                   "roman_complete"],
@@ -301,7 +295,7 @@ class Checker:
             sheet, row.get("_row"), self.tag(row), msg))
 
     def tag(self, row):
-        for k in ("standard_character_t", "char_t", "variant_reading_serial", "seq"):
+        for k in ("char_key", "char_t", "variant_reading_serial", "seq"):
             if row.get(k) not in (None, ""):
                 return "(%s)" % row.get(k)
         return ""
@@ -334,6 +328,18 @@ class Checker:
                     if v not in (None, "") and v not in allowed:
                         self.issue(name, row, "%s=%r 不在值域 %s" % (
                             col, v, "、".join(sorted(allowed))))
+
+        # 2b) char_key / char_key_s 必须是 dict_char_key 归一形
+        #     （库里 ck_character_char_key_form 也会拦；这里先报并给出应填写法）
+        for row in data["dict_character"]:
+            for col in ("char_key", "char_key_s"):
+                v = row.get(col)
+                if v in (None, ""):
+                    continue
+                want = self._q("select dict_char_key(%s)", (v,))[0][0]
+                if want != v:
+                    self.issue("dict_character", row,
+                               "%s=%r 不是归一形，应为 %r" % (col, v, want))
 
         # 3) 表内引用（行号）
         for name, refs in REF_LOCAL.items():

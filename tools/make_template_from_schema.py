@@ -142,7 +142,7 @@ def example_rows(cols):
             sel = ", ".join(cols[name])
             extra = ""
             if name == "dict_character":
-                extra = " where standard_character_t = '喂' order by id limit 1"
+                extra = " where char_key = '喂' order by id limit 1"
             elif name == "dict_base_character":
                 extra = " order by id desc limit 1"
             elif name == "dict_variant_reading":

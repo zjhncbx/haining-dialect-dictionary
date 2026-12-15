@@ -450,9 +450,8 @@
           <div class="f"><div class="f-top"><code>id</code><span class="b pk">PK</span></div><div class="fd">条目标识，编纂内容的根节点</div></div>
           <div class="f"><div class="f-top"><code>base_character_id</code><span class="b fk">FK</span></div><div class="fd">指底层字位字位。引用范围由 char_origin_type 表达（不另设一列）：本字全引用；借用字只取字形。多字条目无字位，为空</div></div>
           <div class="f"><div class="f-top"><code>character_type</code><span class="b en">2 值</span></div><div class="fd">单字 / 多字（含熟语，靠 section_name 分栏目）。建条目时定下，之后不改</div></div>
-          <div class="f"><div class="f-top"><code>standard_character_t/_s</code></div><div class="fd">字头固定繁体为显示主形，简体并列对照（不参与繁简切换）；繁简转换状态 自动 / 已核 / 已改 各自留痕</div></div>
-          <div class="f"><div class="f-top"><code>homoform_order</code></div><div class="fd">同形序号，按 char_key（繁体字头组）编号：艙[1]、艙[2] 能共存的唯一约束就在 (dictionary_id, char_key, homoform_order)</div></div>
-          <div class="f"><div class="f-top"><code>char_key / char_key_s</code></div><div class="fd">跨辞典对齐键（OpenCC t2hn 归整 + 归一）；_s 供同字头聚合（简体查「发」带出 發/髮）</div></div>
+        <div class="f"><div class="f-top"><code>homoform_order</code></div><div class="fd">同形序号，按 char_key（繁体字头组）编号：艙[1]、艙[2] 能共存的唯一约束就在 (dictionary_id, char_key, homoform_order)</div></div>
+        <div class="f"><div class="f-top"><code>char_key / char_key_s</code></div><div class="fd">字头本体（v1.62：不再另存 standard_character_t/_s 与字头核对状态）：char_key 是繁体规范形（OpenCC t2hn 归整 + 归一键：去空白、半角标点归全角），跨辞典对齐也认它；_s 是简体形，供同字头聚合（简体查「发」带出 發/髮）与括注；编辑时实时引导成键形</div></div>
           <div class="f"><div class="f-top"><code>borrow_method</code><span class="b en">3 值</span></div><div class="fd">借用必填：假借 / 形声 / 训读——决定中古音能否用于同源比较</div></div>
           <div class="f"><div class="f-top"><code>status</code><span class="b en">4 值</span></div><div class="fd">正常 / 存疑 / 待考证 / 保护（普通编辑者不可提交修订）</div></div>
         </div>

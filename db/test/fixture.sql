@@ -102,9 +102,8 @@ with t as (
 insert into fixture_ids (k, id) select 'base_wu', id from t;
 
 with t as (
-    insert into dict_character (dictionary_id, standard_character_t, standard_character_s,
-                                char_key, char_key_s, base_character_id)
-    select d.id, '龘', '龘', '龘', '龘', b.id
+    insert into dict_character (dictionary_id, char_key, char_key_s, base_character_id)
+    select d.id, '龘', '龘', b.id
       from dict_dictionary d, fixture_ids b
      where d.slug = 'haining' and b.k = 'base_wu'
     returning id

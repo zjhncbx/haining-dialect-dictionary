@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  data-layer:
+    name: 建库 + 结构与约束测试
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_DB: dict
+          POSTGRES_USER: dict
+          POSTGRES_PASSWORD: dict_dev_only
+          POSTGRES_INITDB_ARGS: "--locale=C --encoding=UTF8"
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dict -d dict"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      PGPASSWORD: dict_dev_only
+      DICT_DSN: "host=127.0.0.1 port=5432 user=dict password=dict_dev_only dbname=dict"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: 安装依赖
+        run: pip install -r server/requirements.txt
+      - name: 建库与种子
+        run: |
+          for f in db/schema.sql db/seed/*.sql; do
+            echo "== $f"
+            psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U dict -d dict -f "$f" > /dev/null
+          done
+      - name: 结构基线与约束测试
+        run: python db/test/run_all.py
+      - name: 导入基础数据（地域、音系、中古音）
+        run: python db/import.py db/demo/海宁吴语-基础数据-20261109.xlsx --apply
+      - name: 后端只读接口测试
+        run: python -m unittest discover -s server/api -p 'test_*.py' -v
+
+  front-end:
+    name: 前端构建
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build

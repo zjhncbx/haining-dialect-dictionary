@@ -1,0 +1,245 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { api, ApiError } from '../api'
+import { ui, zh } from '../store'
+import type { CharacterDetail, Citation, RegionNode } from '../types'
+
+const props = defineProps<{ id: string }>()
+const entry = ref<CharacterDetail | null>(null)
+const regions = ref<RegionNode[]>([])
+const error = ref('')
+const activeIdx = ref(0)
+
+onMounted(async () => {
+  try {
+    const [detail, tree] = await Promise.all([api.character(props.id), api.regions()])
+    entry.value = detail
+    regions.value = tree.results
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : '加载条目失败'
+  }
+})
+
+watch(() => props.id, async (id) => {
+  activeIdx.value = 0
+  error.value = ''
+  try {
+    entry.value = await api.character(id)
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : '加载条目失败'
+  }
+})
+
+const activeVariant = computed(() => entry.value?.variants[activeIdx.value] || null)
+
+// 书名号里的文献信息按授权级别分级显示；脚注按出现顺序编号
+const footnotes = computed<Citation[]>(() => {
+  const out: Citation[] = []
+  const seen = new Set<string>()
+  const push = (c: Citation) => {
+    const k = `${c.code}|${c.page_from}|${c.page_to}`
+    if (!seen.has(k)) { seen.add(k); out.push(c) }
+  }
+  const v = activeVariant.value
+  if (!v) return out
+  for (const r of v.readings) for (const c of r.source.citations) push(c)
+  for (const m of v.meanings) {
+    for (const s of m.sentences) {
+      // 例句若在详情里带引用，后续接口补齐；本版以读音与释义引用为主
+      void s
+    }
+  }
+  return out
+})
+
+function citeNo(c: Citation): number {
+  return footnotes.value.findIndex(x => x.code === c.code && x.page_from === c.page_from && x.page_to === c.page_to) + 1
+}
+
+function citeLabel(c: Citation): string {
+  const page = c.page_from == null ? '' : (c.page_to == null || c.page_to === c.page_from
+    ? ` p.${c.page_from}` : ` p.${c.page_from}–${c.page_to}`)
+  return `《${c.title}》${page}`
+}
+
+function regionPath(): string {
+  const names: string[] = []
+  const find = (nodes: RegionNode[], target: string): boolean => {
+    for (const n of nodes) {
+      names.push(zh(n.region_name_t, n.region_name_s))
+      if (n.region_name_s === target) return true
+      if (find(n.children, target)) return true
+      names.pop()
+    }
+    return false
+  }
+  find(regions.value, '海宁')
+  return names.join(' › ') || '海宁'
+}
+
+const circled = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩']
+
+function anyAuto(...statuses: string[]): boolean {
+  return statuses.includes('自动')
+}
+</script>
+
+<template>
+  <div v-if="error" class="home-wrap"><div class="card err">{{ error }}</div></div>
+  <div v-else-if="!entry" class="home-wrap"><div class="card hint">加载中…</div></div>
+
+  <template v-else>
+    <nav class="crumb">
+      <RouterLink to="/">首页</RouterLink><span class="sep">/</span>
+      <span>{{ entry.section_name || '辞典' }}</span><span class="sep">/</span>
+      <span class="cur">{{ entry.char_key }}<sup v-if="entry.homoform_order > 1" class="hf">[{{ entry.homoform_order }}]</sup></span>
+      <span class="pill ok">{{ entry.status }}</span>
+      <span style="margin-left: auto; font-size: 11.5px; color: #cbd5e1">上次更新 {{ entry.updated_at?.slice(0, 10) }}</span>
+    </nav>
+
+    <div class="layout entry-layout">
+      <div class="col-main">
+        <!-- 字头区不参与繁简切换：char_key 为繁体规范形，char_key_s 并列对照 -->
+        <section class="card hero">
+          <div class="hero-l">
+            <h1 class="bigchar serif">{{ entry.char_key }}</h1>
+            <div class="bigchar-sub">
+              <span class="lbl">简体</span>
+              <span class="ch">{{ entry.char_key_s || entry.char_key }}</span>
+              <span v-if="entry.char_key_s === entry.char_key" class="same">繁简同形</span>
+            </div>
+          </div>
+          <div class="hero-r">
+            <div class="hero-title"><em>{{ entry.character_type }}</em></div>
+            <dl class="meta">
+              <dt>中古音韵</dt>
+              <dd class="gz">{{ entry.mc ? `${entry.mc.rhyme_book_t || ''}${entry.mc.mc_text}` : '—' }}</dd>
+              <dt>普通话读音</dt>
+              <dd><span class="py">{{ entry.base_character?.putonghua_pron || '—' }}</span></dd>
+              <dt>Unicode</dt>
+              <dd><span class="py">{{ entry.base_character?.unicode_codepoint || '—' }}</span></dd>
+              <dt>同形字序号</dt>
+              <dd>{{ entry.homoform_order }}</dd>
+              <dt>异体字</dt>
+              <dd>
+                <span v-for="(v, i) in entry.base_character?.variant_t || []" :key="i" class="chip serif">{{ v }}</span>
+                <span v-if="!entry.base_character?.variant_t?.length" class="chip none">无</span>
+              </dd>
+              <dt>古字</dt>
+              <dd>
+                <span v-for="(v, i) in entry.base_character?.ancient_t || []" :key="i" class="chip serif">{{ v }}</span>
+                <span v-if="!entry.base_character?.ancient_t?.length" class="chip none">无</span>
+              </dd>
+            </dl>
+          </div>
+        </section>
+
+        <section class="card block">
+          <div class="block-h">
+            <h2>读音与释义</h2>
+            <span class="cnt">{{ entry.variants.length }} 个异读 · {{ entry.variants.reduce((n, v) => n + v.readings.length, 0) }} 条读音</span>
+          </div>
+
+          <div class="region-bar">
+            <span class="lbl">当前地域</span>
+            <div class="region-path">{{ regionPath() }}</div>
+          </div>
+
+          <div v-if="entry.variants.length" class="tabs">
+            <button v-for="(v, i) in entry.variants" :key="v.id"
+                    :class="{ tab: true, on: i === activeIdx }" @click="activeIdx = i">
+              <i class="dot"></i>{{ v.variant_reading_type === '无' ? '本读' : v.variant_reading_type }}
+              <span class="sn">异读 {{ v.variant_reading_serial }}</span>
+            </button>
+          </div>
+
+          <!-- 读音表：没有读音的方言点不占行 -->
+          <div class="sub">
+            <div class="sub-h"><span class="ttl">读音表</span><span class="sct">行 = 方言点 · 完整拼音含声调</span></div>
+            <div class="sub-b">
+              <table class="pron">
+                <thead>
+                  <tr><th>方言点</th><th>完整拼音</th><th>国际音标</th><th>来源</th><th>说明</th></tr>
+                </thead>
+                <tbody>
+                  <tr v-for="r in activeVariant?.readings || []" :key="r.id">
+                    <td>{{ zh(r.region.region_name_t, r.region.region_name_s) }}</td>
+                    <td class="full">{{ r.roman_complete }}</td>
+                    <td class="ipa">{{ r.ipa || '—' }}</td>
+                    <td class="note">
+                      <span v-if="r.source.label">{{ r.source.label }}</span>
+                      <template v-for="c in r.source.citations" :key="c.code + String(c.page_from)">
+                        <sup class="cite">[{{ citeNo(c) }}]</sup>
+                      </template>
+                    </td>
+                    <td class="note">
+                      <span v-if="anyAuto(...(activeVariant ? [activeVariant.note_t_status, activeVariant.note_s_status] : []))" class="auto-flag">自动</span>
+                      <span v-if="zh(activeVariant?.note_t || '', activeVariant?.note_s || '')">
+                        {{ zh(activeVariant?.note_t || '', activeVariant?.note_s || '') }}
+                      </span>
+                    </td>
+                  </tr>
+                  <tr v-if="!(activeVariant?.readings || []).length"><td colspan="5" class="hint">本异读暂无读音记录</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 释义：繁简切换只作用于释义与例句 -->
+          <div class="sub">
+            <div class="sub-h"><span class="ttl">释义</span><span class="sct">{{ activeVariant?.meanings.length || 0 }} 个义项</span></div>
+            <div class="sub-b">
+              <div v-for="(m, i) in activeVariant?.meanings || []" :key="m.id" class="sense">
+                <div class="sense-h">
+                  <span class="num">{{ circled[i] || m.meaning_serial }}</span>
+                  <span v-if="m.meaning_class" class="pos">{{ m.meaning_class }}</span>
+                  <span class="sn">释义序号 {{ m.meaning_serial }}</span>
+                </div>
+                <p class="def gz">
+                  {{ zh(m.meaning_main_t, m.meaning_main_s) }}
+                  <span v-if="anyAuto(m.meaning_main_t_status, m.meaning_main_s_status)" class="auto-flag">自动</span>
+                </p>
+                <div v-for="s in m.sentences" :key="s.id" class="sent">
+                  <span class="sent-t">{{ zh(s.sentence_main_t, s.sentence_main_s) }}</span>
+                  <span v-if="anyAuto(s.sentence_main_t_status, s.sentence_main_s_status)" class="auto-flag">自动</span>
+                  <span v-if="s.explanation_t || s.explanation_s" class="sent-e">
+                    （{{ zh(s.explanation_t, s.explanation_s) }}）
+                  </span>
+                </div>
+              </div>
+              <p v-if="!(activeVariant?.meanings || []).length" class="hint">本异读暂无释义</p>
+            </div>
+          </div>
+
+          <!-- 参考文献脚注 -->
+          <div v-if="footnotes.length" class="sub">
+            <div class="sub-h"><span class="ttl">参考文献</span></div>
+            <div class="sub-b refs">
+              <div v-for="(c, i) in footnotes" :key="c.code + String(c.page_from)" class="ref">
+                <span class="ref-no">[{{ i + 1 }}]</span>
+                <span>{{ citeLabel(c) }}（{{ c.quote_type }}，{{ c.license_level }}）</span>
+                <span v-if="c.excerpt" class="ref-excerpt">「{{ c.excerpt }}」</span>
+                <a v-if="c.source_url" :href="c.source_url" target="_blank" rel="noopener">来源</a>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </template>
+</template>
+
+<style scoped>
+.entry-layout { grid-template-columns: minmax(0, 1fr); }
+.home-wrap { max-width: 1180px; margin: 0 auto; padding: 32px 28px; }
+.err { padding: 18px 24px; color: #b91c1c; }
+.hint { font-size: 12.5px; color: var(--muted); margin: 4px 0; }
+.auto-flag { display: inline-block; margin-left: 6px; padding: 0 5px; font-size: 10px; color: #92400e; background: #fef3c7; border: 1px solid #fde68a; border-radius: 3px; vertical-align: 1px; }
+.cite { color: var(--blue); font-size: 10.5px; margin-left: 3px; }
+.sent { font-size: 12.5px; color: var(--ink3); margin: 8px 0 0 22px; line-height: 1.8; }
+.sent-e { color: var(--muted); }
+.refs { padding: 10px 0 2px; }
+.ref { font-size: 12px; color: var(--ink3); line-height: 1.8; display: flex; gap: 8px; align-items: baseline; }
+.ref-no { color: var(--blue); font-weight: 700; flex: none; }
+.ref-excerpt { color: var(--muted); }
+</style>

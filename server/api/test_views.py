@@ -1,0 +1,204 @@
+"""0.3 只读接口测试。直接连配置库（CI 建库后运行），不依赖 Django 测试库迁移。"""
+import os
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+
+import django  # noqa: E402
+
+django.setup()
+
+import psycopg2  # noqa: E402
+from django.conf import settings  # noqa: E402
+from django.db import connection  # noqa: E402
+from django.test import RequestFactory  # noqa: E402
+from django.test.utils import CaptureQueriesContext  # noqa: E402
+
+from api import views  # noqa: E402
+
+
+class ReadOnlyApiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rf = RequestFactory()
+        p = settings.DATABASES["default"]
+        cls.conn = psycopg2.connect(
+            host=p["HOST"], port=p["PORT"], user=p["USER"],
+            password=p["PASSWORD"], dbname=p["NAME"],
+        )
+        cls.conn.autocommit = True
+        cls.cur = cls.conn.cursor()
+        cls.ids = {}
+        cls._fixture()
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            # 按顺序删；dict_character 级联清掉异读/读音/释义
+            for key in ("char_hidden", "char_fixture", "base_hidden", "base_fixture", "region_fixture"):
+                if cls.ids.get(key):
+                    table = "dict_region" if key.startswith("region") else (
+                        "dict_base_character" if key.startswith("base") else "dict_character"
+                    )
+                    cls.cur.execute(f"DELETE FROM {table} WHERE id = %s", (cls.ids[key],))
+        finally:
+            cls.cur.close()
+            cls.conn.close()
+
+    @classmethod
+    def _fixture(cls):
+        cur = cls.cur
+        cur.execute("SELECT id FROM dict_dictionary WHERE slug='haining'")
+        did = cur.fetchone()[0]
+        cls.ids["did"] = did
+        cur.execute(
+            "SELECT id FROM dict_region WHERE dictionary_id=%s AND region_kind='方言点' ORDER BY id LIMIT 1",
+            (did,),
+        )
+        row = cur.fetchone()
+        if row:
+            rid = row[0]
+        else:
+            cur.execute(
+                """INSERT INTO dict_region (dictionary_id, region_name_t, region_name_s, region_kind)
+                   VALUES (%s, '測試點', '测试点', '方言点') RETURNING id""", (did,),
+            )
+            rid = cur.fetchone()[0]
+            cls.ids["region_fixture"] = rid
+        cls.ids["rid"] = rid
+
+        for suffix, status in (("fixture", "正常"), ("hidden", "保护")):
+            ch = "龘" if suffix == "fixture" else "𠀀"
+            cur.execute(
+                "INSERT INTO dict_base_character (char_t, char_s, status, mc_status) "
+                "VALUES (%s, %s, '已通过', '尚未查证') RETURNING id", (ch, ch),
+            )
+            cls.ids["base_" + suffix] = cur.fetchone()[0]
+            cur.execute(
+                """INSERT INTO dict_character (dictionary_id, char_key, char_key_s,
+                                               base_character_id, status)
+                   VALUES (%s, %s, %s, %s, %s) RETURNING id""",
+                (did, ch, ch, cls.ids["base_" + suffix], status),
+            )
+            cls.ids["char_" + suffix] = cur.fetchone()[0]
+
+        cid = cls.ids["char_fixture"]
+        cur.execute(
+            """INSERT INTO dict_variant_reading (dictionary_id, character_id,
+                                                 variant_reading_serial, variant_reading_type)
+               VALUES (%s, %s, 1, '文读') RETURNING id""", (did, cid),
+        )
+        vid = cur.fetchone()[0]
+        cur.execute(
+            """INSERT INTO dict_pron (dictionary_id, variant_reading_id, region_id,
+                                      pron_serial, roman_complete, source_type)
+               VALUES (%s, %s, %s, 1, 'pa1', '待考')""", (did, vid, rid),
+        )
+        cur.execute(
+            """INSERT INTO dict_meaning (dictionary_id, variant_reading_id, meaning_serial,
+                                         meaning_main_t, meaning_main_s)
+               VALUES (%s, %s, 1, '测试释义', '测试释义')""", (did, vid),
+        )
+
+    def call(self, fn, path="/api/", params=None, **kwargs):
+        return fn(self.rf.get(path, params or {}), **kwargs)
+
+    def test_health(self):
+        r = self.call(views.health, "/api/health")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["db"], "ok")
+        self.assertGreaterEqual(r.data["dictionaries"], 1)
+
+    def test_dictionaries(self):
+        r = self.call(views.dictionaries, "/api/dictionaries")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["results"][0]["slug"], "haining")
+        self.assertGreaterEqual(r.data["results"][0]["point_count"], 1)
+
+    def test_regions_tree(self):
+        r = self.call(views.regions, "/api/regions")
+        self.assertEqual(r.status_code, 200)
+        flat = []
+
+        def walk(nodes):
+            for n in nodes:
+                flat.append(n)
+                walk(n["children"])
+        walk(r.data["results"])
+        self.assertTrue(any(n["can_hold_pron"] for n in flat))
+        for n in flat:
+            self.assertEqual(n["can_hold_pron"], n["region_kind"] == "方言点")
+
+    def test_region_phonology_effective(self):
+        tree = self.call(views.regions, "/api/regions").data["results"]
+        flat = []
+
+        def walk(nodes):
+            for n in nodes:
+                flat.append(n)
+                walk(n["children"])
+        walk(tree)
+        xs = next(n for n in flat if n["region_name_s"] == "硖石")
+        r = self.call(views.region_phonology, f"/api/regions/{xs['id']}/phonology", region_id=xs["id"])
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["counts"]["finals"], 42)
+        self.assertEqual(r.data["counts"]["tones"], 8)
+        # 缺席项不出现：硖石 42 个韵母而非基准集 46 个
+        self.assertEqual(len(r.data["finals"]), 42)
+
+    def test_character_list(self):
+        r = self.call(views.character_list, "/api/characters", {"q": "龘"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["count"], 1)
+        self.assertEqual(r.data["results"][0]["char_key"], "龘")
+        self.assertEqual(r.data["results"][0]["matched_by"], "exact")
+        self.assertEqual(r.data["results"][0]["pron_count"], 1)
+
+        r = self.call(views.character_list, "/api/characters", {"q": "龘测试"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["count"], 0)
+
+        r = self.call(views.character_list, "/api/characters", {"q": ""})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.data["error"]["code"], "bad_request")
+
+        r = self.call(views.character_list, "/api/characters", {"q": "龘", "mode": "pinyin"})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.data["error"]["code"], "not_implemented")
+
+        r = self.call(views.character_list, "/api/characters", {"q": "龘", "dictionary": "no-such"})
+        self.assertEqual(r.status_code, 404)
+        self.assertEqual(r.data["error"]["code"], "dictionary_not_found")
+
+    def test_character_detail_and_sql_budget(self):
+        cid = self.ids["char_fixture"]
+        with CaptureQueriesContext(connection) as cap:
+            r = self.call(views.character_detail, f"/api/characters/{cid}", character_id=cid)
+        self.assertEqual(r.status_code, 200)
+        self.assertLess(len(cap), 10, f"详情接口 SQL 数应 < 10，实际 {len(cap)}")
+        d = r.data
+        self.assertEqual(d["char_key"], "龘")
+        self.assertEqual(d["char_origin_type"], "本字")
+        self.assertEqual(d["base_character"]["unicode_codepoint"], "U+9F98")
+        self.assertEqual(len(d["variants"]), 1)
+        self.assertEqual(len(d["variants"][0]["readings"]), 1)
+        self.assertEqual(len(d["variants"][0]["meanings"]), 1)
+        pron = d["variants"][0]["readings"][0]
+        self.assertEqual(pron["roman_complete"], "pa1")
+        self.assertEqual(pron["source"]["label"], "来源待考")
+        self.assertEqual(pron["source"]["gap"], "no_evidence")
+        self.assertNotIn("region_gap", d)  # 匿名请求不返回编纂进度
+
+    def test_public_visibility(self):
+        r = self.call(views.character_detail, f"/api/characters/{self.ids['char_hidden']}",
+                      character_id=self.ids["char_hidden"])
+        self.assertEqual(r.status_code, 404)
+        r = self.call(views.character_list, "/api/characters", {"q": "𠀀"})
+        self.assertEqual(r.data["count"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

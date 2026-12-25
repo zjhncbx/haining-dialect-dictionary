@@ -6,7 +6,7 @@
 
 ## 0.1 · 数据层 ✅
 
-- [x] `db/schema.sql` 一次跑通：54 表 / 13 视图 / 43 触发器
+- [x] `db/schema.sql` 一次跑通：54 表 / 13 视图 / 42 触发器
 - [x] 需求说明书 v1.40，含验收清单
 - [x] 仓库骨架、双协议、本地一键起库
 - [x] 冒烟测试 81 项（脚本暂未入库，见 `db/README.md`）
@@ -35,9 +35,9 @@
 - [ ] 本地登录（先不做注册找回，管理员建号）
 - [ ] 底层字位匹配：单字按字头认领底层字位（匹配不到走「申请添加字位」，平台超管审核）
 - [ ] 单字条目表单：字头、栏目、地域、异读、读音（含**来源类型**，§6.2.17）、释义（可空）、音频（可空）
-- [ ] 繁简双份（用 [opencc-haining-wu-traditional](https://github.com/zjhncbx/opencc-haining-wu-traditional) 词表）与核对状态角标（`auto` 标黄）
+- [ ] 繁简双份（用 [opencc-haining-wu-traditional](https://github.com/zjhncbx/opencc-haining-wu-traditional) 词表）与核对状态角标（「自动」标黄；字头除外）
 - [ ] 提交生成修订（**编辑摘要必填**）→ 审核**通过 / 驳回 / 标记存疑**三种操作
-- [ ] 条目页按[已定版式](docs/design/entry-page.html)渲染；首页 + 词头检索入口
+- [x] 条目页按[已定版式](docs/design/entry-page.html)渲染（只读切片，暂不含地图/右侧栏）；首页 + 词头检索入口
 
 **完成标志**：非技术志愿者照 README 能独立完成一次「新建 → 提交 → 审核 → 上线」，全程不用人盯着。50 条真实条目走完这条链，没有字段不够用。
 

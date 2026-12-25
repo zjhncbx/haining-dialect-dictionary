@@ -462,6 +462,26 @@ def character_detail(request, character_id):
             }
             corpus_by_pron.setdefault(r["pron_id"], []).append(item)
 
+    # 示范音频：主音频排最前（dict_pron_audio）；0.3 只标明有无与主音频，播放地址留给 0.4
+    audio_by_pron = {}
+    if pron_ids:
+        ph = ",".join(["%s"] * len(pron_ids))
+        a_rows = fetch(
+            f"""SELECT pa.pron_id, a.id, a.duration_ms, a.mime_type, a.recorded_at,
+                       pa.is_primary, pa.sort_order
+                  FROM dict_pron_audio pa
+                  JOIN dict_reference_audio a ON a.id = pa.audio_id
+                 WHERE pa.pron_id IN ({ph})
+                 ORDER BY pa.pron_id, pa.is_primary DESC, pa.sort_order, a.id""",
+            pron_ids,
+        )
+        for r in a_rows:
+            audio_by_pron.setdefault(r["pron_id"], []).append({
+                "id": r["id"], "duration_ms": r["duration_ms"],
+                "mime_type": r["mime_type"], "recorded_at": iso(r["recorded_at"]),
+                "is_primary": r["is_primary"], "sort_order": r["sort_order"],
+            })
+
     # 需要拼 IPA 时才查音系表
     phon_map = {}
     if any(not r["ipa"] and syl_by_pron.get(r["id"]) for r in pron_rows):
@@ -478,13 +498,15 @@ def character_detail(request, character_id):
             "roman_complete": r["roman_complete"], "roman_no_tone": r["roman_no_tone"],
             "ipa": compose_ipa(r, syl_by_pron.get(r["id"], []), phon_map),
             "region": {"id": r["region_id"], "region_name_t": r["region_name_t"], "region_name_s": r["region_name_s"]},
+            "note_t": r["note_t"], "note_s": r["note_s"],
+            "note_t_status": r["note_t_status"], "note_s_status": r["note_s_status"],
             "source_type": r["source_type"], "source_note": r["source_note"],
             "source": build_source(
                 r,
                 citations_by_target.get(("读音", r["id"]), []),
                 corpus_by_pron.get(r["id"], []),
             ),
-            "audios": [],
+            "audios": audio_by_pron.get(r["id"], []),
         })
     meanings_by_vr = {}
     for m in meaning_rows:

@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { api, ApiError } from '../api'
 import { ui, zh } from '../store'
-import type { CharacterDetail, Citation, RegionNode } from '../types'
+import type { CharacterDetail, Citation, RegionNode, Variant } from '../types'
 
 const props = defineProps<{ id: string }>()
 const entry = ref<CharacterDetail | null>(null)
@@ -30,7 +30,24 @@ watch(() => props.id, async (id) => {
   }
 })
 
-const activeVariant = computed(() => entry.value?.variants[activeIdx.value] || null)
+const activeVariant = computed<Variant | null>(() => {
+  const e = entry.value
+  if (!e) return null
+  if (e.variants.length) return e.variants[activeIdx.value] || null
+  // 多字条目没有异读层：readings / meanings 直接挂顶层（契约 §3.6）
+  if (!e.readings) return null
+  return {
+    id: 0, variant_reading_serial: 0, variant_reading_type: '无',
+    note_t: '', note_s: '', note_t_status: '', note_s_status: '',
+    readings: e.readings, meanings: e.meanings || [],
+  }
+})
+
+const totalReadings = computed(() => {
+  const e = entry.value
+  if (!e) return 0
+  return e.variants.length ? e.variants.reduce((n, v) => n + v.readings.length, 0) : (e.readings?.length || 0)
+})
 
 // 书名号里的文献信息按授权级别分级显示；脚注按出现顺序编号
 const footnotes = computed<Citation[]>(() => {
@@ -137,7 +154,7 @@ function anyAuto(...statuses: string[]): boolean {
         <section class="card block">
           <div class="block-h">
             <h2>读音与释义</h2>
-            <span class="cnt">{{ entry.variants.length }} 个异读 · {{ entry.variants.reduce((n, v) => n + v.readings.length, 0) }} 条读音</span>
+            <span class="cnt">{{ entry.variants.length ? entry.variants.length + ' 个异读 · ' : '' }}{{ totalReadings }} 条读音</span>
           </div>
 
           <div class="region-bar">
@@ -159,24 +176,31 @@ function anyAuto(...statuses: string[]): boolean {
             <div class="sub-b">
               <table class="pron">
                 <thead>
-                  <tr><th>方言点</th><th>完整拼音</th><th>国际音标</th><th>来源</th><th>说明</th></tr>
+                  <tr><th>方言点</th><th>完整拼音</th><th>国际音标</th><th>音频</th><th>说明</th></tr>
                 </thead>
                 <tbody>
                   <tr v-for="r in activeVariant?.readings || []" :key="r.id">
                     <td>{{ zh(r.region.region_name_t, r.region.region_name_s) }}</td>
                     <td class="full">{{ r.roman_complete }}</td>
                     <td class="ipa">{{ r.ipa || '—' }}</td>
-                    <td class="note">
-                      <span v-if="r.source.label">{{ r.source.label }}</span>
-                      <template v-for="c in r.source.citations" :key="c.code + String(c.page_from)">
-                        <sup class="cite">[{{ citeNo(c) }}]</sup>
-                      </template>
+                    <!-- 音频列位固定：没有录音时按钮保留但置灰（决策 v1.41） -->
+                    <td class="audio-cell">
+                      <button
+                        type="button"
+                        class="audio"
+                        :disabled="!r.audios.length"
+                        :title="r.audios.length ? '录音播放接口 0.4 开放' : '暂无录音'"
+                      >▶ 播放</button>
                     </td>
                     <td class="note">
-                      <span v-if="anyAuto(...(activeVariant ? [activeVariant.note_t_status, activeVariant.note_s_status] : []))" class="auto-flag">自动</span>
-                      <span v-if="zh(activeVariant?.note_t || '', activeVariant?.note_s || '')">
-                        {{ zh(activeVariant?.note_t || '', activeVariant?.note_s || '') }}
-                      </span>
+                      <template v-if="zh(r.note_t, r.note_s)">
+                        {{ zh(r.note_t, r.note_s) }}<span v-if="anyAuto(r.note_t_status, r.note_s_status)" class="auto-flag">自动</span>
+                      </template>
+                      <span v-else class="none-txt">暂无</span>
+                      <template v-for="c in r.source.citations" :key="c.code + String(c.page_from)">
+                        <sup class="cite" :title="citeLabel(c)">[{{ citeNo(c) }}]</sup>
+                      </template>
+                      <span v-if="!r.source.citations.length && r.source.label" class="src-txt">{{ r.source.label }}</span>
                     </td>
                   </tr>
                   <tr v-if="!(activeVariant?.readings || []).length"><td colspan="5" class="hint">本异读暂无读音记录</td></tr>
@@ -208,6 +232,15 @@ function anyAuto(...statuses: string[]): boolean {
                 </div>
               </div>
               <p v-if="!(activeVariant?.meanings || []).length" class="hint">本异读暂无释义</p>
+              <!-- 异读整体说明：异读维度的注释，放在释义最后（不是读音表的说明列） -->
+              <div v-if="entry.variants.length && activeVariant" class="vnote">
+                <span class="vt">异读说明</span>
+                <template v-if="zh(activeVariant.note_t, activeVariant.note_s)">
+                  <span>{{ zh(activeVariant.note_t, activeVariant.note_s) }}</span>
+                  <span v-if="anyAuto(activeVariant.note_t_status, activeVariant.note_s_status)" class="auto-flag">自动</span>
+                </template>
+                <span v-else class="none-txt">暂无</span>
+              </div>
             </div>
           </div>
 
@@ -236,6 +269,9 @@ function anyAuto(...statuses: string[]): boolean {
 .hint { font-size: 12.5px; color: var(--muted); margin: 4px 0; }
 .auto-flag { display: inline-block; margin-left: 6px; padding: 0 5px; font-size: 10px; color: #92400e; background: #fef3c7; border: 1px solid #fde68a; border-radius: 3px; vertical-align: 1px; }
 .cite { color: var(--blue); font-size: 10.5px; margin-left: 3px; }
+.audio:disabled { color: #cbd5e1; background: #f2f5f9; cursor: not-allowed; }
+.audio-cell { white-space: nowrap; }
+.src-txt { color: var(--muted); font-size: 11.5px; }
 .sent { font-size: 12.5px; color: var(--ink3); margin: 8px 0 0 22px; line-height: 1.8; }
 .sent-e { color: var(--muted); }
 .refs { padding: 10px 0 2px; }

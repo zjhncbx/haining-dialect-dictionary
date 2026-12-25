@@ -84,6 +84,15 @@ export interface Source {
   }>
 }
 
+export interface PronAudio {
+  id: number
+  duration_ms: number
+  mime_type: string
+  recorded_at: string | null
+  is_primary: boolean
+  sort_order: number
+}
+
 export interface Reading {
   id: number
   pron_serial: number
@@ -91,10 +100,14 @@ export interface Reading {
   roman_no_tone: string
   ipa: string | null
   region: { id: number; region_name_t: string; region_name_s: string }
+  note_t: string
+  note_s: string
+  note_t_status: string
+  note_s_status: string
   source_type: '文献' | '田野' | '本站首发' | '待考'
   source_note: string | null
   source: Source
-  audios: unknown[]
+  audios: PronAudio[]
 }
 
 export interface Sentence {

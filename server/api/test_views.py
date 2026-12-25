@@ -94,8 +94,9 @@ class ReadOnlyApiTests(unittest.TestCase):
         vid = cur.fetchone()[0]
         cur.execute(
             """INSERT INTO dict_pron (dictionary_id, variant_reading_id, region_id,
-                                      pron_serial, roman_complete, source_type)
-               VALUES (%s, %s, %s, 1, 'pa1', '待考')""", (did, vid, rid),
+                                      pron_serial, roman_complete,
+                                      note_t, note_s, note_t_status, note_s_status, source_type)
+               VALUES (%s, %s, %s, 1, 'pa1', '新派。', '新派。', '已核', '已核', '待考')""", (did, vid, rid),
         )
         cur.execute(
             """INSERT INTO dict_meaning (dictionary_id, variant_reading_id, meaning_serial,
@@ -188,8 +189,14 @@ class ReadOnlyApiTests(unittest.TestCase):
         self.assertEqual(len(d["variants"][0]["meanings"]), 1)
         pron = d["variants"][0]["readings"][0]
         self.assertEqual(pron["roman_complete"], "pa1")
+        self.assertEqual(pron["note_t"], "新派。")
+        self.assertEqual(pron["note_s"], "新派。")
+        self.assertEqual(pron["note_t_status"], "已核")
+        self.assertEqual(pron["audios"], [])
         self.assertEqual(pron["source"]["label"], "来源待考")
         self.assertEqual(pron["source"]["gap"], "no_evidence")
+        # 异读维度的说明在 variants[].note_*，与读音行 note_* 不是同一层
+        self.assertIn("note_t", d["variants"][0])
         self.assertNotIn("region_gap", d)  # 匿名请求不返回编纂进度
 
     def test_public_visibility(self):

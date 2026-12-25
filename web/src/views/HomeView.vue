@@ -168,8 +168,11 @@ onBeforeUnmount(() => {
       <ul v-else class="hits">
         <li v-for="r in results" :key="r.character_id">
           <RouterLink :to="`/char/${r.character_id}`" class="hit">
-            <span class="head serif">{{ r.char_key }}</span>
+            <span class="head serif">
+              {{ r.char_key }}<sup v-if="r.homoform_count > 1" class="hit-order">[{{ r.homoform_order }}]</sup>
+            </span>
             <span v-if="r.char_key_s && r.char_key_s !== r.char_key" class="sub">（{{ r.char_key_s }}）</span>
+            <span v-if="r.char_origin_type === '借用字'" class="borrow-badge">借用字</span>
             <span class="meta">{{ r.section_name || (r.character_type === '单字' ? '单字' : '多字') }}</span>
             <span class="meta">{{ r.pron_count }} 条读音</span>
             <span v-if="r.first_meaning_t || r.first_meaning_s" class="def">
@@ -215,7 +218,9 @@ onBeforeUnmount(() => {
 .hit { display: flex; align-items: baseline; gap: 10px; padding: 12px 4px; border-bottom: 1px dashed var(--line2); text-decoration: none; color: inherit; }
 .hit:hover { color: var(--blue-d); }
 .hit .head { font-size: 24px; font-weight: 700; }
+.hit-order { margin-left: 2px; font-size: 11px; font-weight: 600; color: var(--blue); vertical-align: super; }
 .hit .sub { font-size: 13px; color: var(--muted); }
+.borrow-badge { flex: none; font-size: 10.5px; font-weight: 600; color: var(--amber); background: var(--amber-bg); border: 1px solid #fde68a; border-radius: 4px; padding: 0 6px; line-height: 1.7; }
 .hit .meta { font-size: 11px; color: var(--muted); background: var(--bg2); border-radius: 4px; padding: 2px 7px; }
 .hit .def { margin-left: auto; font-size: 13px; color: var(--ink3); }
 .err { padding: 18px 24px; color: #b91c1c; }

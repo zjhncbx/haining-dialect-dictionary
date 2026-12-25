@@ -9,6 +9,7 @@ const entry = ref<CharacterDetail | null>(null)
 const regions = ref<RegionNode[]>([])
 const error = ref('')
 const activeIdx = ref(0)
+const isBorrow = computed(() => entry.value?.char_origin_type === '借用字')
 
 onMounted(async () => {
   try {
@@ -109,7 +110,7 @@ function anyAuto(...statuses: string[]): boolean {
     <nav class="crumb">
       <RouterLink to="/">首页</RouterLink><span class="sep">/</span>
       <span>{{ entry.section_name || '辞典' }}</span><span class="sep">/</span>
-      <span class="cur">{{ entry.char_key }}<sup v-if="entry.homoform_order > 1" class="hf">[{{ entry.homoform_order }}]</sup></span>
+      <span class="cur">{{ entry.char_key }}<sup v-if="entry.homoform_count > 1" class="hf">[{{ entry.homoform_order }}]</sup></span>
       <span class="pill ok">{{ entry.status }}</span>
       <span style="margin-left: auto; font-size: 11.5px; color: #cbd5e1">上次更新 {{ entry.updated_at?.slice(0, 10) }}</span>
     </nav>
@@ -127,12 +128,23 @@ function anyAuto(...statuses: string[]): boolean {
             </div>
           </div>
           <div class="hero-r">
-            <div class="hero-title"><em>{{ entry.character_type }}</em></div>
+            <div class="hero-title">
+              <em>{{ entry.character_type }}</em>
+              <span v-if="isBorrow" class="pill borrow">借用字</span>
+            </div>
             <dl class="meta">
-              <dt>中古音韵</dt>
-              <dd class="gz">{{ entry.mc ? `${entry.mc.rhyme_book_t || ''}${entry.mc.mc_text}` : '—' }}</dd>
-              <dt>普通话读音</dt>
-              <dd><span class="py">{{ entry.base_character?.putonghua_pron || '—' }}</span></dd>
+              <template v-if="isBorrow">
+                <dt>借用方式</dt>
+                <dd>{{ entry.borrow_method || '—' }}</dd>
+                <dt>借用说明</dt>
+                <dd>{{ entry.borrow_note || '暂无' }}</dd>
+              </template>
+              <template v-else>
+                <dt>中古音韵</dt>
+                <dd class="gz">{{ entry.mc ? `${entry.mc.rhyme_book_t || ''}${entry.mc.mc_text}` : '—' }}</dd>
+                <dt>普通话读音</dt>
+                <dd><span class="py">{{ entry.base_character?.putonghua_pron || '—' }}</span></dd>
+              </template>
               <dt>Unicode</dt>
               <dd><span class="py">{{ entry.base_character?.unicode_codepoint || '—' }}</span></dd>
               <dt>同形字序号</dt>

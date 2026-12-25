@@ -38,7 +38,7 @@ class ReadOnlyApiTests(unittest.TestCase):
     def tearDownClass(cls):
         try:
             # 按顺序删；dict_character 级联清掉异读/读音/释义
-            for key in ("char_hidden", "char_fixture", "base_hidden", "base_fixture", "region_fixture"):
+            for key in ("char_hidden", "char_fixture_borrow", "char_fixture", "base_hidden", "base_fixture", "region_fixture"):
                 if cls.ids.get(key):
                     table = "dict_region" if key.startswith("region") else (
                         "dict_base_character" if key.startswith("base") else "dict_character"
@@ -84,6 +84,15 @@ class ReadOnlyApiTests(unittest.TestCase):
                 (did, ch, ch, cls.ids["base_" + suffix], status),
             )
             cls.ids["char_" + suffix] = cur.fetchone()[0]
+
+        cur.execute(
+            """INSERT INTO dict_character (dictionary_id, char_key, char_key_s,
+                                           base_character_id, homoform_order, status,
+                                           char_origin_type, borrow_method, borrow_note)
+               VALUES (%s, %s, %s, %s, 2, '正常', '借用字', '假借', '测试借用说明') RETURNING id""",
+            (did, "龘", "龘", cls.ids["base_fixture"]),
+        )
+        cls.ids["char_fixture_borrow"] = cur.fetchone()[0]
 
         cid = cls.ids["char_fixture"]
         cur.execute(
@@ -153,10 +162,18 @@ class ReadOnlyApiTests(unittest.TestCase):
     def test_character_list(self):
         r = self.call(views.character_list, "/api/characters", {"q": "龘"})
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.data["count"], 1)
-        self.assertEqual(r.data["results"][0]["char_key"], "龘")
-        self.assertEqual(r.data["results"][0]["matched_by"], "exact")
-        self.assertEqual(r.data["results"][0]["pron_count"], 1)
+        self.assertEqual(r.data["count"], 2)
+        first, borrowed = r.data["results"]
+        self.assertEqual(first["char_key"], "龘")
+        self.assertEqual(first["homoform_order"], 1)
+        self.assertEqual(first["homoform_count"], 2)
+        self.assertEqual(first["char_origin_type"], "本字")
+        self.assertEqual(first["matched_by"], "exact")
+        self.assertEqual(first["pron_count"], 1)
+        self.assertEqual(borrowed["homoform_order"], 2)
+        self.assertEqual(borrowed["homoform_count"], 2)
+        self.assertEqual(borrowed["char_origin_type"], "借用字")
+        self.assertEqual(borrowed["borrow_method"], "假借")
 
         r = self.call(views.character_list, "/api/characters", {"q": "龘测试"})
         self.assertEqual(r.status_code, 200)
@@ -182,6 +199,8 @@ class ReadOnlyApiTests(unittest.TestCase):
         self.assertLess(len(cap), 10, f"详情接口 SQL 数应 < 10，实际 {len(cap)}")
         d = r.data
         self.assertEqual(d["char_key"], "龘")
+        self.assertEqual(d["homoform_order"], 1)
+        self.assertEqual(d["homoform_count"], 2)
         self.assertEqual(d["char_origin_type"], "本字")
         self.assertEqual(d["base_character"]["unicode_codepoint"], "U+9F98")
         self.assertEqual(len(d["variants"]), 1)
@@ -198,6 +217,20 @@ class ReadOnlyApiTests(unittest.TestCase):
         # 异读维度的说明在 variants[].note_*，与读音行 note_* 不是同一层
         self.assertIn("note_t", d["variants"][0])
         self.assertNotIn("region_gap", d)  # 匿名请求不返回编纂进度
+
+        borrowed = self.call(
+            views.character_detail,
+            f"/api/characters/{self.ids['char_fixture_borrow']}",
+            character_id=self.ids["char_fixture_borrow"],
+        ).data
+        self.assertEqual(borrowed["homoform_order"], 2)
+        self.assertEqual(borrowed["homoform_count"], 2)
+        self.assertEqual(borrowed["char_origin_type"], "借用字")
+        self.assertEqual(borrowed["borrow_method"], "假借")
+        self.assertEqual(borrowed["borrow_note"], "测试借用说明")
+        self.assertIsNone(borrowed["mc"])
+        self.assertIsNone(borrowed["base_character"]["putonghua_pron"])
+        self.assertIsNone(borrowed["base_character"]["putonghua_meaning"])
 
     def test_public_visibility(self):
         r = self.call(views.character_detail, f"/api/characters/{self.ids['char_hidden']}",

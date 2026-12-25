@@ -44,6 +44,9 @@ export interface CharacterSummary {
   char_key_s: string
   character_type: '单字' | '多字'
   homoform_order: number
+  homoform_count: number
+  char_origin_type: '本字' | '借用字'
+  borrow_method: string | null
   section_name: string | null
   pron_count: number
   first_pron: string | null
@@ -155,6 +158,7 @@ export interface CharacterDetail {
   section_name: string | null
   section_order: number | null
   homoform_order: number
+  homoform_count: number
   char_key: string
   char_key_s: string
   char_origin_type: '本字' | '借用字'

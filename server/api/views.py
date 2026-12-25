@@ -188,6 +188,9 @@ def character_list(request):
     like = key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     rows = fetch(
         """SELECT c.id, c.char_key, c.char_key_s, c.character_type, c.homoform_order,
+                  c.char_origin_type, c.borrow_method,
+                  (SELECT count(*) FROM dict_character hc
+                    WHERE hc.dictionary_id = c.dictionary_id AND hc.char_key = c.char_key) AS homoform_count,
                   c.section_name,
                   (SELECT count(*) FROM dict_variant_reading vr
                      JOIN dict_pron p ON p.variant_reading_id = vr.id
@@ -209,7 +212,7 @@ def character_list(request):
               AND (c.char_key = %s OR c.char_key_s = %s
                    OR c.char_key LIKE %s ESCAPE '\\' OR c.char_key_s LIKE %s ESCAPE '\\')
             ORDER BY CASE WHEN c.char_key = %s OR c.char_key_s = %s THEN 0 ELSE 1 END,
-                     c.character_type DESC, c.section_order NULLS LAST, c.id""",
+                     c.character_type DESC, c.section_order NULLS LAST, c.homoform_order, c.id""",
         [d.id, key, key, like, like, key, key],
     )
     if ctype:
@@ -226,6 +229,9 @@ def character_list(request):
             "char_key_s": r["char_key_s"],
             "character_type": r["character_type"],
             "homoform_order": r["homoform_order"],
+            "homoform_count": r["homoform_count"],
+            "char_origin_type": r["char_origin_type"],
+            "borrow_method": r["borrow_method"],
             "section_name": r["section_name"],
             "pron_count": r["pron_count"],
             "first_pron": r["first_pron"],
@@ -309,6 +315,8 @@ def character_detail(request, character_id):
     d = resolve_dictionary(request)
     base = fetch(
         """SELECT c.*, rev.status AS rev_status,
+                  (SELECT count(*) FROM dict_character hc
+                    WHERE hc.dictionary_id = c.dictionary_id AND hc.char_key = c.char_key) AS homoform_count,
                   b.char_t AS b_char_t, b.char_s AS b_char_s,
                   b.unicode_codepoint, b.list_section, b.list_order,
                   b.mc_status, b.rhyme_book_id, b.rhyme_scheme,
@@ -559,6 +567,7 @@ def character_detail(request, character_id):
         "id": c["id"], "dictionary_id": c["dictionary_id"],
         "character_type": c["character_type"], "section_name": c["section_name"],
         "section_order": c["section_order"], "homoform_order": c["homoform_order"],
+        "homoform_count": c["homoform_count"],
         "char_key": c["char_key"], "char_key_s": c["char_key_s"],
         "char_origin_type": c["char_origin_type"],
         "borrow_method": c["borrow_method"], "borrow_note": c["borrow_note"],
@@ -570,7 +579,8 @@ def character_detail(request, character_id):
             "id": c["base_character_id"], "char_t": c["b_char_t"], "char_s": c["b_char_s"],
             "unicode_codepoint": c["unicode_codepoint"], "list_section": c["list_section"],
             "list_order": c["list_order"],
-            "putonghua_pron": c["putonghua_pron"], "putonghua_meaning": c["putonghua_meaning"],
+            "putonghua_pron": None if is_borrow else c["putonghua_pron"],
+            "putonghua_meaning": None if is_borrow else c["putonghua_meaning"],
             "variant_t": c["variant_t"], "variant_s": c["variant_s"],
             "ancient_t": c["ancient_t"], "ancient_s": c["ancient_s"],
         },

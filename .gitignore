@@ -18,6 +18,9 @@ dist/
 .vite/
 *.log
 
+# 静态预览数据：CI 由 tools/export_static.py 生成，不入库
+web/public/static-data/
+
 # Django
 *.sqlite3
 /media/

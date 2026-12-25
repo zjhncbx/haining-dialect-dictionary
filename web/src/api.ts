@@ -8,6 +8,11 @@ export class ApiError extends Error {
   }
 }
 
+/** 静态预览模式：GitHub Pages 只托管构建产物，读 static-data/*.json（由 tools/export_static.py 生成）。 */
+const STATIC = import.meta.env.VITE_DATA_MODE === 'static'
+const BASE = import.meta.env.BASE_URL || '/'
+const PAGE_SIZE = 20
+
 async function get<T>(url: string): Promise<T> {
   const resp = await fetch(url)
   const data = await resp.json()
@@ -17,10 +22,70 @@ async function get<T>(url: string): Promise<T> {
   return data as T
 }
 
+async function staticGet<T>(file: string): Promise<T> {
+  const resp = await fetch(`${BASE}static-data/${file}`)
+  if (!resp.ok) {
+    throw new ApiError(
+      resp.status === 404 ? 'not_found' : 'internal',
+      resp.status === 404 ? '未找到这条记录' : `HTTP ${resp.status}`,
+    )
+  }
+  return (await resp.json()) as T
+}
+
+// 与 server/api/common.py 的 normalize_key / db dict_char_key() 同口径：
+// NFKC → 半角标点归全角 → 去空白 → 小写
+const HALF_TO_FULL: Record<string, string> = {
+  ',': '，', ';': '；', ':': '：', '?': '？', '!': '！', '(': '（', ')': '）', '~': '～',
+}
+
+function normalizeKey(text: string): string {
+  return (text || '')
+    .normalize('NFKC')
+    .replace(/[,;:?!()~]/g, (c) => HALF_TO_FULL[c] || c)
+    .replace(/\s+/g, '')
+    .toLowerCase()
+}
+
+let indexCache: CharacterSummary[] | null = null
+
+async function loadIndex(): Promise<CharacterSummary[]> {
+  if (!indexCache) indexCache = await staticGet<CharacterSummary[]>('index.json')
+  return indexCache
+}
+
+async function staticSearch(q: string, page = 1): Promise<Paged<CharacterSummary>> {
+  const key = normalizeKey(q)
+  if (!key) throw new ApiError('bad_request', 'q 归整后为空')
+  const list = await loadIndex()
+  const hits = list
+    .map((r) => {
+      const k = normalizeKey(r.char_key)
+      const ks = normalizeKey(r.char_key_s)
+      return { r, exact: k === key || ks === key, prefix: k.startsWith(key) || ks.startsWith(key) }
+    })
+    .filter((x) => x.exact || x.prefix)
+    .sort((a, b) => Number(b.exact) - Number(a.exact))
+    .map((x) => ({ ...x.r, matched_by: x.exact ? 'exact' : 'prefix' }) as CharacterSummary)
+
+  const start = (page - 1) * PAGE_SIZE
+  return {
+    count: hits.length,
+    next: start + PAGE_SIZE < hits.length ? '' : null,
+    previous: page > 1 ? '' : null,
+    results: hits.slice(start, start + PAGE_SIZE),
+  }
+}
+
 export const api = {
-  dictionaries: () => get<{ results: Dictionary[] }>('/api/dictionaries'),
-  regions: () => get<{ results: RegionNode[] }>('/api/regions'),
+  dictionaries: () =>
+    STATIC ? staticGet<{ results: Dictionary[] }>('dictionaries.json') : get<{ results: Dictionary[] }>('/api/dictionaries'),
+  regions: () =>
+    STATIC ? staticGet<{ results: RegionNode[] }>('regions.json') : get<{ results: RegionNode[] }>('/api/regions'),
   search: (q: string, page = 1) =>
-    get<Paged<CharacterSummary>>(`/api/characters?q=${encodeURIComponent(q)}&page=${page}`),
-  character: (id: number | string) => get<CharacterDetail>(`/api/characters/${id}`),
+    STATIC
+      ? staticSearch(q, page)
+      : get<Paged<CharacterSummary>>(`/api/characters?q=${encodeURIComponent(q)}&page=${page}`),
+  character: (id: number | string) =>
+    STATIC ? staticGet<CharacterDetail>(`entries/${id}.json`) : get<CharacterDetail>(`/api/characters/${id}`),
 }

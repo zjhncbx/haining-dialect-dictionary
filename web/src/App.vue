@@ -7,6 +7,7 @@ import { ui, zh } from './store'
 const route = useRoute()
 const router = useRouter()
 const dictName = ref('海宁吴语辞典')
+const isPreview = import.meta.env.VITE_DATA_MODE === 'static'
 
 onMounted(async () => {
   try {
@@ -25,6 +26,9 @@ function submit() {
 </script>
 
 <template>
+  <div v-if="isPreview" class="demo-bar">
+    <b>只读预览</b> · 当前展示真实条目快照，录入与审核尚未开放
+  </div>
   <header class="topbar">
     <div class="topbar-in">
       <RouterLink to="/" class="brand" style="text-decoration: none; color: inherit">{{ dictName }}</RouterLink>

@@ -581,8 +581,11 @@ def character_detail(request, character_id):
             "list_order": c["list_order"],
             "putonghua_pron": None if is_borrow else c["putonghua_pron"],
             "putonghua_meaning": None if is_borrow else c["putonghua_meaning"],
-            "variant_t": c["variant_t"], "variant_s": c["variant_s"],
-            "ancient_t": c["ancient_t"], "ancient_s": c["ancient_s"],
+            # 借用字只取字形：被借字的异体、古字不随条目走（§7.1.2）
+            "variant_t": [] if is_borrow else c["variant_t"],
+            "variant_s": [] if is_borrow else c["variant_s"],
+            "ancient_t": [] if is_borrow else c["ancient_t"],
+            "ancient_s": [] if is_borrow else c["ancient_s"],
         },
         "categories": categories,
         "variants": variants,

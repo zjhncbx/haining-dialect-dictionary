@@ -73,8 +73,8 @@ class ReadOnlyApiTests(unittest.TestCase):
         for suffix, status in (("fixture", "正常"), ("hidden", "保护")):
             ch = "龘" if suffix == "fixture" else "𠀀"
             cur.execute(
-                "INSERT INTO dict_base_character (char_t, char_s, status, mc_status) "
-                "VALUES (%s, %s, '已通过', '尚未查证') RETURNING id", (ch, ch),
+                "INSERT INTO dict_base_character (char_t, char_s, variant_t, variant_s, status, mc_status) "
+                "VALUES (%s, %s, ARRAY['龖'::text], ARRAY['龖'::text], '已通过', '尚未查证') RETURNING id", (ch, ch),
             )
             cls.ids["base_" + suffix] = cur.fetchone()[0]
             cur.execute(
@@ -203,6 +203,7 @@ class ReadOnlyApiTests(unittest.TestCase):
         self.assertEqual(d["homoform_count"], 2)
         self.assertEqual(d["char_origin_type"], "本字")
         self.assertEqual(d["base_character"]["unicode_codepoint"], "U+9F98")
+        self.assertEqual(d["base_character"]["variant_t"], ["龖"])
         self.assertEqual(len(d["variants"]), 1)
         self.assertEqual(len(d["variants"][0]["readings"]), 1)
         self.assertEqual(len(d["variants"][0]["meanings"]), 1)
@@ -231,6 +232,11 @@ class ReadOnlyApiTests(unittest.TestCase):
         self.assertIsNone(borrowed["mc"])
         self.assertIsNone(borrowed["base_character"]["putonghua_pron"])
         self.assertIsNone(borrowed["base_character"]["putonghua_meaning"])
+        # 借用字只取字形：被借字的异体、古字不随借用条目返回
+        self.assertEqual(borrowed["base_character"]["variant_t"], [])
+        self.assertEqual(borrowed["base_character"]["variant_s"], [])
+        self.assertEqual(borrowed["base_character"]["ancient_t"], [])
+        self.assertEqual(borrowed["base_character"]["ancient_s"], [])
 
     def test_public_visibility(self):
         r = self.call(views.character_detail, f"/api/characters/{self.ids['char_hidden']}",

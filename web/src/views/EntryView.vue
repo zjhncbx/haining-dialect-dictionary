@@ -149,16 +149,18 @@ function anyAuto(...statuses: string[]): boolean {
               <dd><span class="py">{{ entry.base_character?.unicode_codepoint || '—' }}</span></dd>
               <dt>同形字序号</dt>
               <dd>{{ entry.homoform_order }}</dd>
-              <dt>异体字</dt>
-              <dd>
-                <span v-for="(v, i) in entry.base_character?.variant_t || []" :key="i" class="chip serif">{{ v }}</span>
-                <span v-if="!entry.base_character?.variant_t?.length" class="chip none">无</span>
-              </dd>
-              <dt>古字</dt>
-              <dd>
-                <span v-for="(v, i) in entry.base_character?.ancient_t || []" :key="i" class="chip serif">{{ v }}</span>
-                <span v-if="!entry.base_character?.ancient_t?.length" class="chip none">无</span>
-              </dd>
+              <template v-if="!isBorrow">
+                <dt>异体字</dt>
+                <dd>
+                  <span v-for="(v, i) in entry.base_character?.variant_t || []" :key="i" class="chip serif">{{ v }}</span>
+                  <span v-if="!entry.base_character?.variant_t?.length" class="chip none">无</span>
+                </dd>
+                <dt>古字</dt>
+                <dd>
+                  <span v-for="(v, i) in entry.base_character?.ancient_t || []" :key="i" class="chip serif">{{ v }}</span>
+                  <span v-if="!entry.base_character?.ancient_t?.length" class="chip none">无</span>
+                </dd>
+              </template>
             </dl>
           </div>
         </section>

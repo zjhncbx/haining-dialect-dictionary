@@ -29,17 +29,19 @@
 
 | | 状态 |
 | --- | --- |
-| 数据库结构 | ✅ 定稿。54 张表、13 个视图、43 个触发器，一条命令建起来 |
+| 数据库结构 | ✅ 定稿。54 张表、13 个视图、42 个触发器，一条命令建起来 |
 | 真实数据 | ✅ 4 个方言点的音系已进库（硖石、盐官、长安、袁花），公开在 [`db/demo/`](db/demo/) |
 | 录入用的 Excel 填报表 | ✅ 能用，能自动导入 |
 | 条目页版式 | ✅ 设计稿已定（[在线看](#先看长什么样)） |
-| 网页、接口、登录 | ❌ **一行都没写** |
+| 只读预览 | ✅ 真实数据可检索可看（[在线预览](https://www.hncbx.org.cn/haining-dialect-dictionary/preview/)）；登录、录入、审核 ❌ 还没写 |
 
 所以现在最缺的就是**写页面的人**。数据这块不急着往下填，够开发用了。
 
 ## 先看长什么样
 
-条目页长这样——**在线看**：<https://www.hncbx.org.cn/haining-dialect-dictionary/>
+条目页长这样——**在线看（版式设计稿）**：<https://www.hncbx.org.cn/haining-dialect-dictionary/>
+
+想看真实数据跑出来的只读预览（15 条真实条目，每次 push 自动更新，经 ESA 约半小时生效）：<https://www.hncbx.org.cn/haining-dialect-dictionary/preview/>
 
 也可以直接打开仓库里的 [`docs/design/entry-page.html`](docs/design/entry-page.html)，单文件、无外部依赖，浏览器双击就能看。
 

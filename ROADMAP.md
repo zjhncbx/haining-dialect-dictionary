@@ -37,7 +37,7 @@
 - [ ] 单字条目表单：字头、栏目、地域、异读、读音（含**来源类型**，§6.2.17）、释义（可空）、音频（可空）
 - [ ] 繁简双份（用 [opencc-haining-wu-traditional](https://github.com/zjhncbx/opencc-haining-wu-traditional) 词表）与核对状态角标（「自动」标黄；字头除外）
 - [ ] 提交生成修订（**编辑摘要必填**）→ 审核**通过 / 驳回 / 标记存疑**三种操作
-- [x] 条目页按[已定版式](docs/design/entry-page.html)渲染（只读切片，暂不含地图/右侧栏）；首页 + 词头检索入口；CI 每次 push 自动发布静态预览 <https://zjhncbx.github.io/haining-dialect-dictionary/preview/>（不经过协会域名与 ESA）
+- [x] 条目页按[已定版式](docs/design/entry-page.html)渲染（只读切片，暂不含地图/右侧栏）；首页 + 词头检索入口；CI 每次 push 自动发布静态预览 <https://www.hncbx.org.cn/haining-dialect-dictionary/preview/>（经 ESA，发布后约半小时生效）
 
 **完成标志**：非技术志愿者照 README 能独立完成一次「新建 → 提交 → 审核 → 上线」，全程不用人盯着。50 条真实条目走完这条链，没有字段不够用。
 

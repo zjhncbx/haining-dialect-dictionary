@@ -9,6 +9,36 @@ const router = useRouter()
 const dictName = ref('海宁吴语辞典')
 const isPreview = import.meta.env.VITE_DATA_MODE === 'static'
 
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+let composing = false
+
+function clearSearchTimer() {
+  if (searchTimer) clearTimeout(searchTimer)
+  searchTimer = undefined
+}
+
+function goSearch() {
+  clearSearchTimer()
+  const q = ui.query.trim()
+  router.replace(q ? { path: '/', query: { q } } : { path: '/' })
+}
+
+function scheduleSearch() {
+  if (composing) return
+  clearSearchTimer()
+  searchTimer = setTimeout(goSearch, 250)
+}
+
+function onCompositionStart() {
+  composing = true
+  clearSearchTimer()
+}
+
+function onCompositionEnd() {
+  composing = false
+  scheduleSearch()
+}
+
 onMounted(async () => {
   try {
     const res = await api.dictionaries()
@@ -20,8 +50,7 @@ onMounted(async () => {
 })
 
 function submit() {
-  const q = ui.query.trim()
-  router.push(q ? { path: '/', query: { q } } : { path: '/' })
+  if (!composing) goSearch()
 }
 </script>
 
@@ -32,8 +61,16 @@ function submit() {
   <header class="topbar">
     <div class="topbar-in">
       <RouterLink to="/" class="brand" style="text-decoration: none; color: inherit">{{ dictName }}</RouterLink>
-      <form class="search" @submit.prevent="submit" style="flex: 1; max-width: 420px">
-        <input v-model="ui.query" type="text" placeholder="输入字头检索，如 乾 / 干 / 劳碌" />
+      <form v-show="route.path !== '/'" class="search" @submit.prevent="submit" style="flex: 1; max-width: 420px">
+        <input
+          v-model="ui.query"
+          type="search"
+          placeholder="输入字头检索，如 乾 / 干 / 劳碌"
+          autocomplete="off"
+          @input="scheduleSearch"
+          @compositionstart="onCompositionStart"
+          @compositionend="onCompositionEnd"
+        />
       </form>
       <div class="tools">
         <div class="seg" id="tsSeg">

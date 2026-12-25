@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError } from '../api'
 import { ui, zh } from '../store'
@@ -13,28 +13,99 @@ const total = ref(0)
 const page = ref(1)
 const error = ref('')
 const loading = ref(false)
+const searchedQuery = ref('')
 
-async function load() {
-  const q = typeof route.query.q === 'string' ? route.query.q.trim() : ''
-  ui.query = q
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+let requestSeq = 0
+let composing = false
+
+function routeQuery() {
+  return typeof route.query.q === 'string' ? route.query.q.trim() : ''
+}
+
+function clearTimer() {
+  if (searchTimer) clearTimeout(searchTimer)
+  searchTimer = undefined
+}
+
+function resetResults() {
+  results.value = []
+  total.value = 0
+  error.value = ''
+  searchedQuery.value = ''
+  loading.value = false
+}
+
+async function runSearch(q = routeQuery(), targetPage = page.value) {
+  const seq = ++requestSeq
   if (!q) {
-    results.value = []
-    total.value = 0
-    error.value = ''
+    resetResults()
     return
   }
+
   loading.value = true
   error.value = ''
   try {
-    const data = await api.search(q, page.value)
+    const data = await api.search(q, targetPage)
+    if (seq !== requestSeq) return
     results.value = data.results
     total.value = data.count
+    searchedQuery.value = q
   } catch (e) {
+    if (seq !== requestSeq) return
     error.value = e instanceof ApiError ? e.message : '检索失败，请稍后重试'
     results.value = []
+    searchedQuery.value = q
   } finally {
-    loading.value = false
+    if (seq === requestSeq) loading.value = false
   }
+}
+
+function scheduleSearch() {
+  if (composing) return
+  clearTimer()
+  const q = ui.query.trim()
+  if (!q) {
+    resetResults()
+    if (route.query.q !== undefined) router.replace({ path: '/' })
+    return
+  }
+
+  // 输入阶段先显示“检索中”，避免旧逻辑在按回车前闪出“无结果”。
+  requestSeq += 1
+  error.value = ''
+  loading.value = true
+  searchTimer = setTimeout(() => {
+    if (q === routeQuery()) void runSearch(q)
+    else router.replace({ path: '/', query: { q } })
+  }, 250)
+}
+
+function searchNow() {
+  if (composing) return
+  clearTimer()
+  const q = ui.query.trim()
+  if (!q) {
+    resetResults()
+    router.replace({ path: '/' })
+    return
+  }
+
+  requestSeq += 1
+  error.value = ''
+  loading.value = true
+  if (q === routeQuery()) void runSearch(q)
+  else router.replace({ path: '/', query: { q } })
+}
+
+function onCompositionStart() {
+  composing = true
+  clearTimer()
+}
+
+function onCompositionEnd() {
+  composing = false
+  scheduleSearch()
 }
 
 onMounted(async () => {
@@ -44,10 +115,24 @@ onMounted(async () => {
   } catch {
     // 简介可缺
   }
-  await load()
+  ui.query = routeQuery()
+  await runSearch()
 })
 
-watch(() => route.query.q, () => { page.value = 1; load() })
+watch(
+  () => route.query.q,
+  () => {
+    page.value = 1
+    const q = routeQuery()
+    ui.query = q
+    void runSearch(q)
+  },
+)
+
+onBeforeUnmount(() => {
+  clearTimer()
+  requestSeq += 1
+})
 </script>
 
 <template>
@@ -55,7 +140,20 @@ watch(() => route.query.q, () => { page.value = 1; load() })
     <section class="card hero-home">
       <h1>海宁吴语辞典</h1>
       <p v-if="dict" class="intro">{{ zh(dict.intro_t, dict.intro_s) }}</p>
-      <p class="hint">按字头检索（繁体、简体都可以）：例如「乾」「干」「坎」「倷」「劳碌」</p>
+      <form class="home-search" role="search" @submit.prevent="searchNow">
+        <input
+          v-model="ui.query"
+          type="search"
+          aria-label="检索字头"
+          placeholder="输入字头，如 乾 / 干 / 坎 / 倷 / 劳碌"
+          autocomplete="off"
+          @input="scheduleSearch"
+          @compositionstart="onCompositionStart"
+          @compositionend="onCompositionEnd"
+        />
+        <button type="submit">检索</button>
+      </form>
+      <p class="hint">输入即检索，繁简都可以；也可以按回车或点击「检索」。</p>
     </section>
 
     <section v-if="error" class="card err">{{ error }}</section>
@@ -63,9 +161,9 @@ watch(() => route.query.q, () => { page.value = 1; load() })
     <section v-else-if="ui.query" class="card results">
       <div class="block-h">
         <h2>检索结果</h2>
-        <span class="cnt">「{{ ui.query }}」共 {{ total }} 条</span>
+        <span class="cnt">「{{ loading ? ui.query : searchedQuery }}」{{ loading ? '检索中…' : `共 ${total} 条` }}</span>
       </div>
-      <p v-if="loading" class="hint">检索中…</p>
+      <p v-if="loading" class="hint">正在查找…</p>
       <p v-else-if="!results.length" class="hint">无结果</p>
       <ul v-else class="hits">
         <li v-for="r in results" :key="r.character_id">
@@ -81,9 +179,9 @@ watch(() => route.query.q, () => { page.value = 1; load() })
         </li>
       </ul>
       <div v-if="total > 20" class="pager">
-        <button :disabled="page <= 1" @click="page--; load()">上一页</button>
+        <button :disabled="page <= 1" @click="page--; runSearch(searchedQuery)">上一页</button>
         <span>第 {{ page }} 页</span>
-        <button :disabled="page * 20 >= total" @click="page++; load()">下一页</button>
+        <button :disabled="page * 20 >= total" @click="page++; runSearch(searchedQuery)">下一页</button>
       </div>
     </section>
   </main>
@@ -91,9 +189,26 @@ watch(() => route.query.q, () => { page.value = 1; load() })
 
 <style scoped>
 .home { max-width: 980px; margin: 0 auto; padding: 32px 28px 80px; display: grid; gap: 18px; }
-.hero-home { padding: 34px 36px; }
+.hero-home { padding: 52px 36px 38px; text-align: center; }
 .hero-home h1 { font-size: 34px; font-family: var(--serif); margin: 0 0 10px; }
-.hero-home .intro { font-size: 14px; color: var(--ink3); margin: 0 0 14px; line-height: 1.8; }
+.hero-home .intro { max-width: 680px; margin: 0 auto; font-size: 14px; color: var(--ink3); line-height: 1.8; }
+.home-search { position: relative; display: flex; gap: 10px; max-width: 640px; margin: 26px auto 14px; }
+.home-search input {
+  flex: 1; min-width: 0; height: 48px; border: 1px solid var(--line); background: #f8fafc;
+  border-radius: 12px; padding: 0 18px 0 44px; font-size: 15px; color: var(--ink);
+  outline: none; font-family: inherit;
+}
+.home-search::before {
+  content: "⌕"; position: absolute; left: 16px; top: 50%; transform: translateY(-53%);
+  color: var(--muted); font-size: 20px; pointer-events: none;
+}
+.home-search input:focus { border-color: var(--blue-line); background: #fff; box-shadow: 0 0 0 4px rgba(37,99,235,.08); }
+.home-search button {
+  height: 48px; padding: 0 24px; border: 1px solid var(--blue); border-radius: 12px;
+  background: var(--blue); color: #fff; font-family: inherit; font-size: 14px; font-weight: 600;
+  cursor: pointer; white-space: nowrap;
+}
+.home-search button:hover { background: var(--blue-d); border-color: var(--blue-d); }
 .hero-home .hint, .hint { font-size: 12.5px; color: var(--muted); margin: 0; }
 .results { padding: 20px 26px 26px; }
 .hits { list-style: none; margin: 0; padding: 0; }
@@ -106,4 +221,14 @@ watch(() => route.query.q, () => { page.value = 1; load() })
 .err { padding: 18px 24px; color: #b91c1c; }
 .pager { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 16px; font-size: 12px; color: var(--muted); }
 .pager button { padding: 4px 12px; border: 1px solid var(--line2); background: #fff; border-radius: 5px; cursor: pointer; }
+
+@media (max-width: 640px) {
+  .home { padding: 20px 14px 60px; }
+  .hero-home { padding: 38px 18px 30px; }
+  .hero-home h1 { font-size: 28px; }
+  .home-search { flex-direction: column; }
+  .home-search button { width: 100%; }
+  .hit { flex-wrap: wrap; }
+  .hit .def { width: 100%; margin-left: 0; }
+}
 </style>

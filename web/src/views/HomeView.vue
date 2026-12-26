@@ -151,9 +151,8 @@ onBeforeUnmount(() => {
           @compositionstart="onCompositionStart"
           @compositionend="onCompositionEnd"
         />
-        <button type="submit">检索</button>
       </form>
-      <p class="hint">输入即检索，繁简都可以；也可以按回车或点击「检索」。</p>
+      <p class="hint">输入即检索，繁简都可以。</p>
     </section>
 
     <section v-if="error" class="card err">{{ error }}</section>
@@ -206,12 +205,6 @@ onBeforeUnmount(() => {
   color: var(--muted); font-size: 20px; pointer-events: none;
 }
 .home-search input:focus { border-color: var(--blue-line); background: #fff; box-shadow: 0 0 0 4px rgba(37,99,235,.08); }
-.home-search button {
-  height: 48px; padding: 0 24px; border: 1px solid var(--blue); border-radius: 12px;
-  background: var(--blue); color: #fff; font-family: inherit; font-size: 14px; font-weight: 600;
-  cursor: pointer; white-space: nowrap;
-}
-.home-search button:hover { background: var(--blue-d); border-color: var(--blue-d); }
 .hero-home .hint, .hint { font-size: 12.5px; color: var(--muted); margin: 0; }
 .results { padding: 20px 26px 26px; }
 .hits { list-style: none; margin: 0; padding: 0; }
@@ -231,8 +224,7 @@ onBeforeUnmount(() => {
   .home { padding: 20px 14px 60px; }
   .hero-home { padding: 38px 18px 30px; }
   .hero-home h1 { font-size: 28px; }
-  .home-search { flex-direction: column; }
-  .home-search button { width: 100%; }
+  .home-search { margin-inline: 0; }
   .hit { flex-wrap: wrap; }
   .hit .def { width: 100%; margin-left: 0; }
 }

@@ -106,7 +106,9 @@ jobs:
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git clone --branch gh-pages --depth 1 \
             "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/gh-pages
-          rm -rf /tmp/gh-pages/preview
+          # 不整目录替换：ESA 边缘会继续吐旧 index.html（曾见过十几小时），
+          # 旧 HTML 引用的是旧哈希 assets；删掉旧文件会让国内访客白屏。
+          # 新构建覆盖同名文件并累加带新哈希的 assets，旧入口也能照常打开。
           mkdir -p /tmp/gh-pages/preview
           cp -r web/dist/. /tmp/gh-pages/preview/
           cd /tmp/gh-pages

@@ -185,7 +185,7 @@ onBeforeUnmount(() => {
         <li v-for="r in results" :key="r.character_id">
           <RouterLink :to="`/char/${r.character_id}`" class="hit">
             <span class="head serif">
-              {{ r.char_key }}<sup v-if="r.homoform_count > 1" class="hit-order">[{{ r.homoform_order }}]</sup>
+              {{ r.char_key }}<sup v-if="r.homoform_count > 1" class="hit-order">{{ r.homoform_order }}</sup>
             </span>
             <span v-if="r.char_key_s && r.char_key_s !== r.char_key" class="sub">（{{ r.char_key_s }}）</span>
             <span v-if="r.char_origin_type === '借用字'" class="borrow-badge">借用字</span>

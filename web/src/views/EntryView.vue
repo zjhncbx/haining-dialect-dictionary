@@ -36,27 +36,13 @@ const metaRows = computed<MetaRow[]>(() => {
   if (isBorrow.value) {
     if (e.borrow_method) rows.push({ label: '借用方式', kind: 'text', value: e.borrow_method })
     if (e.borrow_note) rows.push({ label: '借用说明', kind: 'text', value: e.borrow_note })
-  } else if (!isMulti.value) {
-    const book = e.mc?.rhyme_book_t || ''
-    const bookName = book ? (book.startsWith('《') ? book : `《${book}》`) : ''
-    const mc = e.mc ? `${bookName}${e.mc.mc_text || ''}` : ''
-    if (mc) rows.push({ label: '中古音韵', kind: 'text', value: mc, cls: 'gz' })
-    if (b?.putonghua_pron) rows.push({ label: '普通话读音', kind: 'text', value: b.putonghua_pron, cls: 'py' })
   }
-  if (!isMulti.value && b?.unicode_codepoint) {
-    rows.push({ label: 'Unicode', kind: 'text', value: b.unicode_codepoint, cls: 'py' })
-  }
+  // 字形类在前：异体字、古字、其他写法、替代字
   if (!isBorrow.value && !isMulti.value) {
     const variants = pairs(b?.variant_t, b?.variant_s)
     const ancients = pairs(b?.ancient_t, b?.ancient_s)
     if (variants.length) rows.push({ label: '异体字', kind: 'chips', chips: variants })
     if (ancients.length) rows.push({ label: '古字', kind: 'chips', chips: ancients })
-  }
-  if (e.replace_character_t) {
-    rows.push({
-      label: '替代字', kind: 'chips',
-      chips: [{ t: e.replace_character_t, s: e.replace_character_s || e.replace_character_t }],
-    })
   }
   // 各义项的其他写法完全一致时，视为条目级写法，只在字头区显示一行
   const ms = e.variants.length ? (e.variants[activeIdx.value]?.meanings || []) : (e.meanings || [])
@@ -69,6 +55,23 @@ const metaRows = computed<MetaRow[]>(() => {
         chips: first.map((x) => ({ t: x.variant_character_t, s: x.variant_character_s || x.variant_character_t })),
       })
     }
+  }
+  if (e.replace_character_t) {
+    rows.push({
+      label: '替代字', kind: 'chips',
+      chips: [{ t: e.replace_character_t, s: e.replace_character_s || e.replace_character_t }],
+    })
+  }
+  // 读音/编码类在后：中古音韵、普通话读音、Unicode
+  if (!isBorrow.value && !isMulti.value) {
+    const book = e.mc?.rhyme_book_t || ''
+    const bookName = book ? (book.startsWith('《') ? book : `《${book}》`) : ''
+    const mc = e.mc ? `${bookName}${e.mc.mc_text || ''}` : ''
+    if (mc) rows.push({ label: '中古音韵', kind: 'text', value: mc, cls: 'gz' })
+    if (b?.putonghua_pron) rows.push({ label: '普通话读音', kind: 'text', value: b.putonghua_pron, cls: 'py' })
+  }
+  if (!isMulti.value && b?.unicode_codepoint) {
+    rows.push({ label: 'Unicode', kind: 'text', value: b.unicode_codepoint, cls: 'py' })
   }
   return rows
 })
@@ -185,7 +188,7 @@ function anyAuto(...statuses: string[]): boolean {
         <!-- 字头区不参与繁简切换：char_key 为繁体规范形；繁简同形时不再重复简体框 -->
         <section class="card hero" :class="heroClass">
           <div class="hero-l">
-            <h1 class="bigchar serif">{{ entry.char_key }}<sup v-if="entry.homoform_count > 1" class="hf-big">[{{ entry.homoform_order }}]</sup></h1>
+            <h1 class="bigchar serif">{{ entry.char_key }}<sup v-if="entry.homoform_count > 1" class="hf-big">{{ entry.homoform_order }}</sup></h1>
             <div v-if="showSimp" class="bigchar-sub">
               <span class="lbl">简体</span>
               <span class="ch">{{ entry.char_key_s }}</span>
@@ -231,11 +234,11 @@ function anyAuto(...statuses: string[]): boolean {
 
           <!-- 读音表：没有读音的方言点不占行 -->
           <div class="sub">
-            <div class="sub-h"><span class="ttl">读音表</span><span class="sct">行 = 方言点 · 完整拼音含声调</span></div>
+            <div class="sub-h"><span class="ttl">读音表</span><span class="sct">行 = 方言点 · 拼音含声调</span></div>
             <div class="sub-b">
               <table class="pron">
                 <thead>
-                  <tr><th>方言点</th><th>完整拼音</th><th>国际音标</th><th>音频</th><th>说明</th></tr>
+                  <tr><th>方言点</th><th>拼音</th><th>国际音标</th><th>音频</th><th>说明</th></tr>
                 </thead>
                 <tbody>
                   <tr v-for="r in activeVariant?.readings || []" :key="r.id">
@@ -296,15 +299,12 @@ function anyAuto(...statuses: string[]): boolean {
                   <span v-for="(v, vi) in m.variant_characters" :key="vi" class="chip serif">{{ v.variant_character_t }}<span v-if="v.variant_character_s && v.variant_character_s !== v.variant_character_t" class="simp">（{{ v.variant_character_s }}）</span></span>
                 </div>
               </div>
-              <p v-if="!(activeVariant?.meanings || []).length" class="hint">本异读暂无释义</p>
-              <!-- 异读整体说明：异读维度的注释，放在释义最后（不是读音表的说明列） -->
-              <div v-if="entry.variants.length && activeVariant" class="vnote">
-                <span class="vt">异读说明</span>
-                <template v-if="zh(activeVariant.note_t, activeVariant.note_s)">
-                  <span>{{ zh(activeVariant.note_t, activeVariant.note_s) }}</span>
-                  <span v-if="anyAuto(activeVariant.note_t_status, activeVariant.note_s_status)" class="auto-flag">自动</span>
-                </template>
-                <span v-else class="none-txt">暂无</span>
+              <p v-if="!(activeVariant?.meanings || []).length" class="hint">暂无释义</p>
+              <!-- 异读整体说明：异读维度的注释，放在释义最后（不是读音表的说明列）；无内容不渲染 -->
+              <div v-if="entry.variants.length && activeVariant && zh(activeVariant.note_t, activeVariant.note_s)" class="vnote">
+                <span class="vt">说明</span>
+                <span>{{ zh(activeVariant.note_t, activeVariant.note_s) }}</span>
+                <span v-if="anyAuto(activeVariant.note_t_status, activeVariant.note_s_status)" class="auto-flag">自动</span>
               </div>
             </div>
           </div>
@@ -329,7 +329,7 @@ function anyAuto(...statuses: string[]): boolean {
 
 <style scoped>
 /* 同形字序号放字头第一行，不再占条目信息的一行 */
-.hf-big { font-size: .22em; font-weight: 700; color: var(--blue); margin-left: 4px; vertical-align: top; letter-spacing: 0; }
+.hf-big { font-size: .26em; font-weight: 700; color: var(--blue); margin-left: 3px; vertical-align: super; line-height: 0; letter-spacing: 0; }
 /* 多字条目：字头不再挤在 210px 方框里；2–3 字放宽左栏，≥4 字改通栏横排 */
 .hero-multi { grid-template-columns: minmax(240px, auto) 1fr; }
 .hero-multi .bigchar { font-size: clamp(36px, 5vw, 54px); white-space: nowrap; }
@@ -337,8 +337,13 @@ function anyAuto(...statuses: string[]): boolean {
 .hero-long { grid-template-columns: 1fr; }
 .hero-long .hero-l { border-right: none; border-bottom: 1px solid var(--line2); align-items: flex-start; padding: 22px 28px 16px; }
 .hero-long .bigchar { font-size: clamp(28px, 3.6vw, 40px); line-height: 1.4; word-break: break-word; white-space: normal; }
-.hero-long .hf-big { font-size: .42em; }
-.hero-long .bigchar-sub { margin-top: 10px; }
+  .hero-long .hf-big { font-size: .42em; }
+  .hero-long .bigchar-sub { margin-top: 10px; }
+/* 与单字一致：窄屏下多字字头也独占一整行，条目信息移到下方 */
+@media (max-width: 1000px) {
+  .hero.hero-multi { grid-template-columns: 1fr; }
+  .hero-multi .bigchar { white-space: normal; word-break: break-word; }
+}
 
 .entry-layout { grid-template-columns: minmax(0, 1fr); }
 .home-wrap { max-width: 1180px; margin: 0 auto; padding: 32px 28px; }

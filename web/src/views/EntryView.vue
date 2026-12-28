@@ -10,6 +10,18 @@ const regions = ref<RegionNode[]>([])
 const error = ref('')
 const activeIdx = ref(0)
 const isBorrow = computed(() => entry.value?.char_origin_type === '借用字')
+const isMulti = computed(() => entry.value?.character_type === '多字')
+// 字数按 Unicode 码点计（扩展 B 字为代理对，不能用 .length）
+const charLen = computed(() => [...(entry.value?.char_key || '')].length)
+const showSimp = computed(() => {
+  const e = entry.value
+  return !!(e?.char_key_s && e.char_key_s !== e.char_key)
+})
+// 单字维持版式稿的 210px 字头栏；多字按字数放宽，长词改通栏横排
+const heroClass = computed(() => {
+  if (!isMulti.value) return ''
+  return charLen.value >= 4 ? 'hero-long' : 'hero-multi'
+})
 
 onMounted(async () => {
   try {
@@ -110,21 +122,20 @@ function anyAuto(...statuses: string[]): boolean {
     <nav class="crumb">
       <RouterLink to="/">首页</RouterLink><span class="sep">/</span>
       <span>{{ entry.section_name || '辞典' }}</span><span class="sep">/</span>
-      <span class="cur">{{ entry.char_key }}<sup v-if="entry.homoform_count > 1" class="hf">[{{ entry.homoform_order }}]</sup></span>
+      <span class="cur">{{ entry.char_key }}</span>
       <span class="pill ok">{{ entry.status }}</span>
       <span style="margin-left: auto; font-size: 11.5px; color: #cbd5e1">上次更新 {{ entry.updated_at?.slice(0, 10) }}</span>
     </nav>
 
     <div class="layout entry-layout">
       <div class="col-main">
-        <!-- 字头区不参与繁简切换：char_key 为繁体规范形，char_key_s 并列对照 -->
-        <section class="card hero">
+        <!-- 字头区不参与繁简切换：char_key 为繁体规范形；繁简同形时不再重复简体框 -->
+        <section class="card hero" :class="heroClass">
           <div class="hero-l">
-            <h1 class="bigchar serif">{{ entry.char_key }}</h1>
-            <div class="bigchar-sub">
+            <h1 class="bigchar serif">{{ entry.char_key }}<sup v-if="entry.homoform_count > 1" class="hf-big">[{{ entry.homoform_order }}]</sup></h1>
+            <div v-if="showSimp" class="bigchar-sub">
               <span class="lbl">简体</span>
-              <span class="ch">{{ entry.char_key_s || entry.char_key }}</span>
-              <span v-if="entry.char_key_s === entry.char_key" class="same">繁简同形</span>
+              <span class="ch">{{ entry.char_key_s }}</span>
             </div>
           </div>
           <div class="hero-r">
@@ -139,17 +150,17 @@ function anyAuto(...statuses: string[]): boolean {
                 <dt>借用说明</dt>
                 <dd>{{ entry.borrow_note || '暂无' }}</dd>
               </template>
-              <template v-else>
+              <template v-else-if="!isMulti">
                 <dt>中古音韵</dt>
                 <dd class="gz">{{ entry.mc ? `${entry.mc.rhyme_book_t || ''}${entry.mc.mc_text}` : '—' }}</dd>
                 <dt>普通话读音</dt>
                 <dd><span class="py">{{ entry.base_character?.putonghua_pron || '—' }}</span></dd>
               </template>
-              <dt>Unicode</dt>
-              <dd><span class="py">{{ entry.base_character?.unicode_codepoint || '—' }}</span></dd>
-              <dt>同形字序号</dt>
-              <dd>{{ entry.homoform_order }}</dd>
-              <template v-if="!isBorrow">
+              <template v-if="!isMulti">
+                <dt>Unicode</dt>
+                <dd><span class="py">{{ entry.base_character?.unicode_codepoint || '—' }}</span></dd>
+              </template>
+              <template v-if="!isBorrow && !isMulti">
                 <dt>异体字</dt>
                 <dd>
                   <span v-for="(v, i) in entry.base_character?.variant_t || []" :key="i" class="chip serif">{{ v }}</span>
@@ -277,6 +288,18 @@ function anyAuto(...statuses: string[]): boolean {
 </template>
 
 <style scoped>
+/* 同形字序号放字头第一行，不再占条目信息的一行 */
+.hf-big { font-size: .22em; font-weight: 700; color: var(--blue); margin-left: 4px; vertical-align: top; letter-spacing: 0; }
+/* 多字条目：字头不再挤在 210px 方框里；2–3 字放宽左栏，≥4 字改通栏横排 */
+.hero-multi { grid-template-columns: minmax(240px, auto) 1fr; }
+.hero-multi .bigchar { font-size: clamp(36px, 5vw, 54px); white-space: nowrap; }
+.hero-multi .hf-big { font-size: .34em; }
+.hero-long { grid-template-columns: 1fr; }
+.hero-long .hero-l { border-right: none; border-bottom: 1px solid var(--line2); align-items: flex-start; padding: 22px 28px 16px; }
+.hero-long .bigchar { font-size: clamp(28px, 3.6vw, 40px); line-height: 1.4; word-break: break-word; white-space: normal; }
+.hero-long .hf-big { font-size: .42em; }
+.hero-long .bigchar-sub { margin-top: 10px; }
+
 .entry-layout { grid-template-columns: minmax(0, 1fr); }
 .home-wrap { max-width: 1180px; margin: 0 auto; padding: 32px 28px; }
 .err { padding: 18px 24px; color: #b91c1c; }

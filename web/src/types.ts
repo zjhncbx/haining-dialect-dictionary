@@ -138,6 +138,7 @@ export interface Meaning {
   meaning_main_s_status: string
   source_type: string
   source_note: string | null
+  citations?: Citation[]
   sentences: Sentence[]
   variant_characters?: Array<{ variant_character_t: string; variant_character_s: string; note: string | null }>
 }
@@ -194,6 +195,7 @@ export interface CharacterDetail {
     ancient_s: string[]
   } | null
   categories: Array<{ id: number; name_t: string; name_s: string }>
+  citations?: Citation[]
   variants: Variant[]
   readings?: Reading[]
   meanings?: Meaning[]

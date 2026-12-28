@@ -548,6 +548,7 @@ def character_detail(request, character_id):
             "meaning_class": m["meaning_class"],
             **iso_pair(m, "meaning_main"),
             "source_type": m["source_type"], "source_note": m["source_note"],
+            "citations": citations_by_target.get(("释义", m["id"]), []),
             "sentences": [
                 {
                     "id": s["sn_id"], "sentence_serial": s["sentence_serial"],
@@ -613,6 +614,7 @@ def character_detail(request, character_id):
             "ancient_s": [] if is_borrow else c["ancient_s"],
         },
         "categories": categories,
+        "citations": citations_by_target.get(("条目", character_id), []),
         "variants": variants,
         **({"readings": top_readings, "meanings": top_meanings} if top_readings is not None else {}),
         "created_at": iso(c["created_at"]), "updated_at": iso(c["updated_at"]),

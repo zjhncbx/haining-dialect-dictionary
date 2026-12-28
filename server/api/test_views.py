@@ -217,6 +217,8 @@ class ReadOnlyApiTests(unittest.TestCase):
         self.assertEqual(d["base_character"]["variant_t"], ["龖"])
         self.assertEqual(len(d["variants"]), 1)
         self.assertEqual(len(d["variants"][0]["readings"]), 1)
+        self.assertEqual(d["citations"], [])
+        self.assertEqual(d["variants"][0]["meanings"][0]["citations"], [])
         self.assertEqual(len(d["variants"][0]["meanings"]), 1)
         pron = d["variants"][0]["readings"][0]
         self.assertEqual(pron["roman_complete"], "pa1")

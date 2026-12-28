@@ -12,6 +12,7 @@
     23-释义  → dict_meaning（挂异读下；同字同异读序号挂一份）+ dict_variant_character（「其他写法」）
     24-文献  → dict_document（参考文献库：文献号唯一，书名等工作语言简体不分繁简）
     25-引用  → dict_citation（文献引用/脚注，挂 条目 / 读音 / 释义）
+    26-例句  → dict_sentence（方言例句，挂释义；本表可整张留空）
 
 设计取舍：
 
@@ -34,7 +35,7 @@
 
 - 多字整词逐音节声韵调拆解（多字读音直接填「完整拼音」，不写 dict_pron_syllable）
 - 又音（同一异读下多条读音，本版每个异读只写 serial=1）
-- 例句（dict_sentence，表结构已留，等这一版跑稳再补）
+- 例句的文献引用（25-引用 暂只支持 条目 / 读音 / 释义，例句暂不单独挂脚注）
 - 图片、音频、语料（dict_pron_corpus）；语料证据在页面录。
 - 25-引用 以表为准：表里出现的对象（同目标），其 dict_citation 整组替换为表里的行
   （按表内行序排 sort_order）；表里没出现的对象不动。页面另挂在同目标上的引用会被覆盖。
@@ -70,7 +71,8 @@ QUOTES = ("直引", "参见", "争鸣")
 SUP = dict(zip("0123456789", "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079"))
 
 SHEET_E, SHEET_P, SHEET_M = "21-条目", "22-读音", "23-释义"
-SHEET_D, SHEET_C = "24-文献", "25-引用"
+SHEET_D, SHEET_C, SHEET_S = "24-文献", "25-引用", "26-例句"
+SENTENCE_TYPES = ("现代", "文言")
 FIRST_ROW = 3          # 第 1 行表头、第 2 行填写提示、第 3 行起是数据
 EXAMPLE_MARK = "示例"
 
@@ -157,6 +159,7 @@ class Book:
         self.meanings = []  # 23-释义
         self.documents = []  # 24-文献
         self.citations = []  # 25-引用
+        self.sentences = []  # 26-例句
         self.rep = Report()
 
 
@@ -278,6 +281,30 @@ def read_book(path):
                 note=cell(ws, r, 12),
             )
         )
+
+    # 26-例句 是后加的页，旧填报表没有这张表也照常导入
+    if SHEET_S in wb.sheetnames:
+        ws = wb[SHEET_S]
+        for r in range(FIRST_ROW, ws.max_row + 1):
+            t = cell(ws, r, 1)
+            if not t:
+                continue
+            if cell(ws, r, 9) == EXAMPLE_MARK:
+                b.rep.skipped += 1
+                continue
+            b.sentences.append(
+                dict(
+                    row=r, t=t,
+                    homo=as_int(cell(ws, r, 2), 1) or 1,
+                    serial=as_int(cell(ws, r, 3), 1) or 1,
+                    meaning_serial=as_int(cell(ws, r, 4), 1) or 1,
+                    sentence_serial=as_int(cell(ws, r, 5), 1) or 1,
+                    main=cell(ws, r, 6),
+                    explanation=cell(ws, r, 7),
+                    stype=cell(ws, r, 8) or "现代",
+                    note=cell(ws, r, 9),
+                )
+            )
     return b
 
 
@@ -507,6 +534,21 @@ def check(b, cur, did, regions, effective):
             rep.err(SHEET_M, m["row"], "「%s」一条读音都没有，释义在页面上无处可挂" % m["t"])
         meaning_keys.add((m["t"], m["homo"], m["serial"], m["meaning_serial"]))
 
+    sentence_keys = set()
+    for s in b.sentences:
+        mk = (s["t"], s["homo"], s["serial"], s["meaning_serial"])
+        if mk not in meaning_keys:
+            rep.err(SHEET_S, s["row"], "23-释义 里没有「%s」异读序号 %d、义项序号 %d 这条释义，例句挂不上去"
+                    % (s["t"], s["serial"], s["meaning_serial"]))
+        if not s["main"]:
+            rep.err(SHEET_S, s["row"], "例句正文空着")
+        if s["stype"] not in SENTENCE_TYPES:
+            rep.err(SHEET_S, s["row"], "例句类型「%s」不认识，只能填 现代 / 文言" % s["stype"])
+        sk = mk + (s["sentence_serial"],)
+        if sk in sentence_keys:
+            rep.err(SHEET_S, s["row"], "同一义项下例句序号 %d 重复" % s["sentence_serial"])
+        sentence_keys.add(sk)
+
     for e in b.entries:
         if (e["t"], e["homo"]) not in has_reading:
             rep.warn(SHEET_E, e["row"], "「%s」没有读音，导入后页面只有字头" % e["t"])
@@ -530,7 +572,7 @@ def ensure_user(cur):
 
 def apply(b, cur, did, regions, effective, verbose=False):
     uid = ensure_user(cur)
-    stat = dict(doc=0, cite=0, base=0, char=0, vr=0, pron=0, syl=0, mean=0, var=0, rev=0)
+    stat = dict(doc=0, cite=0, base=0, char=0, vr=0, pron=0, syl=0, mean=0, var=0, sent=0, rev=0)
 
     # 0) 24-文献：按 (dictionary_id, code) upsert
     doc_ids = {}
@@ -566,6 +608,7 @@ def apply(b, cur, did, regions, effective, verbose=False):
     entry_ids = {}     # (字头, 同形) -> character.id
     pron_ids = {}      # (字头, 同形, 方言点, 异读序号) -> pron.id
     meaning_ids = {}   # (字头, 同形, 异读序号, 义项序号) -> meaning.id
+    sent_ids = set()   # 本表写入的例句 id，供推导来源类型
 
     for e in b.entries:
         is_multi = e["ctype"] == "多字"
@@ -648,13 +691,19 @@ def apply(b, cur, did, regions, effective, verbose=False):
             cur.execute(
                 """insert into dict_pron
                      (dictionary_id, variant_reading_id, region_id, pron_serial,
-                      roman_complete, ipa, source_type, created_by)
-                   values (%s,%s,%s,1,%s,%s,'本站首发',%s)
+                      roman_complete, ipa, note_t, note_s, note_t_status, note_s_status,
+                      source_type, created_by)
+                   values (%s,%s,%s,1,%s,%s,%s,%s,%s,%s,'本站首发',%s)
                    on conflict (variant_reading_id, region_id, pron_serial)
                    do update set roman_complete = excluded.roman_complete,
-                                 ipa            = excluded.ipa
+                                 ipa            = excluded.ipa,
+                                 note_t         = excluded.note_t,
+                                 note_s         = excluded.note_s,
+                                 note_t_status  = excluded.note_t_status,
+                                 note_s_status  = excluded.note_s_status
                    returning id""",
-                (did, vr_id, rid, roman, ipa, uid),
+                (did, vr_id, rid, roman, ipa, note, note,
+                 '已改' if note else '自动', '已改' if note else '自动', uid),
             )
             pron_id = cur.fetchone()[0]
             pron_ids[(e["t"], e["homo"], p["point"], p["serial"])] = pron_id
@@ -696,12 +745,15 @@ def apply(b, cur, did, regions, effective, verbose=False):
                 cur.execute(
                     """insert into dict_meaning
                          (dictionary_id, variant_reading_id, meaning_serial, meaning_class,
-                          meaning_main_t, meaning_main_s, source_type, source_note, created_by)
-                       values (%s,%s,%s,%s,%s,%s,'本站首发',%s,%s)
+                          meaning_main_t, meaning_main_s, meaning_main_t_status, meaning_main_s_status,
+                          source_type, source_note, created_by)
+                       values (%s,%s,%s,%s,%s,%s,'已改','已改','本站首发',%s,%s)
                        on conflict (variant_reading_id, meaning_serial) do update set
                          meaning_class = excluded.meaning_class,
                          meaning_main_t = excluded.meaning_main_t,
                          meaning_main_s = excluded.meaning_main_s,
+                         meaning_main_t_status = '已改',
+                         meaning_main_s_status = '已改',
                          source_note = excluded.source_note
                        returning id""",
                     (did, vr_id, m["meaning_serial"], m["mclass"] or None,
@@ -758,6 +810,34 @@ def apply(b, cur, did, regions, effective, verbose=False):
             )
             stat["rev"] += 1
 
+    # 4b) 26-例句：挂释义，按 (meaning_id, sentence_serial) upsert
+    for s in b.sentences:
+        mid = meaning_ids.get((s["t"], s["homo"], s["serial"], s["meaning_serial"]))
+        if not mid:
+            continue
+        t = _T2S.convert(s["main"]) if _T2S else s["main"]
+        e = _T2S.convert(s["explanation"]) if (_T2S and s["explanation"]) else s["explanation"]
+        cur.execute(
+            """insert into dict_sentence
+                 (dictionary_id, meaning_id, sentence_serial, sentence_type,
+                  sentence_main_t, sentence_main_s, sentence_main_t_status, sentence_main_s_status,
+                  explanation_t, explanation_s, source_type, created_by)
+               values (%s,%s,%s,%s,%s,%s,'已改','已改',%s,%s,'本站首发',%s)
+               on conflict (meaning_id, sentence_serial) do update set
+                 sentence_type = excluded.sentence_type,
+                 sentence_main_t = excluded.sentence_main_t,
+                 sentence_main_s = excluded.sentence_main_s,
+                 sentence_main_t_status = '已改',
+                 sentence_main_s_status = '已改',
+                 explanation_t = excluded.explanation_t,
+                 explanation_s = excluded.explanation_s
+               returning id""",
+            (did, mid, s["sentence_serial"], s["stype"],
+             s["main"], t, s["explanation"], e, uid),
+        )
+        sent_ids.add(cur.fetchone()[0])
+        stat["sent"] += 1
+
     # 6) 25-引用：按目标整组替换（表里出现的对象才动）
     grouped = {}
     for c in b.citations:
@@ -801,6 +881,11 @@ def apply(b, cur, did, regions, effective, verbose=False):
         cur.execute("select count(*) from dict_citation where target_type='释义' and target_id=%s", (mid,))
         cur.execute("update dict_meaning set source_type=%s where id=%s",
                     ("文献" if cur.fetchone()[0] else "本站首发", mid))
+    for sid in sent_ids:
+        cur.execute("select count(*) from dict_citation where target_type='释义' and target_id="
+                    "(select meaning_id from dict_sentence where id=%s)", (sid,))
+        cur.execute("update dict_sentence set source_type=%s where id=%s",
+                    ("文献" if cur.fetchone()[0] else "本站首发", sid))
 
     return stat
 
@@ -815,8 +900,9 @@ def main():
     path = args[0]
     print("读入：%s" % path)
     b = read_book(path)
-    print("  21 条目 %d · 22 读音 %d · 23 释义 %d · 24 文献 %d · 25 引用 %d%s"
+    print("  21 条目 %d · 22 读音 %d · 23 释义 %d · 24 文献 %d · 25 引用 %d · 26 例句 %d%s"
           % (len(b.entries), len(b.prons), len(b.meanings), len(b.documents), len(b.citations),
+             len(b.sentences),
              "（跳过示例行 %d）" % b.rep.skipped if b.rep.skipped else ""))
     print()
 
@@ -856,6 +942,7 @@ def main():
     print("  音节     写入 %(syl)d" % stat)
     print("  释义     写入 %(mean)d" % stat)
     print("  其他写法 写入 %(var)d" % stat)
+    print("  例句     写入 %(sent)d" % stat)
     print("  首版修订 新增 %(rev)d" % stat)
     return 0
 

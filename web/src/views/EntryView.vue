@@ -108,15 +108,11 @@ const footnotes = computed<Citation[]>(() => {
     const k = `${c.code}|${c.page_from}|${c.page_to}`
     if (!seen.has(k)) { seen.add(k); out.push(c) }
   }
+  if (entry.value) for (const c of entry.value.citations || []) push(c)
   const v = activeVariant.value
   if (!v) return out
   for (const r of v.readings) for (const c of r.source.citations) push(c)
-  for (const m of v.meanings) {
-    for (const s of m.sentences) {
-      // 例句若在详情里带引用，后续接口补齐；本版以读音与释义引用为主
-      void s
-    }
-  }
+  for (const m of v.meanings) for (const c of m.citations || []) push(c)
   return out
 })
 
@@ -266,6 +262,9 @@ function anyAuto(...statuses: string[]): boolean {
                 <p class="def gz">
                   {{ zh(m.meaning_main_t, m.meaning_main_s) }}
                   <span v-if="anyAuto(m.meaning_main_t_status, m.meaning_main_s_status)" class="auto-flag">自动</span>
+                  <template v-for="c in m.citations || []" :key="c.code + String(c.page_from)">
+                    <sup class="cite" :title="citeLabel(c)">[{{ citeNo(c) }}]</sup>
+                  </template>
                 </p>
                 <div v-for="s in m.sentences" :key="s.id" class="sent">
                   <span class="sent-t">{{ zh(s.sentence_main_t, s.sentence_main_s) }}</span>

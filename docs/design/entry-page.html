@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!--
   条目页版式稿（设计参考，不是前端实现）。
-  示例条目「喂」的读音与释义取自真实填报数据；异体字、普通话读音、中古音韵为真实值。
-  IPA 与录音状态未核，仅示意排版。右下角「显示字段映射」可查看每块对应的表与字段。
+  示例条目「干」（一级字表，id=5）：异体字、中古音韵、普通话读音、Unicode、读音（含 IPA）、释义与例句均为库中真实数据；录音暂无。
+  右下角「显示字段映射」可查看每块对应的表与字段。
   前端按本稿实现，见 docs/贡献任务清单.md 的 T10。
 -->
-<title>条目页 · 喂 | 海宁吴语辞典</title>
+<title>条目页 · 干 | 海宁吴语辞典</title>
 <style>
   :root{
     --ink:#0f172a; --ink2:#475569; --ink3:#64748b; --muted:#94a3b8;
@@ -105,9 +105,9 @@
   /* 繁体为主、简体用括号并列；不随繁简开关变化，两种写法始终同时可见 */
   .chip .simp{font-size:11.5px; color:var(--muted); margin-left:1px; letter-spacing:0}
 
-  /* 繁简同形时在简体框内标一句，免得读者以为是没填 */
+  /* 繁简同形时不再渲染简体框（v1.73），只保留大字号头 */
   .bigchar-sub .same{font-size:10.5px; color:var(--muted); letter-spacing:0}
-  /* 普通话读音：与读音表的完整拼音同字体，读者一眼看出是同一类东西 */
+  /* 普通话读音：与读音表的拼音同字体，读者一眼看出是同一类东西 */
   dl.meta dd .py{font-family:"SF Mono",Consolas,monospace; font-size:14px; color:var(--ink); font-weight:600}
 
   .hero-r{padding:26px 28px 20px}
@@ -195,6 +195,8 @@
   .map-leg .warn{color:#c0ccda; font-size:11px}
   .audio{display:inline-flex; align-items:center; gap:5px; font-size:11.5px; color:var(--blue); background:var(--blue-bg); border-radius:20px; padding:2px 9px; cursor:pointer; border:0; font-family:inherit}
   .audio:hover{background:#e0edff}
+  .audio[disabled]{color:#94a3b8; background:#f1f5f9; cursor:default}
+  .audio[disabled]:hover{background:#f1f5f9}
   .none-txt{font-size:11.5px; color:#cbd5e1}
   .foot-note{margin-top:11px; font-size:11.5px; color:var(--muted); display:flex; gap:6px; align-items:flex-start; line-height:1.6}
   .foot-note::before{content:"＊"; color:#cbd5e1; flex:none}
@@ -206,7 +208,6 @@
   .sense-h{display:flex; align-items:center; gap:9px; margin-bottom:5px}
   .sense-h .num{font-size:15px; color:var(--blue); font-weight:700; line-height:1}
   .pos{font-size:11px; font-weight:600; color:var(--violet); background:var(--violet-bg); border-radius:4px; padding:1px 7px}
-  .sense-h .sn{font-size:10.5px; color:#cbd5e1; margin-left:auto}
   .def{margin:0; font-size:15px; line-height:1.9; color:#111827}
   .def .gz{font-family:"Songti SC","SimSun",serif}
 
@@ -295,7 +296,7 @@
 </head>
 <body class="mode-t">
 
-<div class="demo-bar">版式演示 · 「喂」的读音、释义、异体字为真实填报数据，IPA 待核，录音暂无（播放键仅为版式占位） · 点右上角「<b>显示字段映射</b>」可看每块内容来自哪张表的哪个字段</div>
+<div class="demo-bar">版式演示 · 条目「干」的异体字、中古音韵、普通话读音、读音、释义与例句均为库中真实数据；录音暂无（播放键置灰） · 点右上角「<b>显示字段映射</b>」可看每块内容来自哪张表的哪个字段</div>
 
 <header class="topbar">
   <div class="topbar-in">
@@ -314,9 +315,9 @@
 <nav class="crumb">
   <a href="#">首页</a><span class="sep">/</span>
   <a href="#">一级字表</a><span class="sep">/</span>
-  <span class="cur">喂<sup class="hf">[1]</sup></span>
+  <span class="cur">干</span>
   <span class="pill ok">已通过</span>
-  <span style="margin-left:auto; font-size:11.5px; color:#cbd5e1">上次更新 2026-11-01</span>
+  <span style="margin-left:auto; font-size:11.5px; color:#cbd5e1">上次更新 2026-12-15</span>
 </nav>
 
 <div class="layout">
@@ -327,38 +328,26 @@
     <!-- 字头 -->
     <section class="card hero">
       <div class="hero-l">
-        <!-- 字头区不参与繁简切换：规范字形固定为繁体，简体在同一卡片内并列对照 -->
-        <h1 class="bigchar serif">喂</h1>
-        <div class="bigchar-sub">
-          <span class="lbl">简体</span>
-          <span class="ch">喂</span>
-          <span class="same">繁简同形</span>
-        </div>
+        <!-- 字头区不参与繁简切换：字头即 char_key（繁体规范形）固定显示，简体 char_key_s 在同一卡片内并列对照 -->
+        <h1 class="bigchar serif">干</h1>
+        <!-- 繁简同形（v1.73）：不渲染「简体」小框，只显示大字头 -->
       </div>
 
       <div class="hero-r">
         <div class="hero-title"><em>单字</em></div>
         <dl class="meta">
+          <!-- 展示顺序（v1.82）：异体字 → 古字 → 其他写法 → 替代字 → 中古音韵 → 普通话读音 → Unicode；无内容的行不渲染 -->
+          <dt>异体字</dt>
+          <dd><span class="chip serif">乹</span><span class="chip serif">亁</span><span class="fmap">底层字位 dict_base_character.variant_t / _s</span></dd>
+
           <dt>中古音韵</dt>
-          <dd class="gz">《玉篇》於韋切<span class="fmap">dict_base_character · rhyme_book_id / mc_text</span></dd>
+          <dd class="gz"><span class="zh-t">《廣韵》古寒切，平寒，見</span><span class="zh-s">《广韵》古寒切，平寒，见</span><span class="fmap">dict_base_character · rhyme_book_id / mc_text</span></dd>
 
           <dt>普通话读音</dt>
-          <dd><span class="py">wèi</span><span class="fmap">putonghua_pron</span></dd>
+          <dd><span class="py">gān</span><span class="fmap">dict_base_character.putonghua_pron</span></dd>
 
           <dt>Unicode</dt>
-          <dd><span class="py">U+5582</span><span class="fmap">unicode_codepoint</span></dd>
-
-          <dt>同形字序号</dt>
-          <dd>1<span class="fmap">homoform_order</span></dd>
-
-          <dt>异体字</dt>
-          <dd><span class="chip serif">餧</span><span class="chip serif">餵</span><span class="fmap">底座 dict_base_character.variant_t / _s</span></dd>
-
-          <dt>古字</dt>
-          <dd><span class="chip none">无</span><span class="fmap">ancient_character_t / _s</span></dd>
-
-          <dt>替代字</dt>
-          <dd><span class="chip none">无</span><span class="fmap">replace_character_t / _s</span></dd>
+          <dd><span class="py">U+5E72</span><span class="fmap">dict_base_character.unicode_codepoint</span></dd>
         </dl>
         <div class="ed-only">字表归属、普通话释义仅在编辑态显示，供校对参考</div>
       </div>
@@ -368,7 +357,7 @@
     <section class="card block">
       <div class="block-h">
         <h2>读音与释义</h2>
-        <span class="cnt">2 个异读 · 4 条读音 · 2 个方言点</span>
+        <span class="cnt">1 个异读 · 3 条读音 · 2 个方言点</span>
         <span class="right">先选异读，再读读音、看分布、读义项</span>
       </div>
 
@@ -382,39 +371,29 @@
       </div>
 
       <div class="tabs" id="tabs">
-        <button class="tab on" data-panel="p1"><i class="dot"></i>文读<span class="sn">异读 1</span></button>
-        <button class="tab" data-panel="p2"><i class="dot"></i>白读<span class="sn">异读 2</span></button>
+        <!-- 本例只有 1 个异读（variant_reading_type=无 → 页面标「本读」）；多异读时按序号加 Tab -->
+        <button class="tab on" data-panel="p1"><i class="dot"></i>本读<span class="sn">异读 1</span></button>
       </div>
 
       <!-- ① 读音表（可收起） -->
       <div class="sub" id="sub-pron">
         <div class="sub-h">
           <span class="ttl">读音表</span>
-          <span class="sct">行 = 方言点（1 级地域）· 完整拼音含声调</span>
+          <span class="sct">行 = 方言点 · 拼音含声调</span>
           <button class="fold" data-sub="sub-pron">收起</button>
         </div>
         <div class="sub-b">
       <div id="p1">
         <table class="pron">
           <thead>
-            <tr><th>方言点（1 级）</th><th>完整拼音</th><th>国际音标</th><th>音频</th><th>说明</th></tr>
+            <tr><th>方言点</th><th>拼音</th><th>国际音标</th><th>音频</th><th>说明</th></tr>
           </thead>
           <tbody>
-            <tr data-pt="xs"><td>硖石</td><td class="full">ue5</td><td class="ipa">[ue⁴⁴⁵]</td><td><button class="audio">▶ 播放</button><span class="fmap">dict_pron_audio</span></td>
-              <td class="note"><span class="none-txt">暂无</span><span class="fmap">note_t / note_s</span></td></tr>
-            <tr data-pt="yg"><td>盐官</td><td class="full">ue5</td><td class="ipa">[ue⁴⁴⁵]</td><td><button class="audio">▶ 播放</button><span class="fmap">dict_pron_audio</span></td>
-              <td class="note"><span class="none-txt">暂无</span><span class="fmap">note_t / note_s</span></td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div id="p2" hidden>
-        <table class="pron">
-          <thead><tr><th>方言点（1 级）</th><th>完整拼音</th><th>国际音标</th><th>音频</th><th>说明</th></tr></thead>
-          <tbody>
-            <tr data-pt="xs"><td>硖石</td><td class="full">i5</td><td class="ipa">[i⁴⁴⁵]</td><td><button class="audio">▶ 播放</button><span class="fmap">dict_pron_audio</span></td>
-              <td class="note"><span class="none-txt">暂无</span><span class="fmap">note_t / note_s</span></td></tr>
-            <tr data-pt="yg"><td>盐官</td><td class="full">iu5</td><td class="ipa">[y⁴⁴⁵]</td><td><button class="audio">▶ 播放</button><span class="fmap">dict_pron_audio</span></td>
+            <tr data-pt="xs"><td>硖石</td><td class="full">ke1</td><td class="ipa">[ke⁴⁴]</td><td><button class="audio" disabled title="暂无录音">▶ 播放</button><span class="fmap">dict_pron_audio</span></td>
+              <td class="note">新派。<span class="fmap">note_t / note_s</span></td></tr>
+            <tr data-pt="xs"><td>硖石</td><td class="full">koe1</td><td class="ipa">[kə⁴⁴]</td><td><button class="audio" disabled title="暂无录音">▶ 播放</button><span class="fmap">dict_pron_audio</span></td>
+              <td class="note">老派。<span class="fmap">note_t / note_s</span></td></tr>
+            <tr data-pt="yg"><td>盐官</td><td class="full">koe1</td><td class="ipa">[kø⁴⁴]</td><td><button class="audio" disabled title="暂无录音">▶ 播放</button><span class="fmap">dict_pron_audio</span></td>
               <td class="note"><span class="none-txt">暂无</span><span class="fmap">note_t / note_s</span></td></tr>
           </tbody>
         </table>
@@ -460,7 +439,7 @@
             <circle cx="337.5" cy="242.5" r="9" fill="#2563eb" opacity=".10"/>
             <circle cx="337.5" cy="242.5" r="4" fill="#fff" stroke="#2563eb" stroke-width="2"/>
             <text x="352" y="238" font-size="12" font-weight="700" fill="#0f172a">盐官</text>
-            <text class="py" id="py-yg" x="352" y="252" font-size="11" font-family="monospace" fill="#2563eb">ue5</text>
+            <text class="py" id="py-yg" x="352" y="252" font-size="11" font-family="monospace" fill="#2563eb">koe1</text>
           </g>
 
           <!-- 硖石 120.68E 30.51N -->
@@ -469,7 +448,7 @@
             <circle cx="587.6" cy="101.7" r="9" fill="#2563eb" opacity=".10"/>
             <circle cx="587.6" cy="101.7" r="4" fill="#fff" stroke="#2563eb" stroke-width="2"/>
             <text x="572" y="99" font-size="12" font-weight="700" fill="#0f172a" text-anchor="end">硖石</text>
-            <text class="py" id="py-xs" x="572" y="113" font-size="11" font-family="monospace" fill="#2563eb" text-anchor="end">ue5</text>
+            <text class="py" id="py-xs" x="572" y="113" font-size="11" font-family="monospace" fill="#2563eb" text-anchor="end">ke1</text>
           </g>
         </svg>
 
@@ -489,110 +468,161 @@
           <button class="fold" data-sub="sub-sense">收起</button>
         </div>
         <div class="sub-b">
-      <!-- ===== 文读（异读 1）下的义项 ===== -->
+      <!-- ===== 本读（异读 1）下的义项 ===== -->
       <div class="sense-group" id="m1">
-      <div class="sense">
-        <div class="sense-h">
-          <span class="num">①</span>
-          <span class="pos">动词</span>
-          <span class="sn">释义序号 1</span>
-        </div>
-        <p class="def gz">
-          <span class="zh-t">給幼兒或動物東西喫，使能成長。</span>
-          <span class="zh-s">给幼儿或动物东西吃，使能成长。</span>
-          <span class="fmap">meaning_main_t / _s</span>
-        </p>
-
-        <div class="ex-list">
-          <div class="ex">
-            <div class="ex-l1">
-              <span class="mark">例</span>
-              <span class="gz zh-t">～養。</span>
-              <span class="gz zh-s">～养。</span>
-              <span class="ex-tag">当代</span>
-              <span class="fmap">sentence_main_t·s · sentence_type</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="vulgar">
-          <span class="lbl">其他写法</span>
-          <span class="none">暂无</span>
-          <span class="fmap">04 dict_variant_character</span>
-        </div>
-      </div>
-        <!-- 异读整体说明：放在释义最后 -->
-        <div class="vnote">
-          <span class="vt">异读说明</span>
-          <span class="none-txt">暂无</span>
-          <span class="fmap">05 dict_variant_reading · note_t / note_s</span>
-        </div>
-      </div><!-- /m1 文读 -->
-
-      <!-- ===== 白读（异读 2）下的义项 ===== -->
-      <div class="sense-group" id="m2" hidden>
         <div class="sense">
           <div class="sense-h">
             <span class="num">①</span>
-            <span class="pos">动词</span>
-            <span class="sn">释义序号 1</span>
+            <span class="pos">名词</span>
           </div>
           <p class="def gz">
-            <span class="zh-t">將食物或藥物送進嘴裏。</span>
-            <span class="zh-s">将食物或药物送进嘴里。</span>
+            <span class="zh-t">盾牌。</span>
+            <span class="zh-s">盾牌。</span>
             <span class="fmap">meaning_main_t / _s</span>
           </p>
           <div class="ex-list">
             <div class="ex">
               <div class="ex-l1">
                 <span class="mark">例</span>
-                <span class="gz zh-t">介大个人，還要～來喫。</span>
-                <span class="gz zh-s">介大个人，还要～来喫。</span>
-                <span class="ex-tag">当代</span>
+                <span class="gz zh-t">～戈。</span>
+                <span class="gz zh-s">～戈。</span>
+                <span class="ex-tag">现代</span>
+                <span class="fmap">sentence_main_t·s · sentence_type</span>
               </div>
-              <div class="ex-l2"><span class="zh-t">這麼大的人，喫飯還要别人喂。</span><span class="zh-s">这么大的人，吃饭还要别人喂。</span><span class="fmap">explanation_t / _s</span></div>
             </div>
           </div>
-          <div class="vulgar">
-            <span class="lbl">其他写法</span>
-            <span class="none">暂无</span>
-            <span class="fmap">04 dict_variant_character</span>
-          </div>
         </div>
-
         <div class="sense">
           <div class="sense-h">
             <span class="num">②</span>
-            <span class="pos">动词</span>
-            <span class="sn">释义序号 2</span>
+            <span class="pos">名词</span>
           </div>
           <p class="def gz">
-            <span class="zh-t">給幼兒或動物東西喫，使能成長。</span>
-            <span class="zh-s">给幼儿或动物东西吃，使能成长。</span>
+            <span class="zh-t">天干。</span>
+            <span class="zh-s">天干。</span>
+            <span class="fmap">meaning_main_t / _s</span>
           </p>
           <div class="ex-list">
             <div class="ex">
               <div class="ex-l1">
                 <span class="mark">例</span>
-                <span class="gz zh-t">～蠶。</span>
-                <span class="gz zh-s">～蚕。</span>
-                <span class="ex-tag">当代</span>
+                <span class="gz zh-t">～支。</span>
+                <span class="gz zh-s">～支。</span>
+                <span class="ex-tag">现代</span>
+                <span class="fmap">sentence_main_t·s · sentence_type</span>
               </div>
-              <div class="ex-l2"><span class="zh-t">養蠶。</span><span class="zh-s">养蚕。</span></div>
             </div>
           </div>
-          <div class="vulgar">
-            <span class="lbl">其他写法</span>
-            <span class="none">暂无</span>
-            <span class="fmap">04 dict_variant_character</span>
+        </div>
+        <div class="sense">
+          <div class="sense-h">
+            <span class="num">③</span>
+            <span class="pos">名词</span>
+          </div>
+          <p class="def gz">
+            <span class="zh-t">水邊。</span>
+            <span class="zh-s">水边。</span>
+            <span class="fmap">meaning_main_t / _s</span>
+          </p>
+          <div class="ex-list">
+            <div class="ex">
+              <div class="ex-l1">
+                <span class="mark">例</span>
+                <span class="gz zh-t">江～。</span>
+                <span class="gz zh-s">江～。</span>
+                <span class="ex-tag">现代</span>
+                <span class="fmap">sentence_main_t·s · sentence_type</span>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="vnote">
-          <span class="vt">异读说明</span>
-          <span class="none-txt">暂无</span>
-          <span class="fmap">05 dict_variant_reading · note_t / note_s</span>
+        <div class="sense">
+          <div class="sense-h">
+            <span class="num">④</span>
+            <span class="pos">名词</span>
+          </div>
+          <p class="def gz">
+            <span class="zh-t">姓。如晋代有干寶。</span>
+            <span class="zh-s">姓。如晋代有干宝。</span>
+            <span class="fmap">meaning_main_t / _s</span>
+          </p>
         </div>
-      </div>
+        <div class="sense">
+          <div class="sense-h">
+            <span class="num">⑤</span>
+            <span class="pos">动词</span>
+          </div>
+          <p class="def gz">
+            <span class="zh-t">介入。</span>
+            <span class="zh-s">介入。</span>
+            <span class="fmap">meaning_main_t / _s</span>
+          </p>
+          <div class="ex-list">
+            <div class="ex">
+              <div class="ex-l1">
+                <span class="mark">例</span>
+                <span class="gz zh-t">～涉。</span>
+                <span class="gz zh-s">～涉。</span>
+                <span class="ex-tag">现代</span>
+                <span class="fmap">sentence_main_t·s · sentence_type</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="sense">
+          <div class="sense-h">
+            <span class="num">⑥</span>
+            <span class="pos">动词</span>
+          </div>
+          <p class="def gz">
+            <span class="zh-t">追求。</span>
+            <span class="zh-s">追求。</span>
+            <span class="fmap">meaning_main_t / _s</span>
+          </p>
+          <div class="ex-list">
+            <div class="ex">
+              <div class="ex-l1">
+                <span class="mark">例</span>
+                <span class="gz zh-t">～禄。</span>
+                <span class="gz zh-s">～禄。</span>
+                <span class="ex-tag">现代</span>
+                <span class="fmap">sentence_main_t·s · sentence_type</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="sense">
+          <div class="sense-h">
+            <span class="num">⑦</span>
+            <span class="pos">动词</span>
+          </div>
+          <p class="def gz">
+            <span class="zh-t">相關。</span>
+            <span class="zh-s">相关。</span>
+            <span class="fmap">meaning_main_t / _s</span>
+          </p>
+          <div class="ex-list">
+            <div class="ex">
+              <div class="ex-l1">
+                <span class="mark">例</span>
+                <span class="gz zh-t">相～。</span>
+                <span class="gz zh-s">相～。</span>
+                <span class="ex-tag">现代</span>
+                <span class="fmap">sentence_main_t·s · sentence_type</span>
+              </div>
+            </div>
+            <div class="ex">
+              <div class="ex-l1">
+                <span class="mark">例</span>
+                <span class="gz zh-t">管伊有～無～。</span>
+                <span class="gz zh-s">管伊有～无～。</span>
+                <span class="ex-tag">现代</span>
+              </div>
+              <div class="ex-l2"><span class="zh-t">管他有没有效果。</span><span class="zh-s">管他有没有效果。</span><span class="fmap">explanation_t / _s</span></div>
+            </div>
+          </div>
+        </div>
+      </div><!-- /m1 本读 -->
 
         </div><!-- /sub-b 释义 -->
       </div><!-- /sub 释义 -->
@@ -611,7 +641,7 @@
         <div class="ico">▤</div>
         <div class="t">暂无配图</div>
       </div>
-      <div class="pic-cap">喂食场景（待补）。</div>
+      <div class="pic-cap">「干」字书影或字源（待补）。</div>
     </div>
 
     <div class="card">
@@ -620,7 +650,7 @@
         <div class="ver-row"><span class="k">当前版本</span><span class="v">v3</span><span class="pill ok">已通过</span></div>
         <div class="ver-row"><span class="k">提交人</span><span>编辑员 · 沈</span></div>
         <div class="ver-row"><span class="k">审核人</span><span>审核员 · 陈</span></div>
-        <div class="ver-row"><span class="k">更新于</span><span>2026-11-01 14:22</span></div>
+        <div class="ver-row"><span class="k">更新于</span><span>2026-12-15 22:16</span></div>
         <div class="ver-acts">
           <button>查看差异</button>
           <button>历史版本</button>
@@ -635,13 +665,13 @@
           <i class="dot"></i>
           <div>
             <div class="body"><b>审核通过</b> v3 · 陈（审核员）</div>
-            <div class="time">2026-11-01 14:22</div>
+            <div class="time">2026-12-15 22:16</div>
           </div>
         </div>
         <div class="log-item">
           <i class="dot"></i>
           <div>
-            <div class="body"><b>补充白读</b> 异读 2 新增 2 个方言点</div>
+            <div class="body"><b>补充老派读音</b> 硖石新增老派读音 koe1</div>
             <div class="time">2026-10-30 09:41</div>
           </div>
         </div>
@@ -658,11 +688,9 @@
     <div class="card">
       <div class="side-h">相关条目</div>
       <div class="rel">
-        <a href="#"><span class="g">餧</span> 异体字</a>
-        <a href="#"><span class="g">餵</span> 异体字</a>
-        <a href="#"><span class="g zh-t">喂飯</span><span class="g zh-s">喂饭</span></a>
-        <a href="#"><span class="g">喂奶</span></a>
-        <a href="#"><span class="g zh-t">喂養</span><span class="g zh-s">喂养</span></a>
+        <!-- 同简化字「干」的另外两条真实条目：乾（乾¹／乾²）、幹；相关条目接口尚未实现，此处示版式 -->
+        <a href="#"><span class="g">乾</span></a>
+        <a href="#"><span class="g">幹</span></a>
       </div>
     </div>
 
@@ -677,20 +705,20 @@
     <table class="map">
       <thead><tr><th style="width:130px">页面分区</th><th style="width:200px">数据来源</th><th>为什么这么放</th></tr></thead>
       <tbody>
-        <tr><td>整块结构</td><td>—</td><td>读音与释义<b>合并为一个区块</b>，因为它们同受「地域 → 异读」两层筛选：一个条目只有一个地域上下文，把释义另起一卡会让人误以为义项与读法无关。块内自上而下＝<b>当前地域 → 文读／白读（有旁读、惯读时按序加 Tab）→ 读音表 → 地图 → 释义（末尾带异读说明）</b>，后三块均可单独收起，只留标题行。</td></tr>
-        <tr><td>字头区</td><td><code>03 dict_character</code></td><td>大字号头固定取<b>繁体规范字</b>，简体在同一卡片内并列成「简体 喂」小框，左栏只承担「这一个字长什么样」。<b>繁简同形时两栏照样都出</b>，并在简体框里标一句「繁简同形」——省掉简体框，读者会以为这个字段没填。<br><b>字头区不参与繁简切换</b>：一个字只能有一个规范形，若跟着开关变，同一张卡的标题会在两个字形之间跳，读者反而分不清哪个是条目名。繁简开关只作用于<b>语料</b>（释义、例句、注释、异读说明），即 <code>_t</code>／<code>_s</code> 两套文本字段；字形字段不分语料与界面，永远两形并列。</td></tr>
-        <tr><td>中古音韵</td><td><code>底座 dict_base_character</code><br><code>rhyme_book_id</code> + <code>mc_text</code></td><td><b>书 + 正文 + 底字，三段</b>：书名《玉篇》+ 正文「於韋切」+ 底字（正文括号里那个，如「七岡切，平唐，清（倉）」的倉，一般是异体字或古字）。页面上就是「《玉篇》於韋切」——底字本来就在括号里，不另起一处重复显示；但它是单独存的外键，点得进那个字条。正文<b>照录不解析</b>：《字彙》音媚这类写法根本没有反切上下字，按句式拆字段只会留空，还会诱使导入脚本把整串硬塞进去（§7.2.3）。声母／韵／调另存外键、供检索，不显示在这一行：读者要看的是书上怎么写。</td></tr>
-        <tr><td>条目信息</td><td><code>03 dict_character</code><br><code>04 dict_variant_character</code></td><td>「中古音韵 → 普通话读音 → Unicode → 同形字序号 → 异体字 → 古字 → 替代字」七行。字形变体写成 <b>繁体（简体）</b> 的形式，如 <b>倉（仓）</b>：它展示的是「字形」而不是「语料」，两种写法必须同时可见，所以不做繁简切换、也不拆成两格；简体部分用括号小字降级，保证繁体仍是主形。<br>字形变体做成<b>胶囊列表</b>而不是固定三格：<b>异体字是 1:N 关系</b>（底座 <code>dict_base_character.variant_t / _s</code> 下标一一对应），一个字可能有三四个异体，多值横向排开、超出自动换行，不需要改版式。异体字是等价可互换的客观清单；辞典推荐写法之外的写法记在释义区的「其他写法」里。<br><b>Unicode 由系统从字头自动算，编者不填、界面也不给输入框</b>（<code>U+5582</code>）：它的用处是排版核对与向字体/输入法反馈缺字，抄错一位就没意义了，所以不给人抄的机会。多字条目没有单一码位，这一行整行不渲染。<br>对外只留这七行。字表归属、普通话释义属于<b>编辑校对参考信息</b>，公开页不渲染，只在编辑态出现。</td></tr>
-        <tr><td>普通话读音</td><td><code>03 dict_character.putonghua_pron</code></td><td>与中古音韵并列为两个<b>参照系</b>：中古音说「它原来怎么读」，普通话说「官话里怎么读」，方言读音夹在这两行中间。所以紧贴中古音韵下一行、同一个列表里，格式也一致（单值、一行、不折叠）。<br>只显示<b>读音</b>，不显示普通话释义——读音是读者查方言字时要的对照；释义与方言释义高度重复，属校对参考，留在编辑态。<br>格式定为<b>带调号的规范拼音</b>（<code>wèi</code>），不用 <code>wei4</code>：读者拿它对的是字典与输入法里的写法，不是数据交换格式。</td></tr>
+        <tr><td>整块结构</td><td>—</td><td>读音与释义<b>合并为一个区块</b>，因为它们同受「地域 → 异读」两层筛选：一个条目只有一个地域上下文，把释义另起一卡会让人误以为义项与读法无关。块内自上而下＝<b>当前地域 → 本读（多异读时文读／白读／旁读／惯读按序加 Tab）→ 读音表 → 地图 → 释义（末尾带说明）</b>，后三块均可单独收起，只留标题行。</td></tr>
+        <tr><td>字头区</td><td><code>03 dict_character.char_key / char_key_s</code></td><td>大字号头固定取 <b>char_key（繁体规范形，即字头本体）</b>，简体 <code>char_key_s</code> 在同一卡片内并列成「简体 仓」小框（如「倉」），左栏只承担「这一个字长什么样」。本例「干」繁简同形，不渲染简体框。<b>繁简同形时不再重复写简体字形</b>，简体框整块不渲染，只显示繁体大字（v1.73 改，原「两栏照样都出」作废）。同形字序号放<b>字头第一行</b>（大字右上角上标），直接用上标数字、不加方括号（v1.82，避免与参考文献 <code>[n]</code> 混淆），不再占条目信息的一行。<br><b>字头区不参与繁简切换</b>：一个字只能有一个规范形，若跟着开关变，同一张卡的标题会在两个字形之间跳，读者反而分不清哪个是条目名。繁简开关只作用于<b>语料</b>（释义、例句、注释、说明），即 <code>_t</code>／<code>_s</code> 两套文本字段；字头不是语料：繁简不同形时并列显示「简体」小框，繁简同形时只显示繁体大字。</td></tr>
+        <tr><td>中古音韵</td><td><code>底层字位 dict_base_character</code><br><code>rhyme_book_id</code> + <code>mc_text</code></td><td><b>书 + 正文 + 底字，三段</b>：书名《廣韻》+ 正文「古寒切，平寒，見」+ 底字（正文括号里那个，如「七岡切，平唐，清（倉）」的倉，一般是异体字或古字）。页面上就是「《廣韵》古寒切，平寒，見」——底字本来就在括号里，不另起一处重复显示；但它是单独存的外键，点得进那个字条。正文<b>照录不解析</b>：《字彙》音媚这类写法根本没有反切上下字，按句式拆字段只会留空，还会诱使导入脚本把整串硬塞进去（§7.2.3）。声母／韵／调另存外键、供检索，不显示在这一行：读者要看的是书上怎么写。</td></tr>
+        <tr><td>条目信息</td><td><code>03 dict_character</code><br><code>04 dict_variant_character</code></td><td>「异体字 → 古字 → 其他写法 → 替代字 → 中古音韵 → 普通话读音 → Unicode」（v1.82 改；借用字为「借用方式 → 借用说明」，有替代字时列在其后），<b>无内容的字段整行不渲染</b>，不再显示「—／无」占位（v1.75 改，原「异体字/古字为空显示『无』」作废）。字形变体写成 <b>繁体（简体）</b> 的形式，如 <b>倉（仓）</b>：它展示的是「字形」而不是「语料」，两种写法必须同时可见，所以不做繁简切换、也不拆成两格；简体部分用括号小字降级，保证繁体仍是主形。<br>字形变体做成<b>胶囊列表</b>而不是固定三格：<b>异体字是 1:N 关系</b>（底层字位 <code>dict_base_character.variant_t / _s</code> 下标一一对应），一个字可能有三四个异体，多值横向排开、超出自动换行，不需要改版式。异体字是等价可互换的客观清单；辞典推荐写法之外的写法记在释义区的「其他写法」里。<br><b>替代字行只在字头属于 Unicode 扩展 B 及以上、一般字体显示不出来时出现</b>，给一个可正常显示的推荐字形；原字头不改，也不把它算作「其他写法」。<br><b>Unicode 由系统从字头自动算，编者不填、界面也不给输入框</b>（<code>U+5E72</code>）：它的用处是排版核对与向字体/输入法反馈缺字，抄错一位就没意义了，所以不给人抄的机会。多字条目没有单一码位，这一行整行不渲染。<br>对外只留这些行；同形字序号已移到字头第一行（v1.73）。字表归属、普通话释义属于<b>编辑校对参考信息</b>，公开页不渲染，只在编辑态出现。<br><b>多字条目</b>没有底层字位，中古音韵、普通话读音、Unicode、异体字、古字五行一律不渲染，免得满屏「—／无」；字头区也不再挤在固定 210px 方框里——窄屏（≤1000px）下多字字头同单字一样独占一整行、条目信息移到下方；宽屏 2–3 字放宽左栏、≥4 字通栏横排（v1.73／v1.82）。<br><b>替代字行</b>有值才渲染，条目级字段、单字多字都适用；多字条目没有底层字位级「异体字」，词级写法差异（如「弗要／勿要」）走释义区的<b>其他写法</b>（<code>dict_variant_character</code>，v1.74 补齐显示）。</td></tr>
+        <tr><td>普通话读音</td><td><code>04 dict_base_character.putonghua_pron</code></td><td>与中古音韵并列为两个<b>参照系</b>：中古音说「它原来怎么读」，普通话说「官话里怎么读」，方言读音夹在这两行中间。所以紧贴中古音韵下一行、同一个列表里，格式也一致（单值、一行、不折叠）。<br>只显示<b>读音</b>，不显示普通话释义——读音是读者查方言字时要的对照；释义与方言释义高度重复，属校对参考，留在编辑态。<br>格式定为<b>带调号的规范拼音</b>（<code>gān</code>），不用 <code>gan1</code>：读者拿它对的是字典与输入法里的写法，不是数据交换格式。</td></tr>
         <tr><td>地域条</td><td><code>01 dict_region</code></td><td>2 级地域决定「有哪些异读」，所以地域是整块的一级筛选器，放在最上面、Tab 之上。条目信息里不再重复写「所属地域」——同一页出现两次只会让人怀疑是不是两个不同的地域。</td></tr>
-        <tr><td>异读选项</td><td><code>05 dict_variant_reading</code></td><td>文读／白读／旁读／惯读做成 Tab 而不是表格里的一列——它们互斥，且切换后读音表、地图、释义<b>三块一起换</b>。</td></tr>
-        <tr><td>读音表</td><td><code>09 dict_pron</code><br><code>dict_pron_audio</code></td><td>行 = 1 级地域（方言点），列 = 完整拼音／IPA／音频／说明。声母、韵母、声调三列已收起：<b>完整拼音本身就是三者的拼接</b>（i + 5 = i5），拆开只是同一信息重复三遍。<br>最右「说明」取 <code>09 dict_pron</code> 的 <code>note_t / note_s</code>，是<b>逐条读音各自</b>的注释（采音年份、记音从宽、连读变调等），所以每个方言点一格、内容各不相同；空着就显示「暂无」，不隐藏这一列。<br><b>IPA 列不是手打值</b>：由该方言点音系的声母/韵母音值加本调调值拼出；有连读变调时写成「本调⁻变调」（<code>dɛ¹¹³⁻⁴⁴</code>），两段都给——只给变调，读者会把它当成本调。<br>音频列的播放键取 <code>dict_pron_audio</code> 中 <code>is_primary</code> 的那条；没有录音时按钮保留但置灰——列位固定，缺数据不该让整列塌掉。可整块收起。</td></tr>
-        <tr><td>方言点地图</td><td><code>01 dict_region</code><br><code>region_longitude / region_latitude</code></td><td>只用 1 级地域（方言点）打点，标签取当前异读的完整拼音。<b>图上不显示经纬度数字</b>——读者要的是「这几个点谁在哪边」，坐标是给编辑核对用的，露出来只是噪声。底图仍按坐标换算绘制，所以那两个经纬度字段依然必须改成 <code>DECIMAL</code> 并统一坐标系。可整块收起。</td></tr>
-        <tr><td>异读说明</td><td><code>05 dict_variant_reading</code><br><code>note_t / note_s</code></td><td>异读本身也带一条整体说明（「文读＝读书音，多用于书面语」），放在<b>释义最后</b>、作为这一组读法的收尾，而不是塞进读音表——它描述的是整组读法，不属于任何单个方言点，也不属于某一条义项。</td></tr>
+        <tr><td>异读选项</td><td><code>05 dict_variant_reading</code></td><td>文读／白读／旁读／惯读做成 Tab 而不是表格里的一列——它们互斥，且切换后读音表、地图、释义<b>三块一起换</b>。本例只有 1 个异读（<code>variant_reading_type=无</code> → 页面标「本读」），Tab 只显示一项。</td></tr>
+        <tr><td>读音表</td><td><code>09 dict_pron</code><br><code>dict_pron_audio</code></td><td>行 = 1 级地域（方言点），列 = 拼音／IPA／音频／说明。声母、韵母、声调三列已收起：<b>拼音本身就是三者的拼接</b>（i + 5 = i5），拆开只是同一信息重复三遍。<br>最右「说明」取 <code>09 dict_pron</code> 的 <code>note_t / note_s</code>，是<b>逐条读音各自</b>的注释（采音年份、记音从宽、连读变调等），所以每条读音一格、内容各不相同（本例硖石新派「新派。」、老派「老派。」，盐官为空显示「暂无」），不隐藏这一列。<br><b>IPA 列不是手打值</b>：由该方言点音系的声母/韵母音值加本调调值拼出；有连读变调时写成「本调⁻变调」（<code>dɛ¹¹³⁻⁴⁴</code>），两段都给——只给变调，读者会把它当成本调。<br>音频列的播放键取 <code>dict_pron_audio</code> 中 <code>is_primary</code> 的那条；没有录音时按钮保留但置灰——列位固定，缺数据不该让整列塌掉。可整块收起。</td></tr>
+        <tr><td>方言点地图</td><td><code>01 dict_region</code><br><code>region_longitude / region_latitude</code></td><td>只用 1 级地域（方言点）打点，标签取当前异读的拼音。<b>图上不显示经纬度数字</b>——读者要的是「这几个点谁在哪边」，坐标是给编辑核对用的，露出来只是噪声。底图仍按坐标换算绘制，所以那两个经纬度字段依然必须改成 <code>DECIMAL</code> 并统一坐标系。可整块收起。</td></tr>
+        <tr><td>说明</td><td><code>05 dict_variant_reading</code><br><code>note_t / note_s</code></td><td>异读本身也带一条整体说明（「文读＝读书音，多用于书面语」），放在<b>释义最后</b>、作为这一组读法的收尾，而不是塞进读音表——它描述的是整组读法，不属于任何单个方言点，也不属于某一条义项。标签写作「说明」；<b>无内容时整块不渲染</b>（v1.82 改，原显示「暂无」作废）。本例 <code>note_t</code> 为空，故释义末尾没有说明块。</td></tr>
         <tr><td>右侧栏</td><td><code>02 dict_picture</code> + 版本审核</td><td>配图、版本、贡献记录都是低频信息，放侧栏不打断阅读。<b>没有配图时整块不渲染</b>，不留「暂无配图」的空框。注意：版本与审核在现有数据模型里还没有对应的表，这块要补。</td></tr>
-        <tr><td>义项</td><td><code>06 dict_meaning</code></td><td>挂在异读下，<b>所以整块释义随异读 Tab 切换</b>：本例白读 2 个义项（送进嘴里／使能成长），文读只剩后者 1 个——同一个意思在两个异读下各挂一次，可以释义不同、例句也不同。义项数在子块标题右侧同步变化，整块可收起。<br>词性用标签、序号用 ①②——字典的阅读顺序是「先读法、再义项」，不是先词性。</td></tr>
-        <tr><td>例句</td><td><code>07 dict_sentence</code></td><td>正文 + 译文两行，当代／用典用小标签，不占独立列。<br><b>译文不是必填</b>：只在方言说法本身看不懂时才写（「～蠶」要注「養蠶」）；普通话也有的词（「～養」）不注，注了是废话，还让例句区显得啰嗦。翻译由 <code>explanation_t / _s</code> 承载，空着就不渲染第二行。</td></tr>
-        <tr><td>其他写法</td><td><code>04 dict_variant_character</code></td><td>挂在释义下（不是条目下），所以只能出现在释义区；辞典只推荐一种写法（字头），其余写法记这里，不分并存／弃用，单字多字一视同仁。为空时显示「暂无」，不留空框。</td></tr>
+        <tr><td>义项</td><td><code>06 dict_meaning</code></td><td>挂在异读下，<b>所以整块释义随异读 Tab 切换</b>：同一个意思在不同异读下各挂一次，可以释义不同、例句也不同。本例 1 个异读下 7 个义项（名词 4：盾牌／天干／水边／姓；动词 3：介入／追求／相关），按义项序号 ①–⑦ 排列。义项数在子块标题右侧同步显示，整块可收起。<br>词性用标签、序号用 ①②——字典的阅读顺序是「先读法、再义项」，不是先词性。</td></tr>
+        <tr><td>例句</td><td><code>07 dict_sentence</code></td><td>正文 + 译文两行，当代／用典用小标签，不占独立列。<br><b>译文不是必填</b>：只在方言说法本身看不懂时才写（本例「管伊有～無～」要注「管他有没有效果。」）；一看就懂的（「～戈」「相～」）不注，注了反而啰嗦。翻译由 <code>explanation_t / _s</code> 承载，空着就不渲染第二行。</td></tr>
+        <tr><td>其他写法</td><td><code>04 dict_variant_character</code></td><td>库里挂在释义下（保留义项级粒度，随义项与用法变），辞典只推荐一种写法（字头），其余写法记这里，不分并存／弃用，单字多字一视同仁。为空时整行不渲染（v1.75 改，原「显示暂无」作废）。<b>填报表新增条目级「其他写法」（21-条目 第 10 列）后，导入器把整条通用的写法铺到该条目所有释义；当前异读下各义项的其他写法完全相同时，页面提到字头区「其他写法」一行显示，不再在每条释义下重复；各义项写法不同时才留在释义下分义项显示（v1.78）。</b>本例无其他写法，整行不渲染。</td></tr>
       </tbody>
     </table>
   </div>
@@ -701,73 +729,74 @@
 // 语料（释义、例句、译文、注释）走 .zh-t / .zh-s 两套文本，CSS 直接切。
 // 界面文案没有两套：地名、栏目名、表头、按钮都只有一份，靠这张词表在两种模式间转。
 // 原文缓存在 uiNodes 里，每次从原文重新转，避免反复替换叠字。
+// 词表由 OpenCC-HainingWu（大陆标准繁体 · 海宁吴语修订）s2hn 生成（python tools/gen_uipairs.py），范围为本页实际用到的字词，恒等映射已剔除。
 var UI_PAIRS = [
-  ['字表归属、普通话释义仅在编辑态显示，供校对参考','字表歸屬、普通話釋義僅在編輯態顯示，供校對參考'],
-  ['先选异读，再读读音、看分布、读义项','先選異讀，再讀讀音、看分布、讀義項'],
-  ['行 = 方言点（1 级地域）· 完整拼音含声调','行 = 方言點（1 級地域）· 完整拼音含聲調'],
-  ['标签随当前异读切换 · 悬停表格行可高亮对应点','標籤隨當前異讀切換 · 懸停表格行可高亮對應點'],
-  ['本条目只有硖石、盐官两点有读音，其余点不占位','本條目只有硤石、鹽官兩點有讀音，其餘點不佔位'],
-  ['2 个异读 · 4 条读音 · 2 个方言点','2 個異讀 · 4 條讀音 · 2 個方言點'],
-  ['异读 2 新增 2 个方言点','異讀 2 新增 2 個方言點'],
-  ['由「一级字表」导入','由「一級字表」導入'],
-  ['喂食场景（待补）。','餵食場景（待補）。'],
-  ['读音与释义','讀音與釋義'],
-  ['中古音韵','中古音韻'],
-  ['普通话读音','普通話讀音'],
-  ['同形字序号','同形字序號'],
-  ['国际音标','國際音標'],
-  ['方言点分布','方言點分布'],
-  ['方言点','方言點'],
-  ['读音表','讀音表'],
-  ['当前地域','當前地域'],
-  ['切换地域','切換地域'],
-  ['版本与审核','版本與審核'],
-  ['当前版本','當前版本'],
-  ['审核通过','審核通過'],
-  ['审核员','審核員'],
-  ['审核人','審核人'],
-  ['编辑员','編輯員'],
-  ['查看差异','查看差異'],
-  ['历史版本','歷史版本'],
-  ['贡献记录','貢獻記錄'],
-  ['补充白读','補充白讀'],
-  ['新建条目','新建條目'],
-  ['异读说明','異讀說明'],
-  ['释义序号','釋義序號'],
-  ['一级字表','一級字表'],
-  ['繁简同形','繁簡同形'],
-  ['已通过','已通過'],
-  ['显示字段映射','顯示字段映射'],
-  ['简体','簡體'],
-  ['编辑','編輯'],
-  ['首页','首頁'],
-  ['释义','釋義'],
-  ['义项','義項'],
-  ['动词','動詞'],
-  ['名词','名詞'],
-  ['量词','量詞'],
-  ['异读','異讀'],
-  ['文读','文讀'],
-  ['白读','白讀'],
-  ['旁读','旁讀'],
-  ['惯读','慣讀'],
-  ['单字','單字'],
-  ['异体字','異體字'],
-  ['音频','音頻'],
-  ['说明','說明'],
-  ['暂无','暫無'],
-  ['配图','配圖'],
-  ['当代','當代'],
-  ['导入','導入'],
-  ['辞典','辭典'],
-  ['更新于','更新於'],
-  ['海宁','海寧'],
-  ['吴语','吳語'],
-  ['硖石','硤石'],
-  ['盐官','鹽官'],
-  ['长安','長安'],
-  ['钱塘江','錢塘江'],
-  ['陈','陳']
+  ["历史版本","歷史版本"],
+  ["其余","其餘"],
+  ["参考","參考"],
+  ["审核","審核"],
+  ["当代","當代"],
+  ["当前","當前"],
+  ["标签","標籤"],
+  ["记录","記録"],
+  ["与","與"],
+  ["两","兩"],
+  ["义","義"],
+  ["仅","僅"],
+  ["体","體"],
+  ["关","關"],
+  ["写","寫"],
+  ["动","動"],
+  ["单","單"],
+  ["号","號"],
+  ["员","員"],
+  ["国","國"],
+  ["图","圖"],
+  ["场","場"],
+  ["声","聲"],
+  ["宁","寧"],
+  ["对","對"],
+  ["导","導"],
+  ["属","屬"],
+  ["应","應"],
+  ["归","歸"],
+  ["态","態"],
+  ["悬","懸"],
+  ["无","無"],
+  ["显","顯"],
+  ["暂","暫"],
+  ["条","條"],
+  ["标","標"],
+  ["点","點"],
+  ["献","獻"],
+  ["盐","鹽"],
+  ["硖","硤"],
+  ["简","簡"],
+  ["级","級"],
+  ["编","編"],
+  ["补","補"],
+  ["词","詞"],
+  ["话","話"],
+  ["语","語"],
+  ["说","説"],
+  ["读","讀"],
+  ["调","調"],
+  ["贡","貢"],
+  ["辑","輯"],
+  ["辞","辭"],
+  ["过","過"],
+  ["选","選"],
+  ["释","釋"],
+  ["钱","錢"],
+  ["际","際"],
+  ["陈","陳"],
+  ["随","隨"],
+  ["页","頁"],
+  ["项","項"],
+  ["频","頻"],
+  ["韵","韻"],
+  ["现","現"],
+  ["换","換"],
 ];
 var UI_MAP = {};
 UI_PAIRS.forEach(function(p){ if (p[0] !== p[1]) UI_MAP[p[0]] = p[1]; });
@@ -831,8 +860,7 @@ function applyUI(trad){
 
   // 地图标签随异读切换
   var PY = {
-    p1:{xs:'ue5', yg:'ue5'},
-    p2:{xs:'i5', yg:'iu5'}
+    p1:{xs:'ke1', yg:'koe1'}
   };
   function syncMap(panel){
     var d = PY[panel] || {};
@@ -856,10 +884,9 @@ function applyUI(trad){
   });
 
   // 释义随异读切换（义项挂在 05 dict_variant_reading 下）
-  var SENSE = { p1:{id:'m1', n:1}, p2:{id:'m2', n:2} };
+  var SENSE = { p1:{id:'m1', n:7} };
   function syncSense(panel){
     var s = SENSE[panel]; if(!s) return;
-    ['m1','m2'].forEach(function(id){ document.getElementById(id).hidden = true; });
     document.getElementById(s.id).hidden = false;
     document.getElementById('senseCnt').textContent = s.n + (isS() ? ' 个义项' : ' 個義項');
   }
@@ -868,7 +895,6 @@ function applyUI(trad){
     var b = e.target.closest('.tab'); if(!b) return;
     this.querySelectorAll('.tab').forEach(function(x){ x.classList.remove('on'); });
     b.classList.add('on');
-    ['p1','p2'].forEach(function(id){ document.getElementById(id).hidden = true; });
     document.getElementById(b.dataset.panel).hidden = false;
     syncMap(b.dataset.panel);
     syncSense(b.dataset.panel);

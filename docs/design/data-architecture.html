@@ -564,12 +564,12 @@
   <!-- ========== 4. 实例 ========== -->
   <section>
     <h2><span class="no">4</span>一条数据实际长什么样</h2>
-    <p class="sub">以条目「喂」为例把主干链串起来。读音、释义、异体字为真实填报数据；IPA 待核、录音暂无。</p>
+    <p class="sub">以条目「干」（一级字表 id=5）为例把主干链串起来。异体字、中古音韵、普通话读音、Unicode、读音（含 IPA）、释义与例句均为库中真实数据；录音暂无。</p>
     <div class="panel chain">
       <div class="step" style="--accent:#2563eb">
         <div class="step-l">04 底层字位<small>1 条 · 全平台</small></div>
         <div class="step-r">
-          <code>char_t</code>=喂 &nbsp;<code>char_s</code>=喂 &nbsp;<code>variant_t</code>=餧／餵 &nbsp;<code>mc_text</code>=《玉篇》於韋切 &nbsp;<code>unicode_codepoint</code>=U+5582（触发器算）&nbsp;<code>putonghua_pron</code>=wèi
+          <code>char_t</code>=干 &nbsp;<code>char_s</code>=干 &nbsp;<code>variant_t</code>=乹／亁 &nbsp;<code>mc_text</code>=《廣韵》古寒切，平寒，見 &nbsp;<code>unicode_codepoint</code>=U+5E72（触发器算）&nbsp;<code>putonghua_pron</code>=gān
         </div>
       </div>
       <div class="step" style="--accent:#2563eb">
@@ -579,33 +579,33 @@
         </div>
       </div>
       <div class="step" style="--accent:#7c3aed">
-        <div class="step-l">06 异读表<small>2 条 · county 层</small></div>
+        <div class="step-l">06 异读表<small>1 条 · county 层</small></div>
         <div class="step-r">
-          <code>variant_reading_type</code>=文读 ／ 另一条 =白读
+          <code>variant_reading_type</code>=无（本读，页面 Tab 标「本读」）；多异读才分文读／白读
         </div>
       </div>
       <div class="step" style="--accent:#0891b2">
-        <div class="step-l">07 读音表<small>4 条 = 2 异读 × 2 方言点</small></div>
+        <div class="step-l">07 读音表<small>3 条 = 1 异读 × 2 方言点</small></div>
         <div class="step-r">
-          <code>region_id</code>=硖石（point） &nbsp;<code>roman_complete</code>=…（记本调）&nbsp;<code>ipa</code>=待核 &nbsp;另一方言点：盐官
+          <code>region_id</code>=硖石（point）／盐官（point） &nbsp;<code>roman_complete</code>=ke1／koe1（硖石新派／老派）、koe1（盐官）&nbsp;<code>ipa</code>=ke⁴⁴／kə⁴⁴／kø⁴⁴（音系拼出）&nbsp;说明列写读音自身备注「新派。」「老派。」
         </div>
       </div>
       <div class="step" style="--accent:#059669">
-        <div class="step-l">10 释义表<small>每个异读各自有义项</small></div>
+        <div class="step-l">10 释义表<small>7 个义项 · 挂在异读下</small></div>
         <div class="step-r">
-          挂在异读下，页面随异读 Tab 切换；<code>meaning_class</code>=动词 ／ 名词…
+          挂在异读下，页面随异读 Tab 切换；<code>meaning_class</code>=名词（盾牌／天干／水边／姓）／动词（介入／追求／相关）
         </div>
       </div>
       <div class="step" style="--accent:#64748b">
         <div class="step-l">12 其他写法<small>按义项挂</small></div>
         <div class="step-r">
-          该义项下辞典不推荐的其他写法；不加「等价 / 弃用」标签
+          该义项下辞典不推荐的其他写法；不加「等价 / 弃用」标签。本例为空、整行不渲染（真实例子见「落胃」的 樂胃／樂惠）
         </div>
       </div>
       <div class="step" style="--accent:#e11d48">
         <div class="step-l">09 示范音频<small>挂读音行</small></div>
         <div class="step-r">
-          <code>is_primary</code>=true 的那一条是条目页的播放键；本例录音暂无——没有音频就是表里没有行，不是占位记录
+          <code>is_primary</code>=true 的那一条是条目页的播放键；本例录音暂无——没有音频就是表里没有行，不是占位记录（页面保留播放键但置灰）
         </div>
       </div>
     </div>

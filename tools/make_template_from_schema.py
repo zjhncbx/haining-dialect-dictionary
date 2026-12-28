@@ -142,7 +142,7 @@ def example_rows(cols):
             sel = ", ".join(cols[name])
             extra = ""
             if name == "dict_character":
-                extra = " where char_key = '喂' order by id limit 1"
+                extra = " where char_key = '干' order by id limit 1"
             elif name == "dict_base_character":
                 extra = " order by id desc limit 1"
             elif name == "dict_variant_reading":
@@ -359,7 +359,7 @@ def main():
                 c.alignment, c.border = WRAP, BORDER
         if rows:
             ws.cell(4, 1).comment = Comment(
-                "示例行：取自库中验证条目「喂」的真实数据，只为看清格式，正式填报请整行删除", "模板")
+                "示例行：取自库中真实条目「干」的数据，只为看清格式，正式填报请整行删除", "模板")
             ws.row_dimensions[4].height = 60
 
     wb.save(OUT)

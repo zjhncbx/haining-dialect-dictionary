@@ -29,7 +29,7 @@
   .gz{font-family:"Songti SC","SimSun","Source Han Serif SC",Georgia,serif}
   .mono{font-family:"SF Mono",Consolas,"Cascadia Mono",Menlo,monospace}
 
-  /* 繁简显示 */
+  /* 繁简显示（v1.85）：只切语料；界面文案、地名、表头固定简体 */
   .zh-s{display:none}
   body.mode-s .zh-t{display:none}
   body.mode-s .zh-s{display:inline}
@@ -306,7 +306,7 @@
         <button class="on" data-mode="t">繁體</button>
         <button data-mode="s">简体</button>
       </div>
-      <button class="btn" id="mapBtn" data-no-ui>显示字段映射</button>
+      <button class="btn" id="mapBtn">显示字段映射</button>
       <button class="btn primary">编辑</button>
     </div>
   </div>
@@ -464,7 +464,7 @@
       <div class="sub" id="sub-sense">
         <div class="sub-h">
           <span class="ttl">释义</span>
-          <span class="sct" id="senseCnt" data-no-ui>2 个义项</span>
+          <span class="sct" id="senseCnt">7 个义项</span>
           <button class="fold" data-sub="sub-sense">收起</button>
         </div>
         <div class="sub-b">
@@ -706,7 +706,7 @@
       <thead><tr><th style="width:130px">页面分区</th><th style="width:200px">数据来源</th><th>为什么这么放</th></tr></thead>
       <tbody>
         <tr><td>整块结构</td><td>—</td><td>读音与释义<b>合并为一个区块</b>，因为它们同受「地域 → 异读」两层筛选：一个条目只有一个地域上下文，把释义另起一卡会让人误以为义项与读法无关。块内自上而下＝<b>当前地域 → 本读（多异读时文读／白读／旁读／惯读按序加 Tab）→ 读音表 → 地图 → 释义（末尾带说明）</b>，后三块均可单独收起，只留标题行。</td></tr>
-        <tr><td>字头区</td><td><code>03 dict_character.char_key / char_key_s</code></td><td>大字号头固定取 <b>char_key（繁体规范形，即字头本体）</b>，简体 <code>char_key_s</code> 在同一卡片内并列成「简体 仓」小框（如「倉」），左栏只承担「这一个字长什么样」。本例「干」繁简同形，不渲染简体框。<b>繁简同形时不再重复写简体字形</b>，简体框整块不渲染，只显示繁体大字（v1.73 改，原「两栏照样都出」作废）。同形字序号放<b>字头第一行</b>（大字右上角上标），直接用上标数字、不加方括号（v1.82，避免与参考文献 <code>[n]</code> 混淆），不再占条目信息的一行。<br><b>字头区不参与繁简切换</b>：一个字只能有一个规范形，若跟着开关变，同一张卡的标题会在两个字形之间跳，读者反而分不清哪个是条目名。繁简开关只作用于<b>语料</b>（释义、例句、注释、说明），即 <code>_t</code>／<code>_s</code> 两套文本字段；字头不是语料：繁简不同形时并列显示「简体」小框，繁简同形时只显示繁体大字。</td></tr>
+        <tr><td>字头区</td><td><code>03 dict_character.char_key / char_key_s</code></td><td>大字号头固定取 <b>char_key（繁体规范形，即字头本体）</b>，简体 <code>char_key_s</code> 在同一卡片内并列成「简体 仓」小框（如「倉」），左栏只承担「这一个字长什么样」。本例「干」繁简同形，不渲染简体框。<b>繁简同形时不再重复写简体字形</b>，简体框整块不渲染，只显示繁体大字（v1.73 改，原「两栏照样都出」作废）。同形字序号放<b>字头第一行</b>（大字右上角上标），直接用上标数字、不加方括号（v1.82，避免与参考文献 <code>[n]</code> 混淆），不再占条目信息的一行。<br><b>字头区不参与繁简切换</b>：一个字只能有一个规范形，若跟着开关变，同一张卡的标题会在两个字形之间跳，读者反而分不清哪个是条目名。繁简开关只作用于<b>语料</b>（释义、例句、注释、说明），即 <code>_t</code>／<code>_s</code> 两套文本字段；<b>界面文案是工作文字，固定简体</b>——栏目名、表头、按钮、提示、地名与「单字」这类条目标签都不随繁简切换（v1.85 改，原把界面文字一并转成繁体作废），与在线只读预览口径一致；字头不是语料：繁简不同形时并列显示「简体」小框，繁简同形时只显示繁体大字。</td></tr>
         <tr><td>中古音韵</td><td><code>底层字位 dict_base_character</code><br><code>rhyme_book_id</code> + <code>mc_text</code></td><td><b>书 + 正文 + 底字，三段</b>：书名《廣韻》+ 正文「古寒切，平寒，見」+ 底字（正文括号里那个，如「七岡切，平唐，清（倉）」的倉，一般是异体字或古字）。页面上就是「《廣韵》古寒切，平寒，見」——底字本来就在括号里，不另起一处重复显示；但它是单独存的外键，点得进那个字条。正文<b>照录不解析</b>：《字彙》音媚这类写法根本没有反切上下字，按句式拆字段只会留空，还会诱使导入脚本把整串硬塞进去（§7.2.3）。声母／韵／调另存外键、供检索，不显示在这一行：读者要看的是书上怎么写。</td></tr>
         <tr><td>条目信息</td><td><code>03 dict_character</code><br><code>04 dict_variant_character</code></td><td>「异体字 → 古字 → 其他写法 → 替代字 → 中古音韵 → 普通话读音 → Unicode」（v1.82 改；借用字为「借用方式 → 借用说明」，有替代字时列在其后），<b>无内容的字段整行不渲染</b>，不再显示「—／无」占位（v1.75 改，原「异体字/古字为空显示『无』」作废）。字形变体写成 <b>繁体（简体）</b> 的形式，如 <b>倉（仓）</b>：它展示的是「字形」而不是「语料」，两种写法必须同时可见，所以不做繁简切换、也不拆成两格；简体部分用括号小字降级，保证繁体仍是主形。<br>字形变体做成<b>胶囊列表</b>而不是固定三格：<b>异体字是 1:N 关系</b>（底层字位 <code>dict_base_character.variant_t / _s</code> 下标一一对应），一个字可能有三四个异体，多值横向排开、超出自动换行，不需要改版式。异体字是等价可互换的客观清单；辞典推荐写法之外的写法记在释义区的「其他写法」里。<br><b>替代字行只在字头属于 Unicode 扩展 B 及以上、一般字体显示不出来时出现</b>，给一个可正常显示的推荐字形；原字头不改，也不把它算作「其他写法」。<br><b>Unicode 由系统从字头自动算，编者不填、界面也不给输入框</b>（<code>U+5E72</code>）：它的用处是排版核对与向字体/输入法反馈缺字，抄错一位就没意义了，所以不给人抄的机会。多字条目没有单一码位，这一行整行不渲染。<br>对外只留这些行；同形字序号已移到字头第一行（v1.73）。字表归属、普通话释义属于<b>编辑校对参考信息</b>，公开页不渲染，只在编辑态出现。<br><b>多字条目</b>没有底层字位，中古音韵、普通话读音、Unicode、异体字、古字五行一律不渲染，免得满屏「—／无」；字头区也不再挤在固定 210px 方框里——窄屏（≤1000px）下多字字头同单字一样独占一整行、条目信息移到下方；宽屏 2–3 字放宽左栏、≥4 字通栏横排（v1.73／v1.82）。<br><b>替代字行</b>有值才渲染，条目级字段、单字多字都适用；多字条目没有底层字位级「异体字」，词级写法差异（如「弗要／勿要」）走释义区的<b>其他写法</b>（<code>dict_variant_character</code>，v1.74 补齐显示）。</td></tr>
         <tr><td>普通话读音</td><td><code>04 dict_base_character.putonghua_pron</code></td><td>与中古音韵并列为两个<b>参照系</b>：中古音说「它原来怎么读」，普通话说「官话里怎么读」，方言读音夹在这两行中间。所以紧贴中古音韵下一行、同一个列表里，格式也一致（单值、一行、不折叠）。<br>只显示<b>读音</b>，不显示普通话释义——读音是读者查方言字时要的对照；释义与方言释义高度重复，属校对参考，留在编辑态。<br>格式定为<b>带调号的规范拼音</b>（<code>gān</code>），不用 <code>gan1</code>：读者拿它对的是字典与输入法里的写法，不是数据交换格式。</td></tr>
@@ -725,122 +725,16 @@
 </div>
 
 <script>
-// ===== 界面文案随繁简切换 =====
-// 语料（释义、例句、译文、注释）走 .zh-t / .zh-s 两套文本，CSS 直接切。
-// 界面文案没有两套：地名、栏目名、表头、按钮都只有一份，靠这张词表在两种模式间转。
-// 原文缓存在 uiNodes 里，每次从原文重新转，避免反复替换叠字。
-// 词表由 OpenCC-HainingWu（大陆标准繁体 · 海宁吴语修订）s2hn 生成（python tools/gen_uipairs.py），范围为本页实际用到的字词，恒等映射已剔除。
-var UI_PAIRS = [
-  ["历史版本","歷史版本"],
-  ["其余","其餘"],
-  ["参考","參考"],
-  ["审核","審核"],
-  ["当代","當代"],
-  ["当前","當前"],
-  ["标签","標籤"],
-  ["记录","記録"],
-  ["与","與"],
-  ["两","兩"],
-  ["义","義"],
-  ["仅","僅"],
-  ["体","體"],
-  ["关","關"],
-  ["写","寫"],
-  ["动","動"],
-  ["单","單"],
-  ["号","號"],
-  ["员","員"],
-  ["国","國"],
-  ["图","圖"],
-  ["场","場"],
-  ["声","聲"],
-  ["宁","寧"],
-  ["对","對"],
-  ["导","導"],
-  ["属","屬"],
-  ["应","應"],
-  ["归","歸"],
-  ["态","態"],
-  ["悬","懸"],
-  ["无","無"],
-  ["显","顯"],
-  ["暂","暫"],
-  ["条","條"],
-  ["标","標"],
-  ["点","點"],
-  ["献","獻"],
-  ["盐","鹽"],
-  ["硖","硤"],
-  ["简","簡"],
-  ["级","級"],
-  ["编","編"],
-  ["补","補"],
-  ["词","詞"],
-  ["话","話"],
-  ["语","語"],
-  ["说","説"],
-  ["读","讀"],
-  ["调","調"],
-  ["贡","貢"],
-  ["辑","輯"],
-  ["辞","辭"],
-  ["过","過"],
-  ["选","選"],
-  ["释","釋"],
-  ["钱","錢"],
-  ["际","際"],
-  ["陈","陳"],
-  ["随","隨"],
-  ["页","頁"],
-  ["项","項"],
-  ["频","頻"],
-  ["韵","韻"],
-  ["现","現"],
-  ["换","換"],
-];
-var UI_MAP = {};
-UI_PAIRS.forEach(function(p){ if (p[0] !== p[1]) UI_MAP[p[0]] = p[1]; });
-var UI_KEYS = Object.keys(UI_MAP).sort(function(a,b){ return b.length - a.length; });
-function toTrad(s){
-  for (var i=0;i<UI_KEYS.length;i++){
-    var k = UI_KEYS[i];
-    if (s.indexOf(k) !== -1) s = s.split(k).join(UI_MAP[k]);
-  }
-  return s;
-}
-
-var uiNodes = [];
-(function collectUI(){
-  var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
-    acceptNode: function(n){
-      for (var p = n.parentElement; p; p = p.parentElement){
-        if (p.tagName === 'SCRIPT' || p.tagName === 'STYLE') return NodeFilter.FILTER_REJECT;
-        if (p.hasAttribute && p.hasAttribute('data-no-ui')) return NodeFilter.FILTER_REJECT;
-        var c = p.classList;
-        if (c && (c.contains('zh-t') || c.contains('zh-s') || c.contains('mapsec') ||
-                  c.contains('demo-bar') || c.contains('fmap'))) return NodeFilter.FILTER_REJECT;
-      }
-      return NodeFilter.FILTER_ACCEPT;
-    }
-  });
-  var n; while ((n = walker.nextNode())){ if (n.nodeValue.trim()) uiNodes.push([n, n.nodeValue]); }
-})();
-
-function isS(){ return document.body.classList.contains('mode-s'); }
-function applyUI(trad){
-  uiNodes.forEach(function(p){ p[0].nodeValue = trad ? toTrad(p[1]) : p[1]; });
-  document.getElementById('q').placeholder = trad
-    ? '輸入漢字、拼音、釋義或 IPA…'
-    : '输入汉字、拼音、释义或 IPA…';
-}
+// ===== 繁简切换只切语料，不切界面 =====
+// 界面文案（栏目名、表头、按钮、提示、地名、条目标签「单字」等）是工作文字，固定简体，不随繁简切换；
+// 只有内容（语料）分两套：字头/异体字/中古音韵/释义/例句/译文/说明等走 .zh-t / .zh-s，CSS 直接切。
+// v1.85 起移除原先的界面词表转写（曾把「单字」「输入汉字…」等一并转成繁体），与在线只读预览口径一致。
 
   document.getElementById('tsSeg').addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b) return;
     this.querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); });
     b.classList.add('on');
-    var s = b.dataset.mode === 's';
-    document.body.classList.toggle('mode-s', s);
-    applyUI(!s);          // 界面文案、地名、栏目名跟着换
+    document.body.classList.toggle('mode-s', b.dataset.mode === 's');
     setMapLabel();
     var cur = document.querySelector('#tabs .tab.on');
     if (cur) syncSense(cur.dataset.panel);
@@ -849,8 +743,7 @@ function applyUI(trad){
   var mapBtn = document.getElementById('mapBtn');
   function setMapLabel(){
     var on = document.body.classList.contains('map');
-    mapBtn.textContent = on ? (isS() ? '隐藏字段映射' : '隱藏字段映射')
-                            : (isS() ? '显示字段映射' : '顯示字段映射');
+    mapBtn.textContent = on ? '隐藏字段映射' : '显示字段映射';
   }
   mapBtn.addEventListener('click', function(){
     var on = document.body.classList.toggle('map');
@@ -888,7 +781,7 @@ function applyUI(trad){
   function syncSense(panel){
     var s = SENSE[panel]; if(!s) return;
     document.getElementById(s.id).hidden = false;
-    document.getElementById('senseCnt').textContent = s.n + (isS() ? ' 个义项' : ' 個義項');
+    document.getElementById('senseCnt').textContent = s.n + ' 个义项';
   }
 
   document.getElementById('tabs').addEventListener('click', function(e){
@@ -920,8 +813,7 @@ function applyUI(trad){
     g.addEventListener('mouseleave', function(){ hlPoint(g.id.replace('pt-', ''), false); });
   });
 
-  // 默认繁体模式：语料本来就取 _t，界面的地名/栏目名/表头也一起转过去
-  applyUI(true);
+  // 默认繁体模式：只切语料（.zh-t / .zh-s），界面文案与地名固定简体
   setMapLabel();
   syncSense('p1');
 </script>

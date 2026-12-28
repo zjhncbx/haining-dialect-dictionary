@@ -234,6 +234,8 @@ def read_book(path):
         b.prons.append(base)
 
     ws = wb[SHEET_M]
+    # v1.79 起「释义分类」移到「释义」前；旧表按表头识别兼容
+    class_first = cell(ws, 1, 5) == "释义分类"
     for r in range(FIRST_ROW, ws.max_row + 1):
         t = cell(ws, r, 1)
         if not t:
@@ -247,8 +249,8 @@ def read_book(path):
                 homo=as_int(cell(ws, r, 2), 1) or 1,
                 serial=as_int(cell(ws, r, 3), 1) or 1,
                 meaning_serial=as_int(cell(ws, r, 4), 1) or 1,
-                text=cell(ws, r, 5),
-                mclass=cell(ws, r, 6),
+                text=cell(ws, r, 6 if class_first else 5),
+                mclass=cell(ws, r, 5 if class_first else 6),
                 note=cell(ws, r, 7),
                 variants=cell(ws, r, 8),
             )
@@ -768,18 +770,32 @@ def apply(b, cur, did, regions, effective, verbose=False):
             note = p["note"] or ""
 
             # 异读是辞典层面的读法分类，不分方言点：同一个 (字, serial) 只有一条，
-            # 各点的读音挂在它下面。同 serial 在多点重复出现时靠 on conflict 收敛成一条。
+            # 各点的读音挂在它下面。先查再改/增：多字重导时 insert ... on conflict
+            # 会先触发 trg_variant_reading_scope（BEFORE INSERT）而误判为新增第二个异读。
             cur.execute(
-                """insert into dict_variant_reading
-                     (dictionary_id, character_id, variant_reading_serial, variant_reading_type,
-                      note_t, note_s, source_type, created_by)
-                   values (%s,%s,%s,%s,%s,%s,'本站首发',%s)
-                   on conflict (character_id, variant_reading_serial)
-                   do update set variant_reading_type = excluded.variant_reading_type
-                   returning id""",
-                (did, char_id, p["serial"], vtype, note, note, uid),
+                """select id from dict_variant_reading
+                    where character_id = %s and variant_reading_serial = %s""",
+                (char_id, p["serial"]),
             )
-            vr_id = cur.fetchone()[0]
+            row = cur.fetchone()
+            if row:
+                vr_id = row[0]
+                cur.execute(
+                    """update dict_variant_reading
+                          set variant_reading_type = %s, note_t = %s, note_s = %s
+                        where id = %s""",
+                    (vtype, note, note, vr_id),
+                )
+            else:
+                cur.execute(
+                    """insert into dict_variant_reading
+                         (dictionary_id, character_id, variant_reading_serial, variant_reading_type,
+                          note_t, note_s, source_type, created_by)
+                       values (%s,%s,%s,%s,%s,%s,'本站首发',%s)
+                       returning id""",
+                    (did, char_id, p["serial"], vtype, note, note, uid),
+                )
+                vr_id = cur.fetchone()[0]
             stat["vr"] += 1
 
             cur.execute(

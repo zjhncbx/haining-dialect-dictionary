@@ -107,7 +107,7 @@
 
   /* 繁简同形时不再渲染简体框（v1.73），只保留大字号头 */
   .bigchar-sub .same{font-size:10.5px; color:var(--muted); letter-spacing:0}
-  /* 普通话读音：与读音表的完整拼音同字体，读者一眼看出是同一类东西 */
+  /* 普通话读音：与读音表的拼音同字体，读者一眼看出是同一类东西 */
   dl.meta dd .py{font-family:"SF Mono",Consolas,monospace; font-size:14px; color:var(--ink); font-weight:600}
 
   .hero-r{padding:26px 28px 20px}
@@ -313,7 +313,7 @@
 <nav class="crumb">
   <a href="#">首页</a><span class="sep">/</span>
   <a href="#">一级字表</a><span class="sep">/</span>
-  <span class="cur">喂<sup class="hf">[1]</sup></span>
+  <span class="cur">喂</span>
   <span class="pill ok">已通过</span>
   <span style="margin-left:auto; font-size:11.5px; color:#cbd5e1">上次更新 2026-11-01</span>
 </nav>
@@ -328,16 +328,16 @@
       <div class="hero-l">
         <!-- 字头区不参与繁简切换：字头即 char_key（繁体规范形）固定显示，简体 char_key_s 在同一卡片内并列对照 -->
         <h1 class="bigchar serif">喂</h1>
-        <div class="bigchar-sub">
-          <span class="lbl">简体</span>
-          <span class="ch">喂</span>
-          <span class="same">繁简同形</span>
-        </div>
+        <!-- 繁简同形（v1.73）：不渲染「简体」小框，只显示大字头 -->
       </div>
 
       <div class="hero-r">
         <div class="hero-title"><em>单字</em></div>
         <dl class="meta">
+          <!-- 展示顺序（v1.82）：异体字 → 古字 → 其他写法 → 替代字 → 中古音韵 → 普通话读音 → Unicode；无内容的行不渲染 -->
+          <dt>异体字</dt>
+          <dd><span class="chip serif">餧</span><span class="chip serif">餵</span><span class="fmap">底层字位 dict_base_character.variant_t / _s</span></dd>
+
           <dt>中古音韵</dt>
           <dd class="gz">《玉篇》於韋切<span class="fmap">dict_base_character · rhyme_book_id / mc_text</span></dd>
 
@@ -346,18 +346,6 @@
 
           <dt>Unicode</dt>
           <dd><span class="py">U+5582</span><span class="fmap">dict_base_character.unicode_codepoint</span></dd>
-
-          <dt>同形字序号</dt>
-          <dd>1<span class="fmap">homoform_order</span></dd>
-
-          <dt>异体字</dt>
-          <dd><span class="chip serif">餧</span><span class="chip serif">餵</span><span class="fmap">底层字位 dict_base_character.variant_t / _s</span></dd>
-
-          <dt>古字</dt>
-          <dd><span class="chip none">无</span><span class="fmap">dict_base_character.ancient_t / _s</span></dd>
-
-          <dt>替代字</dt>
-          <dd><span class="chip none">无</span><span class="fmap">replace_character_t / _s</span></dd>
         </dl>
         <div class="ed-only">字表归属、普通话释义仅在编辑态显示，供校对参考</div>
       </div>
@@ -389,14 +377,14 @@
       <div class="sub" id="sub-pron">
         <div class="sub-h">
           <span class="ttl">读音表</span>
-          <span class="sct">行 = 方言点（1 级地域）· 完整拼音含声调</span>
+          <span class="sct">行 = 方言点 · 拼音含声调</span>
           <button class="fold" data-sub="sub-pron">收起</button>
         </div>
         <div class="sub-b">
       <div id="p1">
         <table class="pron">
           <thead>
-            <tr><th>方言点（1 级）</th><th>完整拼音</th><th>国际音标</th><th>音频</th><th>说明</th></tr>
+            <tr><th>方言点</th><th>拼音</th><th>国际音标</th><th>音频</th><th>说明</th></tr>
           </thead>
           <tbody>
             <tr data-pt="xs"><td>硖石</td><td class="full">ue5</td><td class="ipa">[ue⁴⁴⁵]</td><td><button class="audio">▶ 播放</button><span class="fmap">dict_pron_audio</span></td>
@@ -409,7 +397,7 @@
 
       <div id="p2" hidden>
         <table class="pron">
-          <thead><tr><th>方言点（1 级）</th><th>完整拼音</th><th>国际音标</th><th>音频</th><th>说明</th></tr></thead>
+          <thead><tr><th>方言点</th><th>拼音</th><th>国际音标</th><th>音频</th><th>说明</th></tr></thead>
           <tbody>
             <tr data-pt="xs"><td>硖石</td><td class="full">i5</td><td class="ipa">[i⁴⁴⁵]</td><td><button class="audio">▶ 播放</button><span class="fmap">dict_pron_audio</span></td>
               <td class="note"><span class="none-txt">暂无</span><span class="fmap">note_t / note_s</span></td></tr>
@@ -512,19 +500,7 @@
             </div>
           </div>
         </div>
-
-        <div class="vulgar">
-          <span class="lbl">其他写法</span>
-          <span class="none">暂无</span>
-          <span class="fmap">04 dict_variant_character</span>
-        </div>
       </div>
-        <!-- 异读整体说明：放在释义最后 -->
-        <div class="vnote">
-          <span class="vt">异读说明</span>
-          <span class="none-txt">暂无</span>
-          <span class="fmap">05 dict_variant_reading · note_t / note_s</span>
-        </div>
       </div><!-- /m1 文读 -->
 
       <!-- ===== 白读（异读 2）下的义项 ===== -->
@@ -550,11 +526,6 @@
               <div class="ex-l2"><span class="zh-t">這麼大的人，喫飯還要别人喂。</span><span class="zh-s">这么大的人，吃饭还要别人喂。</span><span class="fmap">explanation_t / _s</span></div>
             </div>
           </div>
-          <div class="vulgar">
-            <span class="lbl">其他写法</span>
-            <span class="none">暂无</span>
-            <span class="fmap">04 dict_variant_character</span>
-          </div>
         </div>
 
         <div class="sense">
@@ -577,16 +548,6 @@
               <div class="ex-l2"><span class="zh-t">養蠶。</span><span class="zh-s">养蚕。</span></div>
             </div>
           </div>
-          <div class="vulgar">
-            <span class="lbl">其他写法</span>
-            <span class="none">暂无</span>
-            <span class="fmap">04 dict_variant_character</span>
-          </div>
-        </div>
-        <div class="vnote">
-          <span class="vt">异读说明</span>
-          <span class="none-txt">暂无</span>
-          <span class="fmap">05 dict_variant_reading · note_t / note_s</span>
         </div>
       </div>
 
@@ -671,16 +632,16 @@
     <table class="map">
       <thead><tr><th style="width:130px">页面分区</th><th style="width:200px">数据来源</th><th>为什么这么放</th></tr></thead>
       <tbody>
-        <tr><td>整块结构</td><td>—</td><td>读音与释义<b>合并为一个区块</b>，因为它们同受「地域 → 异读」两层筛选：一个条目只有一个地域上下文，把释义另起一卡会让人误以为义项与读法无关。块内自上而下＝<b>当前地域 → 文读／白读（有旁读、惯读时按序加 Tab）→ 读音表 → 地图 → 释义（末尾带异读说明）</b>，后三块均可单独收起，只留标题行。</td></tr>
-        <tr><td>字头区</td><td><code>03 dict_character.char_key / char_key_s</code></td><td>大字号头固定取 <b>char_key（繁体规范形，即字头本体）</b>，简体 <code>char_key_s</code> 在同一卡片内并列成「简体 喂」小框，左栏只承担「这一个字长什么样」。<b>繁简同形时不再重复写简体字形</b>，简体框整块不渲染，只显示繁体大字（v1.73 改，原「两栏照样都出」作废）。同形字序号放<b>字头第一行</b>（大字右上角上标），不再占条目信息的一行。<br><b>字头区不参与繁简切换</b>：一个字只能有一个规范形，若跟着开关变，同一张卡的标题会在两个字形之间跳，读者反而分不清哪个是条目名。繁简开关只作用于<b>语料</b>（释义、例句、注释、异读说明），即 <code>_t</code>／<code>_s</code> 两套文本字段；字头不是语料，永远两形并列。</td></tr>
+        <tr><td>整块结构</td><td>—</td><td>读音与释义<b>合并为一个区块</b>，因为它们同受「地域 → 异读」两层筛选：一个条目只有一个地域上下文，把释义另起一卡会让人误以为义项与读法无关。块内自上而下＝<b>当前地域 → 文读／白读（有旁读、惯读时按序加 Tab）→ 读音表 → 地图 → 释义（末尾带说明）</b>，后三块均可单独收起，只留标题行。</td></tr>
+        <tr><td>字头区</td><td><code>03 dict_character.char_key / char_key_s</code></td><td>大字号头固定取 <b>char_key（繁体规范形，即字头本体）</b>，简体 <code>char_key_s</code> 在同一卡片内并列成「简体 喂」小框，左栏只承担「这一个字长什么样」。<b>繁简同形时不再重复写简体字形</b>，简体框整块不渲染，只显示繁体大字（v1.73 改，原「两栏照样都出」作废）。同形字序号放<b>字头第一行</b>（大字右上角上标），直接用上标数字、不加方括号（v1.82，避免与参考文献 <code>[n]</code> 混淆），不再占条目信息的一行。<br><b>字头区不参与繁简切换</b>：一个字只能有一个规范形，若跟着开关变，同一张卡的标题会在两个字形之间跳，读者反而分不清哪个是条目名。繁简开关只作用于<b>语料</b>（释义、例句、注释、说明），即 <code>_t</code>／<code>_s</code> 两套文本字段；字头不是语料：繁简不同形时并列显示「简体」小框，繁简同形时只显示繁体大字。</td></tr>
         <tr><td>中古音韵</td><td><code>底层字位 dict_base_character</code><br><code>rhyme_book_id</code> + <code>mc_text</code></td><td><b>书 + 正文 + 底字，三段</b>：书名《玉篇》+ 正文「於韋切」+ 底字（正文括号里那个，如「七岡切，平唐，清（倉）」的倉，一般是异体字或古字）。页面上就是「《玉篇》於韋切」——底字本来就在括号里，不另起一处重复显示；但它是单独存的外键，点得进那个字条。正文<b>照录不解析</b>：《字彙》音媚这类写法根本没有反切上下字，按句式拆字段只会留空，还会诱使导入脚本把整串硬塞进去（§7.2.3）。声母／韵／调另存外键、供检索，不显示在这一行：读者要看的是书上怎么写。</td></tr>
-        <tr><td>条目信息</td><td><code>03 dict_character</code><br><code>04 dict_variant_character</code></td><td>「中古音韵 → 普通话读音 → Unicode → 异体字 → 古字 → 替代字」（借用字为「借用方式 → 借用说明」），<b>无内容的字段整行不渲染</b>，不再显示「—／无」占位（v1.75 改，原「异体字/古字为空显示『无』」作废）。字形变体写成 <b>繁体（简体）</b> 的形式，如 <b>倉（仓）</b>：它展示的是「字形」而不是「语料」，两种写法必须同时可见，所以不做繁简切换、也不拆成两格；简体部分用括号小字降级，保证繁体仍是主形。<br>字形变体做成<b>胶囊列表</b>而不是固定三格：<b>异体字是 1:N 关系</b>（底层字位 <code>dict_base_character.variant_t / _s</code> 下标一一对应），一个字可能有三四个异体，多值横向排开、超出自动换行，不需要改版式。异体字是等价可互换的客观清单；辞典推荐写法之外的写法记在释义区的「其他写法」里。<br><b>替代字行只在字头属于 Unicode 扩展 B 及以上、一般字体显示不出来时出现</b>，给一个可正常显示的推荐字形；原字头不改，也不把它算作「其他写法」。<br><b>Unicode 由系统从字头自动算，编者不填、界面也不给输入框</b>（<code>U+5582</code>）：它的用处是排版核对与向字体/输入法反馈缺字，抄错一位就没意义了，所以不给人抄的机会。多字条目没有单一码位，这一行整行不渲染。<br>对外只留这些行；同形字序号已移到字头第一行（v1.73）。字表归属、普通话释义属于<b>编辑校对参考信息</b>，公开页不渲染，只在编辑态出现。<br><b>多字条目</b>没有底层字位，中古音韵、普通话读音、Unicode、异体字、古字五行一律不渲染，免得满屏「—／无」；字头区也不再挤在固定 210px 方框里——2–3 字放宽左栏，≥4 字改通栏横排（v1.73）。<br><b>替代字行</b>有值才渲染，条目级字段、单字多字都适用；多字条目没有底层字位级「异体字」，词级写法差异（如「弗要／勿要」）走释义区的<b>其他写法</b>（<code>dict_variant_character</code>，v1.74 补齐显示）。</td></tr>
+        <tr><td>条目信息</td><td><code>03 dict_character</code><br><code>04 dict_variant_character</code></td><td>「异体字 → 古字 → 其他写法 → 替代字 → 中古音韵 → 普通话读音 → Unicode」（v1.82 改；借用字为「借用方式 → 借用说明」，有替代字时列在其后），<b>无内容的字段整行不渲染</b>，不再显示「—／无」占位（v1.75 改，原「异体字/古字为空显示『无』」作废）。字形变体写成 <b>繁体（简体）</b> 的形式，如 <b>倉（仓）</b>：它展示的是「字形」而不是「语料」，两种写法必须同时可见，所以不做繁简切换、也不拆成两格；简体部分用括号小字降级，保证繁体仍是主形。<br>字形变体做成<b>胶囊列表</b>而不是固定三格：<b>异体字是 1:N 关系</b>（底层字位 <code>dict_base_character.variant_t / _s</code> 下标一一对应），一个字可能有三四个异体，多值横向排开、超出自动换行，不需要改版式。异体字是等价可互换的客观清单；辞典推荐写法之外的写法记在释义区的「其他写法」里。<br><b>替代字行只在字头属于 Unicode 扩展 B 及以上、一般字体显示不出来时出现</b>，给一个可正常显示的推荐字形；原字头不改，也不把它算作「其他写法」。<br><b>Unicode 由系统从字头自动算，编者不填、界面也不给输入框</b>（<code>U+5582</code>）：它的用处是排版核对与向字体/输入法反馈缺字，抄错一位就没意义了，所以不给人抄的机会。多字条目没有单一码位，这一行整行不渲染。<br>对外只留这些行；同形字序号已移到字头第一行（v1.73）。字表归属、普通话释义属于<b>编辑校对参考信息</b>，公开页不渲染，只在编辑态出现。<br><b>多字条目</b>没有底层字位，中古音韵、普通话读音、Unicode、异体字、古字五行一律不渲染，免得满屏「—／无」；字头区也不再挤在固定 210px 方框里——窄屏（≤1000px）下多字字头同单字一样独占一整行、条目信息移到下方；宽屏 2–3 字放宽左栏、≥4 字通栏横排（v1.73／v1.82）。<br><b>替代字行</b>有值才渲染，条目级字段、单字多字都适用；多字条目没有底层字位级「异体字」，词级写法差异（如「弗要／勿要」）走释义区的<b>其他写法</b>（<code>dict_variant_character</code>，v1.74 补齐显示）。</td></tr>
         <tr><td>普通话读音</td><td><code>04 dict_base_character.putonghua_pron</code></td><td>与中古音韵并列为两个<b>参照系</b>：中古音说「它原来怎么读」，普通话说「官话里怎么读」，方言读音夹在这两行中间。所以紧贴中古音韵下一行、同一个列表里，格式也一致（单值、一行、不折叠）。<br>只显示<b>读音</b>，不显示普通话释义——读音是读者查方言字时要的对照；释义与方言释义高度重复，属校对参考，留在编辑态。<br>格式定为<b>带调号的规范拼音</b>（<code>wèi</code>），不用 <code>wei4</code>：读者拿它对的是字典与输入法里的写法，不是数据交换格式。</td></tr>
         <tr><td>地域条</td><td><code>01 dict_region</code></td><td>2 级地域决定「有哪些异读」，所以地域是整块的一级筛选器，放在最上面、Tab 之上。条目信息里不再重复写「所属地域」——同一页出现两次只会让人怀疑是不是两个不同的地域。</td></tr>
         <tr><td>异读选项</td><td><code>05 dict_variant_reading</code></td><td>文读／白读／旁读／惯读做成 Tab 而不是表格里的一列——它们互斥，且切换后读音表、地图、释义<b>三块一起换</b>。</td></tr>
-        <tr><td>读音表</td><td><code>09 dict_pron</code><br><code>dict_pron_audio</code></td><td>行 = 1 级地域（方言点），列 = 完整拼音／IPA／音频／说明。声母、韵母、声调三列已收起：<b>完整拼音本身就是三者的拼接</b>（i + 5 = i5），拆开只是同一信息重复三遍。<br>最右「说明」取 <code>09 dict_pron</code> 的 <code>note_t / note_s</code>，是<b>逐条读音各自</b>的注释（采音年份、记音从宽、连读变调等），所以每个方言点一格、内容各不相同；空着就显示「暂无」，不隐藏这一列。<br><b>IPA 列不是手打值</b>：由该方言点音系的声母/韵母音值加本调调值拼出；有连读变调时写成「本调⁻变调」（<code>dɛ¹¹³⁻⁴⁴</code>），两段都给——只给变调，读者会把它当成本调。<br>音频列的播放键取 <code>dict_pron_audio</code> 中 <code>is_primary</code> 的那条；没有录音时按钮保留但置灰——列位固定，缺数据不该让整列塌掉。可整块收起。</td></tr>
-        <tr><td>方言点地图</td><td><code>01 dict_region</code><br><code>region_longitude / region_latitude</code></td><td>只用 1 级地域（方言点）打点，标签取当前异读的完整拼音。<b>图上不显示经纬度数字</b>——读者要的是「这几个点谁在哪边」，坐标是给编辑核对用的，露出来只是噪声。底图仍按坐标换算绘制，所以那两个经纬度字段依然必须改成 <code>DECIMAL</code> 并统一坐标系。可整块收起。</td></tr>
-        <tr><td>异读说明</td><td><code>05 dict_variant_reading</code><br><code>note_t / note_s</code></td><td>异读本身也带一条整体说明（「文读＝读书音，多用于书面语」），放在<b>释义最后</b>、作为这一组读法的收尾，而不是塞进读音表——它描述的是整组读法，不属于任何单个方言点，也不属于某一条义项。</td></tr>
+        <tr><td>读音表</td><td><code>09 dict_pron</code><br><code>dict_pron_audio</code></td><td>行 = 1 级地域（方言点），列 = 拼音／IPA／音频／说明。声母、韵母、声调三列已收起：<b>拼音本身就是三者的拼接</b>（i + 5 = i5），拆开只是同一信息重复三遍。<br>最右「说明」取 <code>09 dict_pron</code> 的 <code>note_t / note_s</code>，是<b>逐条读音各自</b>的注释（采音年份、记音从宽、连读变调等），所以每个方言点一格、内容各不相同；空着就显示「暂无」，不隐藏这一列。<br><b>IPA 列不是手打值</b>：由该方言点音系的声母/韵母音值加本调调值拼出；有连读变调时写成「本调⁻变调」（<code>dɛ¹¹³⁻⁴⁴</code>），两段都给——只给变调，读者会把它当成本调。<br>音频列的播放键取 <code>dict_pron_audio</code> 中 <code>is_primary</code> 的那条；没有录音时按钮保留但置灰——列位固定，缺数据不该让整列塌掉。可整块收起。</td></tr>
+        <tr><td>方言点地图</td><td><code>01 dict_region</code><br><code>region_longitude / region_latitude</code></td><td>只用 1 级地域（方言点）打点，标签取当前异读的拼音。<b>图上不显示经纬度数字</b>——读者要的是「这几个点谁在哪边」，坐标是给编辑核对用的，露出来只是噪声。底图仍按坐标换算绘制，所以那两个经纬度字段依然必须改成 <code>DECIMAL</code> 并统一坐标系。可整块收起。</td></tr>
+        <tr><td>说明</td><td><code>05 dict_variant_reading</code><br><code>note_t / note_s</code></td><td>异读本身也带一条整体说明（「文读＝读书音，多用于书面语」），放在<b>释义最后</b>、作为这一组读法的收尾，而不是塞进读音表——它描述的是整组读法，不属于任何单个方言点，也不属于某一条义项。标签写作「说明」；<b>无内容时整块不渲染</b>（v1.82 改，原显示「暂无」作废）。</td></tr>
         <tr><td>右侧栏</td><td><code>02 dict_picture</code> + 版本审核</td><td>配图、版本、贡献记录都是低频信息，放侧栏不打断阅读。<b>没有配图时整块不渲染</b>，不留「暂无配图」的空框。注意：版本与审核在现有数据模型里还没有对应的表，这块要补。</td></tr>
         <tr><td>义项</td><td><code>06 dict_meaning</code></td><td>挂在异读下，<b>所以整块释义随异读 Tab 切换</b>：本例白读 2 个义项（送进嘴里／使能成长），文读只剩后者 1 个——同一个意思在两个异读下各挂一次，可以释义不同、例句也不同。义项数在子块标题右侧同步变化，整块可收起。<br>词性用标签、序号用 ①②——字典的阅读顺序是「先读法、再义项」，不是先词性。</td></tr>
         <tr><td>例句</td><td><code>07 dict_sentence</code></td><td>正文 + 译文两行，当代／用典用小标签，不占独立列。<br><b>译文不是必填</b>：只在方言说法本身看不懂时才写（「～蠶」要注「養蠶」）；普通话也有的词（「～養」）不注，注了是废话，还让例句区显得啰嗦。翻译由 <code>explanation_t / _s</code> 承载，空着就不渲染第二行。</td></tr>

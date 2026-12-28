@@ -195,7 +195,6 @@
   .sense-h{display:flex; align-items:center; gap:9px; margin-bottom:5px}
   .sense-h .num{font-size:15px; color:var(--blue); font-weight:700; line-height:1}
   .pos{font-size:11px; font-weight:600; color:var(--violet); background:var(--violet-bg); border-radius:4px; padding:1px 7px}
-  .sense-h .sn{font-size:10.5px; color:#cbd5e1; margin-left:auto}
   .def{margin:0; font-size:15px; line-height:1.9; color:#111827}
   .def .gz{font-family:"Songti SC","SimSun",serif}
 

@@ -65,14 +65,17 @@ async function staticSearch(q: string, page = 1): Promise<Paged<CharacterSummary
       const ks = normalizeKey(r.char_key_s)
       const rt = normalizeKey(r.replace_character_t || '')
       const rs = normalizeKey(r.replace_character_s || '')
+      const vcs = (r.variant_characters || []).map(normalizeKey).filter(Boolean)
       const prons = (r.prons || []).map(normalizeKey)
       const headExact = k === key || ks === key || (!!rt && rt === key) || (!!rs && rs === key)
+      const variantExact = vcs.some((v) => v === key)
       const pinyinExact = prons.some((p) => p === key || plain(p) === key)
       const prefix =
         k.startsWith(key) || ks.startsWith(key)
         || (!!rt && rt.startsWith(key)) || (!!rs && rs.startsWith(key))
+        || vcs.some((v) => v.startsWith(key))
         || prons.some((p) => p.startsWith(key) || plain(p).startsWith(key))
-      return { r, exact: headExact || pinyinExact, prefix }
+      return { r, exact: headExact || variantExact || pinyinExact, prefix }
     })
     .filter((x) => x.exact || x.prefix)
     .sort((a, b) => Number(b.exact) - Number(a.exact))

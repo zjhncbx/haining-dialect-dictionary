@@ -42,6 +42,7 @@ export interface CharacterSummary {
   character_id: number
   char_key: string
   char_key_s: string
+  variant_characters?: string[]
   replace_character_t?: string | null
   replace_character_s?: string | null
   prons?: string[]

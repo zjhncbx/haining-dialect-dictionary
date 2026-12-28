@@ -276,7 +276,6 @@ function anyAuto(...statuses: string[]): boolean {
                 <div class="sense-h">
                   <span class="num">{{ circled[i] || m.meaning_serial }}</span>
                   <span v-if="m.meaning_class" class="pos">{{ m.meaning_class }}</span>
-                  <span class="sn">释义序号 {{ m.meaning_serial }}</span>
                 </div>
                 <p class="def gz">
                   {{ zh(m.meaning_main_t, m.meaning_main_s) }}

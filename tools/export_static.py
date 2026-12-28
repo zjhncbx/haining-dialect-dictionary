@@ -47,10 +47,18 @@ def summary_from_detail(d):
         readings = d["readings"]
     if not meanings and d.get("meanings"):
         meanings = d["meanings"]
+    variant_chars = sorted({
+        form
+        for m in meanings
+        for v in (m.get("variant_characters") or [])
+        for form in (v.get("variant_character_t"), v.get("variant_character_s"))
+        if form
+    })
     return {
         "character_id": d["id"],
         "char_key": d["char_key"],
         "char_key_s": d["char_key_s"],
+        "variant_characters": variant_chars,
         "replace_character_t": d.get("replace_character_t"),
         "replace_character_s": d.get("replace_character_s"),
         "prons": sorted({r["roman_complete"] for r in readings if r.get("roman_complete")}),

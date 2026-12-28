@@ -210,7 +210,12 @@ def character_list(request):
                   (SELECT m.meaning_main_s FROM dict_variant_reading vr
                      JOIN dict_meaning m ON m.variant_reading_id = vr.id
                     WHERE vr.character_id = c.id
-                    ORDER BY vr.variant_reading_serial, m.meaning_serial LIMIT 1) AS first_meaning_s
+                    ORDER BY vr.variant_reading_serial, m.meaning_serial LIMIT 1) AS first_meaning_s,
+                  (SELECT array_agg(DISTINCT v.variant_character_t || '|' || coalesce(v.variant_character_s, ''))
+                     FROM dict_variant_character v
+                     JOIN dict_meaning m ON m.id = v.meaning_id
+                     JOIN dict_variant_reading vr ON vr.id = m.variant_reading_id
+                    WHERE vr.character_id = c.id) AS variant_chars
              FROM dict_character c
             WHERE c.dictionary_id = %s
               AND (c.char_key = %s OR c.char_key_s = %s
@@ -223,11 +228,28 @@ def character_list(request):
                       WHERE vr.character_id = c.id
                         AND (regexp_replace(lower(coalesce(p.roman_complete, '')), '\\s+', '', 'g') LIKE %s ESCAPE '\\'
                           OR regexp_replace(regexp_replace(lower(coalesce(p.roman_complete, '')), '\\s+', '', 'g'), '[0-9]', '', 'g') LIKE %s ESCAPE '\\')
+                   )
+                   OR EXISTS (
+                     SELECT 1 FROM dict_variant_character v
+                       JOIN dict_meaning m ON m.id = v.meaning_id
+                       JOIN dict_variant_reading vr ON vr.id = m.variant_reading_id
+                      WHERE vr.character_id = c.id
+                        AND (v.variant_character_t = %s OR v.variant_character_s = %s
+                             OR v.variant_character_t LIKE %s ESCAPE '\\'
+                             OR v.variant_character_s LIKE %s ESCAPE '\\')
                    ))
             ORDER BY CASE WHEN c.char_key = %s OR c.char_key_s = %s
-                            OR c.replace_character_t = %s OR c.replace_character_s = %s THEN 0 ELSE 1 END,
+                            OR c.replace_character_t = %s OR c.replace_character_s = %s
+                            OR EXISTS (
+                              SELECT 1 FROM dict_variant_character v
+                                JOIN dict_meaning m ON m.id = v.meaning_id
+                                JOIN dict_variant_reading vr ON vr.id = m.variant_reading_id
+                               WHERE vr.character_id = c.id
+                                 AND (v.variant_character_t = %s OR v.variant_character_s = %s)
+                            ) THEN 0 ELSE 1 END,
                      c.character_type DESC, c.section_order NULLS LAST, c.homoform_order, c.id""",
-        [d.id, key, key, key, key, like, like, like, like, like, like, key, key, key, key],
+        [d.id, key, key, key, key, like, like, like, like, like, like,
+         key, key, like, like, key, key, key, key, key, key],
     )
     if ctype:
         rows = [r for r in rows if r["character_type"] == ctype]
@@ -240,16 +262,25 @@ def character_list(request):
         pinyin_exact = any(
             p == key or "".join(ch for ch in p if not ch.isdigit()) == key for p in prons
         )
+        variants = sorted({
+            part
+            for pair in (r["variant_chars"] or [])
+            for part in pair.split("|")
+            if part
+        })
+        variant_exact = any(normalize_key(v) == key for v in variants)
         exact = (
             r["char_key"] == key or r["char_key_s"] == key
             or normalize_key(r["replace_character_t"] or "") == key
             or normalize_key(r["replace_character_s"] or "") == key
+            or variant_exact
             or pinyin_exact
         )
         results.append({
             "character_id": r["id"],
             "char_key": r["char_key"],
             "char_key_s": r["char_key_s"],
+            "variant_characters": variants,
             "character_type": r["character_type"],
             "homoform_order": r["homoform_order"],
             "homoform_count": r["homoform_count"],

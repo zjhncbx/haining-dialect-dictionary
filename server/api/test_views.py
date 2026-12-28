@@ -112,7 +112,14 @@ class ReadOnlyApiTests(unittest.TestCase):
         cur.execute(
             """INSERT INTO dict_meaning (dictionary_id, variant_reading_id, meaning_serial,
                                          meaning_main_t, meaning_main_s)
-               VALUES (%s, %s, 1, '测试释义', '测试释义')""", (did, vid),
+               VALUES (%s, %s, 1, '测试释义', '测试释义') RETURNING id""", (did, vid),
+        )
+        cls.ids["meaning_fixture"] = cur.fetchone()[0]
+        cur.execute(
+            """INSERT INTO dict_variant_character
+                 (dictionary_id, meaning_id, variant_character_serial,
+                  variant_character_t, variant_character_s)
+               VALUES (%s, %s, 1, '龘變', '龘变')""", (did, cls.ids["meaning_fixture"]),
         )
 
     def call(self, fn, path="/api/", params=None, **kwargs):
@@ -177,13 +184,14 @@ class ReadOnlyApiTests(unittest.TestCase):
         self.assertEqual(borrowed["char_origin_type"], "借用字")
         self.assertEqual(borrowed["borrow_method"], "假借")
 
-        # 拼音（含声调 / 无声调）与替代字均按 headword 模式命中
-        for q in ("pa1", "pa", "龖"):
+        # 拼音（含声调 / 无声调）、替代字与其他写法均按 headword 模式命中
+        for q in ("pa1", "pa", "龖", "龘變", "龘变"):
             r = self.call(views.character_list, "/api/characters", {"q": q})
             self.assertEqual(r.status_code, 200, q)
             self.assertEqual(r.data["count"], 1, q)
             self.assertEqual(r.data["results"][0]["character_id"], self.ids["char_fixture"], q)
             self.assertEqual(r.data["results"][0]["matched_by"], "exact", q)
+            self.assertEqual(r.data["results"][0]["variant_characters"], ["龘变", "龘變"], q)
 
         r = self.call(views.character_list, "/api/characters", {"q": "龘测试"})
         self.assertEqual(r.status_code, 200)

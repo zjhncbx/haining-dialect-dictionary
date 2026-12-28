@@ -77,11 +77,13 @@ class ReadOnlyApiTests(unittest.TestCase):
                 "VALUES (%s, %s, ARRAY['龖'::text], ARRAY['龖'::text], '已通过', '尚未查证') RETURNING id", (ch, ch),
             )
             cls.ids["base_" + suffix] = cur.fetchone()[0]
+            rep = "龖" if suffix == "fixture" else None
             cur.execute(
                 """INSERT INTO dict_character (dictionary_id, char_key, char_key_s,
-                                               base_character_id, status)
-                   VALUES (%s, %s, %s, %s, %s) RETURNING id""",
-                (did, ch, ch, cls.ids["base_" + suffix], status),
+                                               base_character_id, status,
+                                               replace_character_t, replace_character_s)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                (did, ch, ch, cls.ids["base_" + suffix], status, rep, rep),
             )
             cls.ids["char_" + suffix] = cur.fetchone()[0]
 
@@ -175,6 +177,14 @@ class ReadOnlyApiTests(unittest.TestCase):
         self.assertEqual(borrowed["char_origin_type"], "借用字")
         self.assertEqual(borrowed["borrow_method"], "假借")
 
+        # 拼音（含声调 / 无声调）与替代字均按 headword 模式命中
+        for q in ("pa1", "pa", "龖"):
+            r = self.call(views.character_list, "/api/characters", {"q": q})
+            self.assertEqual(r.status_code, 200, q)
+            self.assertEqual(r.data["count"], 1, q)
+            self.assertEqual(r.data["results"][0]["character_id"], self.ids["char_fixture"], q)
+            self.assertEqual(r.data["results"][0]["matched_by"], "exact", q)
+
         r = self.call(views.character_list, "/api/characters", {"q": "龘测试"})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.data["count"], 0)
@@ -202,6 +212,7 @@ class ReadOnlyApiTests(unittest.TestCase):
         self.assertEqual(d["homoform_order"], 1)
         self.assertEqual(d["homoform_count"], 2)
         self.assertEqual(d["char_origin_type"], "本字")
+        self.assertEqual(d["replace_character_t"], "龖")
         self.assertEqual(d["base_character"]["unicode_codepoint"], "U+9F98")
         self.assertEqual(d["base_character"]["variant_t"], ["龖"])
         self.assertEqual(len(d["variants"]), 1)

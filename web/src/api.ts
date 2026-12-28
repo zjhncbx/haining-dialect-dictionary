@@ -58,11 +58,21 @@ async function staticSearch(q: string, page = 1): Promise<Paged<CharacterSummary
   const key = normalizeKey(q)
   if (!key) throw new ApiError('bad_request', 'q 归整后为空')
   const list = await loadIndex()
+  const plain = (s: string) => s.replace(/[0-9]/g, '')
   const hits = list
     .map((r) => {
       const k = normalizeKey(r.char_key)
       const ks = normalizeKey(r.char_key_s)
-      return { r, exact: k === key || ks === key, prefix: k.startsWith(key) || ks.startsWith(key) }
+      const rt = normalizeKey(r.replace_character_t || '')
+      const rs = normalizeKey(r.replace_character_s || '')
+      const prons = (r.prons || []).map(normalizeKey)
+      const headExact = k === key || ks === key || (!!rt && rt === key) || (!!rs && rs === key)
+      const pinyinExact = prons.some((p) => p === key || plain(p) === key)
+      const prefix =
+        k.startsWith(key) || ks.startsWith(key)
+        || (!!rt && rt.startsWith(key)) || (!!rs && rs.startsWith(key))
+        || prons.some((p) => p.startsWith(key) || plain(p).startsWith(key))
+      return { r, exact: headExact || pinyinExact, prefix }
     })
     .filter((x) => x.exact || x.prefix)
     .sort((a, b) => Number(b.exact) - Number(a.exact))

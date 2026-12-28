@@ -172,6 +172,13 @@ function anyAuto(...statuses: string[]): boolean {
                   <span v-if="!entry.base_character?.ancient_t?.length" class="chip none">无</span>
                 </dd>
               </template>
+              <!-- 替代字属条目级字段，单字与多字都适用；普通字留空则不渲染 -->
+              <template v-if="entry.replace_character_t">
+                <dt>替代字</dt>
+                <dd>
+                  <span class="chip serif">{{ entry.replace_character_t }}<span v-if="entry.replace_character_s && entry.replace_character_s !== entry.replace_character_t" class="simp">（{{ entry.replace_character_s }}）</span></span>
+                </dd>
+              </template>
             </dl>
           </div>
         </section>
@@ -255,6 +262,10 @@ function anyAuto(...statuses: string[]): boolean {
                     （{{ zh(s.explanation_t, s.explanation_s) }}）
                   </span>
                 </div>
+                <div v-if="m.variant_characters?.length" class="variant-chars">
+                  <span class="lbl">其他写法</span>
+                  <span v-for="(v, vi) in m.variant_characters" :key="vi" class="chip serif">{{ v.variant_character_t }}<span v-if="v.variant_character_s && v.variant_character_s !== v.variant_character_t" class="simp">（{{ v.variant_character_s }}）</span></span>
+                </div>
               </div>
               <p v-if="!(activeVariant?.meanings || []).length" class="hint">本异读暂无释义</p>
               <!-- 异读整体说明：异读维度的注释，放在释义最后（不是读音表的说明列） -->
@@ -311,6 +322,8 @@ function anyAuto(...statuses: string[]): boolean {
 .src-txt { color: var(--muted); font-size: 11.5px; }
 .sent { font-size: 12.5px; color: var(--ink3); margin: 8px 0 0 22px; line-height: 1.8; }
 .sent-e { color: var(--muted); }
+.variant-chars { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0 22px; }
+.variant-chars .lbl { font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: .08em; }
 .refs { padding: 10px 0 2px; }
 .ref { font-size: 12px; color: var(--ink3); line-height: 1.8; display: flex; gap: 8px; align-items: baseline; }
 .ref-no { color: var(--blue); font-weight: 700; flex: none; }

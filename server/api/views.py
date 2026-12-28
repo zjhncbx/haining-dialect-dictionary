@@ -187,8 +187,12 @@ def character_list(request):
         raise ApiError("bad_request", "q 归整后为空")
     like = key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     rows = fetch(
-        """SELECT c.id, c.char_key, c.char_key_s, c.character_type, c.homoform_order,
+        """SELECT c.id, c.char_key, c.char_key_s, c.replace_character_t, c.replace_character_s,
+                  c.character_type, c.homoform_order,
                   c.char_origin_type, c.borrow_method,
+                  (SELECT array_agg(DISTINCT p.roman_complete) FROM dict_variant_reading vr
+                     JOIN dict_pron p ON p.variant_reading_id = vr.id
+                    WHERE vr.character_id = c.id) AS prons,
                   (SELECT count(*) FROM dict_character hc
                     WHERE hc.dictionary_id = c.dictionary_id AND hc.char_key = c.char_key) AS homoform_count,
                   c.section_name,
@@ -210,10 +214,20 @@ def character_list(request):
              FROM dict_character c
             WHERE c.dictionary_id = %s
               AND (c.char_key = %s OR c.char_key_s = %s
-                   OR c.char_key LIKE %s ESCAPE '\\' OR c.char_key_s LIKE %s ESCAPE '\\')
-            ORDER BY CASE WHEN c.char_key = %s OR c.char_key_s = %s THEN 0 ELSE 1 END,
+                   OR c.replace_character_t = %s OR c.replace_character_s = %s
+                   OR c.char_key LIKE %s ESCAPE '\\' OR c.char_key_s LIKE %s ESCAPE '\\'
+                   OR c.replace_character_t LIKE %s ESCAPE '\\' OR c.replace_character_s LIKE %s ESCAPE '\\'
+                   OR EXISTS (
+                     SELECT 1 FROM dict_variant_reading vr
+                       JOIN dict_pron p ON p.variant_reading_id = vr.id
+                      WHERE vr.character_id = c.id
+                        AND (regexp_replace(lower(coalesce(p.roman_complete, '')), '\\s+', '', 'g') LIKE %s ESCAPE '\\'
+                          OR regexp_replace(regexp_replace(lower(coalesce(p.roman_complete, '')), '\\s+', '', 'g'), '[0-9]', '', 'g') LIKE %s ESCAPE '\\')
+                   ))
+            ORDER BY CASE WHEN c.char_key = %s OR c.char_key_s = %s
+                            OR c.replace_character_t = %s OR c.replace_character_s = %s THEN 0 ELSE 1 END,
                      c.character_type DESC, c.section_order NULLS LAST, c.homoform_order, c.id""",
-        [d.id, key, key, like, like, key, key],
+        [d.id, key, key, key, key, like, like, like, like, like, like, key, key, key, key],
     )
     if ctype:
         rows = [r for r in rows if r["character_type"] == ctype]
@@ -222,7 +236,16 @@ def character_list(request):
     for r in rows:
         if r["id"] not in visible:
             continue
-        exact = r["char_key"] == key or r["char_key_s"] == key
+        prons = [normalize_key(p or "") for p in (r["prons"] or [])]
+        pinyin_exact = any(
+            p == key or "".join(ch for ch in p if not ch.isdigit()) == key for p in prons
+        )
+        exact = (
+            r["char_key"] == key or r["char_key_s"] == key
+            or normalize_key(r["replace_character_t"] or "") == key
+            or normalize_key(r["replace_character_s"] or "") == key
+            or pinyin_exact
+        )
         results.append({
             "character_id": r["id"],
             "char_key": r["char_key"],
@@ -239,6 +262,8 @@ def character_list(request):
             "first_meaning_s": r["first_meaning_s"],
             "matched_by": "exact" if exact else "prefix",
         })
+    # 拼音精确命中与字头/替代字精确命中同级，稳定排在前
+    results.sort(key=lambda x: 0 if x["matched_by"] == "exact" else 1)
     return paginate(results, request)
 
 

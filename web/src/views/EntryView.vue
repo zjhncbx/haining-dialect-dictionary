@@ -37,7 +37,9 @@ const metaRows = computed<MetaRow[]>(() => {
     if (e.borrow_method) rows.push({ label: '借用方式', kind: 'text', value: e.borrow_method })
     if (e.borrow_note) rows.push({ label: '借用说明', kind: 'text', value: e.borrow_note })
   } else if (!isMulti.value) {
-    const mc = e.mc ? `${e.mc.rhyme_book_t || ''}${e.mc.mc_text}` : ''
+    const book = e.mc?.rhyme_book_t || ''
+    const bookName = book ? (book.startsWith('《') ? book : `《${book}》`) : ''
+    const mc = e.mc ? `${bookName}${e.mc.mc_text || ''}` : ''
     if (mc) rows.push({ label: '中古音韵', kind: 'text', value: mc, cls: 'gz' })
     if (b?.putonghua_pron) rows.push({ label: '普通话读音', kind: 'text', value: b.putonghua_pron, cls: 'py' })
   }

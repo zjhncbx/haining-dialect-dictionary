@@ -41,13 +41,13 @@
 
 **只读预览（真实数据，国内直连）**：<https://haining-dialect-preview.app.workbuddy.host/?sharecode=3DHDV2DJPX> —— 16 条真实条目，可检索、可看读音与释义。
 
-条目页**版式设计稿**在线看：<https://www.hncbx.org.cn/haining-dialect-dictionary/>，仓库内对应 [`docs/design/entry-page.html`](docs/design/entry-page.html)（单文件、无外部依赖，浏览器双击就能看）。
+条目页**版式设计稿**在线看：<https://haining-dialect-preview.app.workbuddy.host/design/entry-page.html?sharecode=3DHDV2DJPX>，仓库内对应 [`docs/design/entry-page.html`](docs/design/entry-page.html)（单文件、无外部依赖，浏览器双击就能看）。
 
 **这是版式稿，不是已经写好的前端。** 页面上的数据取自真实填报数据（条目「干」，一级字表，录音暂缺），能点的只有繁简切换、异读 Tab、三块折叠、表格与地图联动。它回答的是「哪块信息放哪、占多大、什么时候收起」。
 
 右下角有个「显示字段映射」开关，打开后每一块都会标出它对应哪张表哪一列——版式不是凭感觉排的，排不下的字段就是可以砍或后置的。写前端时照着做，不要重新设计。版式稿含尚未实现的编辑态、右侧栏、地图与折叠等规划；已上线的只读预览只实现了只读部分，细节不一致时以在线只读预览为准。
 
-数据模型另有**内容数据架构页**（54 张表的关系图、基数、分组与视图清单）在线看：<https://www.hncbx.org.cn/haining-dialect-dictionary/schema.html>，仓库内对应 [`docs/design/data-architecture.html`](docs/design/data-architecture.html)。
+数据模型另有**内容数据架构页**（54 张表的关系图、基数、分组与视图清单）在线看：<https://haining-dialect-preview.app.workbuddy.host/design/data-architecture.html?sharecode=3DHDV2DJPX>，仓库内对应 [`docs/design/data-architecture.html`](docs/design/data-architecture.html)。
 
 
 ## 想参与，从这里开始

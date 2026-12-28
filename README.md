@@ -33,25 +33,21 @@
 | 真实数据 | ✅ 4 个方言点的音系已进库（硖石、盐官、长安、袁花），公开在 [`db/demo/`](db/demo/) |
 | 录入用的 Excel 填报表 | ✅ 能用，能自动导入 |
 | 条目页版式 | ✅ 设计稿已定（[在线看](#先看长什么样)） |
-| 只读预览 | ✅ 真实数据可检索可看（[在线预览](https://haining-dialect-preview.app.workbuddy.host/?sharecode=3DHDV2DJPX)，不挂协会域名、国内直连）；登录、录入、审核 ❌ 还没写 |
+| 只读预览 | ✅ 真实数据可检索可看（[在线预览](#先看长什么样)，国内直连）；登录、录入、审核 ❌ 还没写 |
 
 所以现在最缺的就是**写页面的人**。数据这块不急着往下填，够开发用了。
 
 ## 先看长什么样
 
-条目页长这样——**在线看（版式设计稿）**：<https://www.hncbx.org.cn/haining-dialect-dictionary/>
+**只读预览（真实数据，国内直连）**：<https://haining-dialect-preview.app.workbuddy.host/?sharecode=3DHDV2DJPX> —— 16 条真实条目，可检索、可看读音与释义。
 
-想看真实数据跑出来的只读预览（15 条真实条目，不挂协会域名、国内直连）：<https://haining-dialect-preview.app.workbuddy.host/?sharecode=3DHDV2DJPX>
-
-旧地址 <https://www.hncbx.org.cn/haining-dialect-dictionary/preview/> 仍保留（经 ESA，约半小时生效），仅作备份；协会域名与 ESA 配置一律未动。预览包由 `web/dist-standalone`（`VITE_DATA_MODE=static VITE_BASE=/`）发布，内容有更新时重发一次。
-
-也可以直接打开仓库里的 [`docs/design/entry-page.html`](docs/design/entry-page.html)，单文件、无外部依赖，浏览器双击就能看。
-
-数据模型另有**内容数据架构页**（54 张表的关系图、基数、分组与视图清单）——**在线看**：<https://www.hncbx.org.cn/haining-dialect-dictionary/schema.html>，仓库内对应 [`docs/design/data-architecture.html`](docs/design/data-architecture.html)。
+条目页**版式设计稿**在线看：<https://www.hncbx.org.cn/haining-dialect-dictionary/>，仓库内对应 [`docs/design/entry-page.html`](docs/design/entry-page.html)（单文件、无外部依赖，浏览器双击就能看）。
 
 **这是版式稿，不是已经写好的前端。** 页面上的数据取自真实填报数据（条目「喂」，IPA 待核、录音暂缺），能点的只有繁简切换、异读 Tab、三块折叠、表格与地图联动。它回答的是「哪块信息放哪、占多大、什么时候收起」。
 
 右下角有个「显示字段映射」开关，打开后每一块都会标出它对应哪张表哪一列——版式不是凭感觉排的，排不下的字段就是可以砍或后置的。写前端时照着做，不要重新设计。
+
+数据模型另有**内容数据架构页**（54 张表的关系图、基数、分组与视图清单）在线看：<https://www.hncbx.org.cn/haining-dialect-dictionary/schema.html>，仓库内对应 [`docs/design/data-architecture.html`](docs/design/data-architecture.html)。
 
 
 ## 想参与，从这里开始

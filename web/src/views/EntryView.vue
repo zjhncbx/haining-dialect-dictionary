@@ -58,6 +58,18 @@ const metaRows = computed<MetaRow[]>(() => {
       chips: [{ t: e.replace_character_t, s: e.replace_character_s || e.replace_character_t }],
     })
   }
+  // 各义项的其他写法完全一致时，视为条目级写法，只在字头区显示一行
+  const ms = e.variants.length ? (e.variants[activeIdx.value]?.meanings || []) : (e.meanings || [])
+  if (ms.length) {
+    const first = ms[0].variant_characters || []
+    const sig = first.map((x) => x.variant_character_t).join('、')
+    if (sig && ms.every((m) => (m.variant_characters || []).map((x) => x.variant_character_t).join('、') === sig)) {
+      rows.push({
+        label: '其他写法', kind: 'chips',
+        chips: first.map((x) => ({ t: x.variant_character_t, s: x.variant_character_s || x.variant_character_t })),
+      })
+    }
+  }
   return rows
 })
 
@@ -92,6 +104,13 @@ const activeVariant = computed<Variant | null>(() => {
     note_t: '', note_s: '', note_t_status: '', note_s_status: '',
     readings: e.readings, meanings: e.meanings || [],
   }
+})
+
+const sharedVariantSig = computed(() => {
+  const ms = activeVariant.value?.meanings || []
+  if (!ms.length) return ''
+  const sig = (ms[0].variant_characters || []).map((x) => x.variant_character_t).join('、')
+  return sig && ms.every((m) => (m.variant_characters || []).map((x) => x.variant_character_t).join('、') === sig) ? sig : ''
 })
 
 const totalReadings = computed(() => {
@@ -273,7 +292,7 @@ function anyAuto(...statuses: string[]): boolean {
                     （{{ zh(s.explanation_t, s.explanation_s) }}）
                   </span>
                 </div>
-                <div v-if="m.variant_characters?.length" class="variant-chars">
+                <div v-if="m.variant_characters?.length && !sharedVariantSig" class="variant-chars">
                   <span class="lbl">其他写法</span>
                   <span v-for="(v, vi) in m.variant_characters" :key="vi" class="chip serif">{{ v.variant_character_t }}<span v-if="v.variant_character_s && v.variant_character_s !== v.variant_character_t" class="simp">（{{ v.variant_character_s }}）</span></span>
                 </div>

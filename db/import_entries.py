@@ -7,9 +7,9 @@
 
 和五张表的关系（详见 docs/templates/潮人语辞典-条目填报表.xlsx 的填写须知）：
 
-    21-条目  → dict_base_character（底层字位，缺则补）+ dict_character
-    22-读音  → dict_variant_reading（异读，辞典层面，不分方言点）+ dict_pron（按方言点）+ dict_pron_syllable
-    23-释义  → dict_meaning（挂异读下；同字同异读序号挂一份，异读不分方言点）
+    21-条目  → dict_base_character（单字底层字位，缺则补）+ dict_character（多字不建底座）
+    22-读音  → dict_variant_reading（异读，辞典层面，不分方言点）+ dict_pron（按方言点）+ dict_pron_syllable（单字）
+    23-释义  → dict_meaning（挂异读下；同字同异读序号挂一份）+ dict_variant_character（「其他写法」）
     24-文献  → dict_document（参考文献库：文献号唯一，书名等工作语言简体不分繁简）
     25-引用  → dict_citation（文献引用/脚注，挂 条目 / 读音 / 释义）
 
@@ -32,7 +32,7 @@
 
 不做的（这一版）：
 
-- 多字与熟语（跳过异读层，链路不同，等 T13 导入接口）
+- 多字整词逐音节声韵调拆解（多字读音直接填「完整拼音」，不写 dict_pron_syllable）
 - 又音（同一异读下多条读音，本版每个异读只写 serial=1）
 - 例句（dict_sentence，表结构已留，等这一版跑稳再补）
 - 图片、音频、语料（dict_pron_corpus）；语料证据在页面录。
@@ -40,12 +40,19 @@
   （按表内行序排 sort_order）；表里没出现的对象不动。页面另挂在同目标上的引用会被覆盖。
 """
 import os
+import re
 import sys
 import datetime
 
 import psycopg2
 from psycopg2.extras import Json
 from openpyxl import load_workbook
+
+try:
+    from opencc import OpenCC
+    _T2S = OpenCC("t2s")
+except Exception:
+    _T2S = None
 
 DSN = os.environ.get(
     "DICT_DSN", "host=127.0.0.1 port=5432 user=dict password=dict_dev_only dbname=dict"
@@ -54,6 +61,7 @@ DSN = os.environ.get(
 # v1.60 起库里的值域就是简体中文，这几张表只用于校验「填的字认不认识」，不再翻译
 MAP_ORIGIN = {"本字": "本字", "借用字": "借用字"}
 MAP_BORROW = {"假借": "假借", "形声": "形声", "训读": "训读"}
+CTYPES = ("单字", "多字")
 MAP_VTYPE = {"无": "无", "文读": "文读", "白读": "白读", "旁读": "旁读", "惯读": "惯读", "": "无"}
 LICENSE_TYPES = ("已授权", "公有领域", "未授权", "未知")
 LICENSE_SCOPES = ("全文引用", "仅格式", "仅参考")
@@ -129,6 +137,17 @@ def as_int(s, default=None):
         return None
 
 
+def split_variants(s):
+    """把「其他写法」一格拆成多个写法（、，,；;/ 都认），去掉重复与空值。"""
+    out, seen = [], set()
+    for part in re.split(r"[、，,；;/]+", s or ""):
+        v = part.strip()
+        if v and v not in seen:
+            seen.add(v)
+            out.append(v)
+    return out
+
+
 class Book:
     """读进来的五张表，保持行序，便于报「第几行」。"""
 
@@ -168,6 +187,7 @@ def read_book(path):
                 section=cell(ws, r, 6),
                 section_order=as_int(cell(ws, r, 7)),
                 note=cell(ws, r, 8),
+                ctype=cell(ws, r, 9) or "单字",
             )
         )
 
@@ -192,6 +212,7 @@ def read_book(path):
                 sandhi=cell(ws, r, 9),
                 ipa=cell(ws, r, 10),
                 note=cell(ws, r, 11),
+                roman_full=cell(ws, r, 12),
             )
         )
 
@@ -212,6 +233,7 @@ def read_book(path):
                 text=cell(ws, r, 5),
                 mclass=cell(ws, r, 6),
                 note=cell(ws, r, 7),
+                variants=cell(ws, r, 8),
             )
         )
 
@@ -430,7 +452,12 @@ def check(b, cur, did, regions, effective):
             rep.err(SHEET_E, e["row"], "用字性质「%s」不认识，只能填 本字 / 借用字" % e["origin"])
         if e["origin"] == "借用字" and e["borrow"] not in MAP_BORROW:
             rep.err(SHEET_E, e["row"], "借用字必须填借用方式（假借 / 形声 / 训读）")
+        if e["ctype"] not in CTYPES:
+            rep.err(SHEET_E, e["row"], "条目类型「%s」不认识，只能填 单字 / 多字" % e["ctype"])
+        if e["ctype"] == "多字" and len(e["t"]) < 2:
+            rep.err(SHEET_E, e["row"], "条目类型填了「多字」，但字头只有一个字")
 
+    entry_ctype = {(e["t"], e["homo"]): e["ctype"] for e in b.entries}
     entry_keys = set((e["t"], e["homo"]) for e in b.entries)
     reading_keys = set()
     good_reading_keys = set()   # 声韵调都查得到、能落库的读音行
@@ -446,14 +473,24 @@ def check(b, cur, did, regions, effective):
             continue
         if p["vtype"] not in MAP_VTYPE:
             rep.err(SHEET_P, p["row"], "异读类型「%s」不认识，只能填 无 / 文读 / 白读 / 旁读 / 惯读" % p["vtype"])
-        if not p["final"]:
-            rep.err(SHEET_P, p["row"], "韵母空着——每一条读音至少要有韵母与调类")
-        if not p["tone"]:
-            rep.err(SHEET_P, p["row"], "调类空着——拼音末尾的调号来自这里")
-        if p["final"] and p["tone"]:
-            if build_roman_ipa(effective, regions[p["point"]], p, rep):
+        ctype = entry_ctype.get((p["t"], p["homo"]))
+        if ctype == "多字":
+            if not p["roman_full"]:
+                rep.err(SHEET_P, p["row"], "多字条目的「完整拼音（多字填）」空着，如 zon2 tshy3")
+            else:
                 good_reading.add((p["t"], p["homo"]))
                 good_reading_keys.add((p["t"], p["homo"], p["point"], p["serial"]))
+        else:
+            if p["roman_full"]:
+                rep.err(SHEET_P, p["row"], "单字条目的「完整拼音（多字填）」留空，由声韵调自动拼")
+            if not p["final"]:
+                rep.err(SHEET_P, p["row"], "韵母空着——每一条读音至少要有韵母与调类")
+            if not p["tone"]:
+                rep.err(SHEET_P, p["row"], "调类空着——拼音末尾的调号来自这里")
+            if p["final"] and p["tone"]:
+                if build_roman_ipa(effective, regions[p["point"]], p, rep):
+                    good_reading.add((p["t"], p["homo"]))
+                    good_reading_keys.add((p["t"], p["homo"], p["point"], p["serial"]))
         k = (p["t"], p["homo"], p["point"], p["serial"])
         if k in reading_keys:
             rep.err(SHEET_P, p["row"], "同一个字、同一个点、异读序号 %d 出现了两次" % p["serial"])
@@ -493,7 +530,7 @@ def ensure_user(cur):
 
 def apply(b, cur, did, regions, effective, verbose=False):
     uid = ensure_user(cur)
-    stat = dict(doc=0, cite=0, base=0, char=0, vr=0, pron=0, syl=0, mean=0, rev=0)
+    stat = dict(doc=0, cite=0, base=0, char=0, vr=0, pron=0, syl=0, mean=0, var=0, rev=0)
 
     # 0) 24-文献：按 (dictionary_id, code) upsert
     doc_ids = {}
@@ -531,22 +568,25 @@ def apply(b, cur, did, regions, effective, verbose=False):
     meaning_ids = {}   # (字头, 同形, 异读序号, 义项序号) -> meaning.id
 
     for e in b.entries:
-        # 1) 底层字位（全平台一份，按 繁+简 认）
-        cur.execute(
-            "select id from dict_base_character where char_t = %s and char_s = %s and coalesce(mc_text,'') = ''",
-            (e["t"], e["s"]),
-        )
-        row = cur.fetchone()
-        if row:
-            base_id = row[0]
-        else:
+        is_multi = e["ctype"] == "多字"
+        # 1) 底层字位（单字全平台一份，按 繁+简 认；多字没有底层字位）
+        base_id = None
+        if not is_multi:
             cur.execute(
-                """insert into dict_base_character (char_t, char_s, mc_status, mc_text, status, created_by)
-                   values (%s, %s, '尚未查证', '', '已通过', %s) returning id""",
-                (e["t"], e["s"], uid),
+                "select id from dict_base_character where char_t = %s and char_s = %s and coalesce(mc_text,'') = ''",
+                (e["t"], e["s"]),
             )
-            base_id = cur.fetchone()[0]
-            stat["base"] += 1
+            row = cur.fetchone()
+            if row:
+                base_id = row[0]
+            else:
+                cur.execute(
+                    """insert into dict_base_character (char_t, char_s, mc_status, mc_text, status, created_by)
+                       values (%s, %s, '尚未查证', '', '已通过', %s) returning id""",
+                    (e["t"], e["s"], uid),
+                )
+                base_id = cur.fetchone()[0]
+                stat["base"] += 1
 
         # 2) 条目
         cur.execute("select dict_char_key(%s)", (e["t"],))
@@ -567,9 +607,9 @@ def apply(b, cur, did, regions, effective, verbose=False):
                      (dictionary_id, base_character_id,
                       char_key, char_key_s, homoform_order, character_type, section_name, section_order,
                       char_origin_type, borrow_method, created_by)
-                   values (%s,%s,%s,%s,%s,'单字',%s,%s,%s,%s,%s)
+                   values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                    returning id""",
-                (did, base_id, char_key, char_key_s, e["homo"],
+                (did, base_id, char_key, char_key_s, e["homo"], e["ctype"],
                  e["section"] or None, e["section_order"],
                  MAP_ORIGIN[e["origin"]], MAP_BORROW.get(e["borrow"]) or None, uid),
             )
@@ -577,13 +617,16 @@ def apply(b, cur, did, regions, effective, verbose=False):
             stat["char"] += 1
         entry_ids[(e["t"], e["homo"])] = char_id
 
-        # 3) 读音：异读 → 读音 → 音节
+        # 3) 读音：异读 → 读音 → 音节（多字直接填整词拼音，不写音节表）
         for p in [x for x in b.prons if (x["t"], x["homo"]) == (e["t"], e["homo"])]:
             rid = regions[p["point"]]
-            built = build_roman_ipa(effective, rid, p, b.rep)
-            if not built:
-                continue
-            roman, ipa = built[0], built[2]
+            if is_multi:
+                roman, ipa = p["roman_full"], (p["ipa"] or None)
+            else:
+                built = build_roman_ipa(effective, rid, p, b.rep)
+                if not built:
+                    continue
+                roman, ipa = built[0], built[2]
             vtype = MAP_VTYPE[p["vtype"]]
             note = p["note"] or ""
 
@@ -617,25 +660,26 @@ def apply(b, cur, did, regions, effective, verbose=False):
             pron_ids[(e["t"], e["homo"], p["point"], p["serial"])] = pron_id
             stat["pron"] += 1
 
-            ini = ph_lookup(effective, rid, "声母", p["initial"]) if p["initial"] else None
-            fin = ph_lookup(effective, rid, "韵母", p["final"])
-            tone = ph_lookup(effective, rid, "调类", p["tone"])
-            ini_id = ini["phonology_id"] if ini else None
-            fin_id = fin["phonology_id"] if fin else None
-            tone_id = tone["phonology_id"] if tone else None
-            cur.execute(
-                """insert into dict_pron_syllable
-                     (dictionary_id, pron_id, seq, char_id, surface_t, surface_s,
-                      initial_id, final_id, tone_id, roman, ipa)
-                   values (%s,%s,1,%s,%s,%s,%s,%s,%s,%s,%s)
-                   on conflict (pron_id, seq) do update set
-                     initial_id = excluded.initial_id, final_id = excluded.final_id,
-                     tone_id = excluded.tone_id, roman = excluded.roman,
-                     ipa = excluded.ipa""",
-                (did, pron_id, char_id, e["t"], e["s"],
-                 ini_id, fin_id, tone_id, roman, ipa),
-            )
-            stat["syl"] += 1
+            if not is_multi:
+                ini = ph_lookup(effective, rid, "声母", p["initial"]) if p["initial"] else None
+                fin = ph_lookup(effective, rid, "韵母", p["final"])
+                tone = ph_lookup(effective, rid, "调类", p["tone"])
+                ini_id = ini["phonology_id"] if ini else None
+                fin_id = fin["phonology_id"] if fin else None
+                tone_id = tone["phonology_id"] if tone else None
+                cur.execute(
+                    """insert into dict_pron_syllable
+                         (dictionary_id, pron_id, seq, char_id, surface_t, surface_s,
+                          initial_id, final_id, tone_id, roman, ipa)
+                       values (%s,%s,1,%s,%s,%s,%s,%s,%s,%s,%s)
+                       on conflict (pron_id, seq) do update set
+                         initial_id = excluded.initial_id, final_id = excluded.final_id,
+                         tone_id = excluded.tone_id, roman = excluded.roman,
+                         ipa = excluded.ipa""",
+                    (did, pron_id, char_id, e["t"], e["s"],
+                     ini_id, fin_id, tone_id, roman, ipa),
+                )
+                stat["syl"] += 1
 
         # 4) 释义：同字同异读序号挂一份（异读已不分方言点，一个序号一条）
         for m in [x for x in b.meanings if (x["t"], x["homo"]) == (e["t"], e["homo"])]:
@@ -663,8 +707,25 @@ def apply(b, cur, did, regions, effective, verbose=False):
                     (did, vr_id, m["meaning_serial"], m["mclass"] or None,
                      m["text"], m["text"], m["note"] or None, uid),
                 )
-                meaning_ids[(e["t"], e["homo"], m["serial"], m["meaning_serial"])] = cur.fetchone()[0]
+                mid = cur.fetchone()[0]
+                meaning_ids[(e["t"], e["homo"], m["serial"], m["meaning_serial"])] = mid
                 stat["mean"] += 1
+                # 其他写法（挂释义，单字多字一视同仁）：有填就整组替换该义项下的写法
+                variants = split_variants(m["variants"])
+                if variants:
+                    cur.execute("delete from dict_variant_character where meaning_id = %s", (mid,))
+                    for vi, v in enumerate(variants, start=1):
+                        cur.execute("select dict_char_key(%s)", (v,))
+                        vt = cur.fetchone()[0]
+                        vs_s = _T2S.convert(vt) if _T2S else vt
+                        cur.execute(
+                            """insert into dict_variant_character
+                                 (dictionary_id, meaning_id, variant_character_serial,
+                                  variant_character_t, variant_character_s, created_by)
+                               values (%s,%s,%s,%s,%s,%s)""",
+                            (did, mid, vi, vt, vs_s, uid),
+                        )
+                        stat["var"] += 1
 
         # 5) 首版修订（只在没有版本时写）
         cur.execute("select count(*) from dict_revision where character_id = %s", (char_id,))
@@ -794,6 +855,7 @@ def main():
     print("  读音     写入 %(pron)d" % stat)
     print("  音节     写入 %(syl)d" % stat)
     print("  释义     写入 %(mean)d" % stat)
+    print("  其他写法 写入 %(var)d" % stat)
     print("  首版修订 新增 %(rev)d" % stat)
     return 0
 

@@ -23,6 +23,42 @@ const heroClass = computed(() => {
   return charLen.value >= 4 ? 'hero-long' : 'hero-multi'
 })
 
+// 字头区条目信息：无内容的字段整行不渲染（v1.75）。
+// 字形变体按「繁体（简体）」展示，简体与繁体相同时只显示繁体。
+type MetaRow = { label: string; kind: 'text' | 'chips'; value?: string; cls?: string; chips?: Array<{ t: string; s: string }> }
+const metaRows = computed<MetaRow[]>(() => {
+  const e = entry.value
+  if (!e) return []
+  const rows: MetaRow[] = []
+  const b = e.base_character
+  const pairs = (ts: string[] | undefined, ss: string[] | undefined): Array<{ t: string; s: string }> =>
+    (ts || []).map((t, i) => ({ t, s: ss?.[i] || t }))
+  if (isBorrow.value) {
+    if (e.borrow_method) rows.push({ label: '借用方式', kind: 'text', value: e.borrow_method })
+    if (e.borrow_note) rows.push({ label: '借用说明', kind: 'text', value: e.borrow_note })
+  } else if (!isMulti.value) {
+    const mc = e.mc ? `${e.mc.rhyme_book_t || ''}${e.mc.mc_text}` : ''
+    if (mc) rows.push({ label: '中古音韵', kind: 'text', value: mc, cls: 'gz' })
+    if (b?.putonghua_pron) rows.push({ label: '普通话读音', kind: 'text', value: b.putonghua_pron, cls: 'py' })
+  }
+  if (!isMulti.value && b?.unicode_codepoint) {
+    rows.push({ label: 'Unicode', kind: 'text', value: b.unicode_codepoint, cls: 'py' })
+  }
+  if (!isBorrow.value && !isMulti.value) {
+    const variants = pairs(b?.variant_t, b?.variant_s)
+    const ancients = pairs(b?.ancient_t, b?.ancient_s)
+    if (variants.length) rows.push({ label: '异体字', kind: 'chips', chips: variants })
+    if (ancients.length) rows.push({ label: '古字', kind: 'chips', chips: ancients })
+  }
+  if (e.replace_character_t) {
+    rows.push({
+      label: '替代字', kind: 'chips',
+      chips: [{ t: e.replace_character_t, s: e.replace_character_s || e.replace_character_t }],
+    })
+  }
+  return rows
+})
+
 onMounted(async () => {
   try {
     const [detail, tree] = await Promise.all([api.character(props.id), api.regions()])
@@ -144,39 +180,13 @@ function anyAuto(...statuses: string[]): boolean {
               <span v-if="isBorrow" class="pill borrow">借用字</span>
             </div>
             <dl class="meta">
-              <template v-if="isBorrow">
-                <dt>借用方式</dt>
-                <dd>{{ entry.borrow_method || '—' }}</dd>
-                <dt>借用说明</dt>
-                <dd>{{ entry.borrow_note || '暂无' }}</dd>
-              </template>
-              <template v-else-if="!isMulti">
-                <dt>中古音韵</dt>
-                <dd class="gz">{{ entry.mc ? `${entry.mc.rhyme_book_t || ''}${entry.mc.mc_text}` : '—' }}</dd>
-                <dt>普通话读音</dt>
-                <dd><span class="py">{{ entry.base_character?.putonghua_pron || '—' }}</span></dd>
-              </template>
-              <template v-if="!isMulti">
-                <dt>Unicode</dt>
-                <dd><span class="py">{{ entry.base_character?.unicode_codepoint || '—' }}</span></dd>
-              </template>
-              <template v-if="!isBorrow && !isMulti">
-                <dt>异体字</dt>
-                <dd>
-                  <span v-for="(v, i) in entry.base_character?.variant_t || []" :key="i" class="chip serif">{{ v }}</span>
-                  <span v-if="!entry.base_character?.variant_t?.length" class="chip none">无</span>
-                </dd>
-                <dt>古字</dt>
-                <dd>
-                  <span v-for="(v, i) in entry.base_character?.ancient_t || []" :key="i" class="chip serif">{{ v }}</span>
-                  <span v-if="!entry.base_character?.ancient_t?.length" class="chip none">无</span>
-                </dd>
-              </template>
-              <!-- 替代字属条目级字段，单字与多字都适用；普通字留空则不渲染 -->
-              <template v-if="entry.replace_character_t">
-                <dt>替代字</dt>
-                <dd>
-                  <span class="chip serif">{{ entry.replace_character_t }}<span v-if="entry.replace_character_s && entry.replace_character_s !== entry.replace_character_t" class="simp">（{{ entry.replace_character_s }}）</span></span>
+              <template v-for="row in metaRows" :key="row.label">
+                <dt>{{ row.label }}</dt>
+                <dd :class="row.cls">
+                  <template v-if="row.kind === 'chips'">
+                    <span v-for="(v, i) in row.chips || []" :key="i" class="chip serif">{{ v.t }}<span v-if="v.s && v.s !== v.t" class="simp">（{{ v.s }}）</span></span>
+                  </template>
+                  <span v-else>{{ row.value }}</span>
                 </dd>
               </template>
             </dl>

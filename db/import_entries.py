@@ -863,7 +863,8 @@ def apply(b, cur, did, regions, effective, verbose=False):
                          source_note = excluded.source_note
                        returning id""",
                     (did, vr_id, m["meaning_serial"], m["mclass"] or None,
-                     m["text"], m["text"], m["note"] or None, uid),
+                     m["text"], _T2S.convert(m["text"]) if _T2S else m["text"],
+                     m["note"] or None, uid),
                 )
                 mid = cur.fetchone()[0]
                 meaning_ids[(e["t"], e["homo"], m["serial"], m["meaning_serial"])] = mid

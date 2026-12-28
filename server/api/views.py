@@ -181,13 +181,16 @@ def character_list(request):
     ctype = request.query_params.get("character_type")
     if ctype and ctype not in ("单字", "多字"):
         raise ApiError("validation_failed", "character_type 只接受 单字 / 多字", {"character_type": "单字 / 多字"})
+    scope = request.query_params.get("scope", "entry")
+    if scope not in ("entry", "meaning"):
+        raise ApiError("validation_failed", "scope 只接受 entry / meaning", {"scope": "entry / meaning"})
 
     key = normalize_key(q)
     if not key:
         raise ApiError("bad_request", "q 归整后为空")
     like = key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-    rows = fetch(
-        """SELECT c.id, c.char_key, c.char_key_s, c.replace_character_t, c.replace_character_s,
+    contains = "%" + like[:-1] + "%"
+    base_select = """SELECT c.id, c.char_key, c.char_key_s, c.replace_character_t, c.replace_character_s,
                   c.character_type, c.homoform_order,
                   c.char_origin_type, c.borrow_method,
                   (SELECT array_agg(DISTINCT p.roman_complete) FROM dict_variant_reading vr
@@ -215,7 +218,36 @@ def character_list(request):
                      FROM dict_variant_character v
                      JOIN dict_meaning m ON m.id = v.meaning_id
                      JOIN dict_variant_reading vr ON vr.id = m.variant_reading_id
-                    WHERE vr.character_id = c.id) AS variant_chars
+                    WHERE vr.character_id = c.id) AS variant_chars"""
+    if scope == "meaning":
+        sql = base_select + """,
+                  (SELECT array_agg(DISTINCT m.meaning_main_t || '|' || coalesce(m.meaning_main_s, ''))
+                     FROM dict_variant_reading vr
+                     JOIN dict_meaning m ON m.variant_reading_id = vr.id
+                    WHERE vr.character_id = c.id
+                      AND (m.meaning_main_t = %s OR m.meaning_main_s = %s
+                           OR lower(m.meaning_main_t) LIKE %s ESCAPE '\\'
+                           OR lower(m.meaning_main_s) LIKE %s ESCAPE '\\')) AS matched_meanings
+             FROM dict_character c
+            WHERE c.dictionary_id = %s
+              AND EXISTS (
+                SELECT 1 FROM dict_variant_reading vr
+                  JOIN dict_meaning m ON m.variant_reading_id = vr.id
+                 WHERE vr.character_id = c.id
+                   AND (m.meaning_main_t = %s OR m.meaning_main_s = %s
+                        OR lower(m.meaning_main_t) LIKE %s ESCAPE '\\'
+                        OR lower(m.meaning_main_s) LIKE %s ESCAPE '\\')
+              )
+            ORDER BY CASE WHEN EXISTS (
+                SELECT 1 FROM dict_variant_reading vr
+                  JOIN dict_meaning m ON m.variant_reading_id = vr.id
+                 WHERE vr.character_id = c.id
+                   AND (m.meaning_main_t = %s OR m.meaning_main_s = %s)
+              ) THEN 0 ELSE 1 END,
+                     c.character_type DESC, c.section_order NULLS LAST, c.homoform_order, c.id"""
+        params = [key, key, contains, contains, d.id, key, key, contains, contains, key, key]
+    else:
+        sql = base_select + """, NULL::text[] AS matched_meanings
              FROM dict_character c
             WHERE c.dictionary_id = %s
               AND (c.char_key = %s OR c.char_key_s = %s
@@ -247,10 +279,10 @@ def character_list(request):
                                WHERE vr.character_id = c.id
                                  AND (v.variant_character_t = %s OR v.variant_character_s = %s)
                             ) THEN 0 ELSE 1 END,
-                     c.character_type DESC, c.section_order NULLS LAST, c.homoform_order, c.id""",
-        [d.id, key, key, key, key, like, like, like, like, like, like,
-         key, key, like, like, key, key, key, key, key, key],
-    )
+                     c.character_type DESC, c.section_order NULLS LAST, c.homoform_order, c.id"""
+        params = [d.id, key, key, key, key, like, like, like, like, like, like,
+                  key, key, like, like, key, key, key, key, key, key]
+    rows = fetch(sql, params)
     if ctype:
         rows = [r for r in rows if r["character_type"] == ctype]
     visible = visible_character_ids(d.id, [r["id"] for r in rows])
@@ -269,18 +301,36 @@ def character_list(request):
             if part
         })
         variant_exact = any(normalize_key(v) == key for v in variants)
-        exact = (
-            r["char_key"] == key or r["char_key_s"] == key
-            or normalize_key(r["replace_character_t"] or "") == key
-            or normalize_key(r["replace_character_s"] or "") == key
-            or variant_exact
-            or pinyin_exact
-        )
+        pairs = [
+            {"t": t, "s": s}
+            for pair in (r["matched_meanings"] or [])
+            if pair
+            for t, _, s in [pair.partition("|")]
+        ]
+        if scope == "meaning":
+            meaning_hits = [
+                m for m in pairs
+                if any(key in normalize_key(m[f]) for f in ("t", "s"))
+            ]
+            if not meaning_hits:
+                continue
+            matched_meanings = meaning_hits
+            exact = any(normalize_key(m[f]) == key for m in meaning_hits for f in ("t", "s"))
+        else:
+            matched_meanings = []
+            exact = (
+                r["char_key"] == key or r["char_key_s"] == key
+                or normalize_key(r["replace_character_t"] or "") == key
+                or normalize_key(r["replace_character_s"] or "") == key
+                or variant_exact
+                or pinyin_exact
+            )
         results.append({
             "character_id": r["id"],
             "char_key": r["char_key"],
             "char_key_s": r["char_key_s"],
             "variant_characters": variants,
+            "matched_meanings": matched_meanings,
             "character_type": r["character_type"],
             "homoform_order": r["homoform_order"],
             "homoform_count": r["homoform_count"],

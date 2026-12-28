@@ -536,7 +536,7 @@ def main(argv):
     do_apply = "--apply" in argv
     replace = "--replace" in argv
     slug = "haining"
-    name_t = "海宁方言辞典"
+    name_t = "海宁吴语辞典"
     for i, a in enumerate(argv):
         if a == "--slug" and i + 1 < len(argv):
             slug = argv[i + 1]

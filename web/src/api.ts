@@ -54,13 +54,26 @@ async function loadIndex(): Promise<CharacterSummary[]> {
   return indexCache
 }
 
-async function staticSearch(q: string, page = 1): Promise<Paged<CharacterSummary>> {
+async function staticSearch(
+  q: string,
+  scope: 'entry' | 'meaning' = 'entry',
+  page = 1,
+): Promise<Paged<CharacterSummary>> {
   const key = normalizeKey(q)
   if (!key) throw new ApiError('bad_request', 'q 归整后为空')
   const list = await loadIndex()
   const plain = (s: string) => s.replace(/[0-9]/g, '')
   const hits = list
     .map((r) => {
+      if (scope === 'meaning') {
+        const matched = (r.meanings || []).filter((m) =>
+          [normalizeKey(m.t), normalizeKey(m.s)].some((n) => n.includes(key)),
+        )
+        const exact = matched.some((m) =>
+          [normalizeKey(m.t), normalizeKey(m.s)].some((n) => n === key),
+        )
+        return { r, exact, prefix: matched.length > 0, matched }
+      }
       const k = normalizeKey(r.char_key)
       const ks = normalizeKey(r.char_key_s)
       const rt = normalizeKey(r.replace_character_t || '')
@@ -75,11 +88,15 @@ async function staticSearch(q: string, page = 1): Promise<Paged<CharacterSummary
         || (!!rt && rt.startsWith(key)) || (!!rs && rs.startsWith(key))
         || vcs.some((v) => v.startsWith(key))
         || prons.some((p) => p.startsWith(key) || plain(p).startsWith(key))
-      return { r, exact: headExact || variantExact || pinyinExact, prefix }
+      return { r, exact: headExact || variantExact || pinyinExact, prefix, matched: [] }
     })
     .filter((x) => x.exact || x.prefix)
     .sort((a, b) => Number(b.exact) - Number(a.exact))
-    .map((x) => ({ ...x.r, matched_by: x.exact ? 'exact' : 'prefix' }) as CharacterSummary)
+    .map((x) => ({
+      ...x.r,
+      matched_by: x.exact ? 'exact' : 'prefix',
+      matched_meanings: x.matched,
+    }) as CharacterSummary)
 
   const start = (page - 1) * PAGE_SIZE
   return {
@@ -95,10 +112,12 @@ export const api = {
     STATIC ? staticGet<{ results: Dictionary[] }>('dictionaries.json') : get<{ results: Dictionary[] }>('/api/dictionaries'),
   regions: () =>
     STATIC ? staticGet<{ results: RegionNode[] }>('regions.json') : get<{ results: RegionNode[] }>('/api/regions'),
-  search: (q: string, page = 1) =>
+  search: (q: string, page = 1, scope: 'entry' | 'meaning' = 'entry') =>
     STATIC
-      ? staticSearch(q, page)
-      : get<Paged<CharacterSummary>>(`/api/characters?q=${encodeURIComponent(q)}&page=${page}`),
+      ? staticSearch(q, scope, page)
+      : get<Paged<CharacterSummary>>(
+          `/api/characters?q=${encodeURIComponent(q)}&page=${page}&scope=${scope}`,
+        ),
   character: (id: number | string) =>
     STATIC ? staticGet<CharacterDetail>(`entries/${id}.json`) : get<CharacterDetail>(`/api/characters/${id}`),
 }

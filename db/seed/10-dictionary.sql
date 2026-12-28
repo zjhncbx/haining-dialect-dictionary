@@ -31,7 +31,7 @@ INSERT INTO dict_dictionary (
     license_code, is_public, allow_submission
 )
 SELECT t.id, b.id,
-       '海宁方言辞典', '海宁方言辞典', 'haining',
+       '海宁吴语辞典', '海宁吴语辞典', 'haining',
        '海宁市吴语词汇与读音的协作辞典。', '海宁市吴语词汇与读音的协作辞典。',
        '', '', 'CC-BY-NC-SA-4.0', true, true
 FROM dict_tenant t

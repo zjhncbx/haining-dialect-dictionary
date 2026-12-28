@@ -43,6 +43,8 @@ export interface CharacterSummary {
   char_key: string
   char_key_s: string
   variant_characters?: string[]
+  meanings?: Array<{ t: string; s: string }>
+  matched_meanings?: Array<{ t: string; s: string }>
   replace_character_t?: string | null
   replace_character_s?: string | null
   prons?: string[]

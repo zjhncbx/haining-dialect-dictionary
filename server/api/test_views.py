@@ -197,6 +197,33 @@ class ReadOnlyApiTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.data["count"], 0)
 
+        # 搜释义：命中释义正文并回带 matched_meanings；默认 scope=entry 不按释义命中
+        r = self.call(views.character_list, "/api/characters", {"q": "测试释义", "scope": "meaning"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["count"], 1)
+        self.assertEqual(r.data["results"][0]["character_id"], self.ids["char_fixture"])
+        self.assertEqual(r.data["results"][0]["matched_by"], "exact")
+        self.assertEqual(
+            r.data["results"][0]["matched_meanings"],
+            [{"t": "测试释义", "s": "测试释义"}],
+        )
+        r = self.call(views.character_list, "/api/characters", {"q": "测试", "scope": "meaning"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["count"], 1)
+        self.assertEqual(r.data["results"][0]["matched_by"], "prefix")
+        # 释义按包含匹配：中间的词也能命中
+        r = self.call(views.character_list, "/api/characters", {"q": "试释", "scope": "meaning"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["count"], 1)
+        self.assertEqual(r.data["results"][0]["character_id"], self.ids["char_fixture"])
+        r = self.call(views.character_list, "/api/characters", {"q": "测试释义", "scope": "entry"})
+        self.assertEqual(r.data["count"], 0)
+        r = self.call(views.character_list, "/api/characters", {"q": "龘", "scope": "meaning"})
+        self.assertEqual(r.data["count"], 0)
+        r = self.call(views.character_list, "/api/characters", {"q": "龘", "scope": "foo"})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.data["error"]["code"], "validation_failed")
+
         r = self.call(views.character_list, "/api/characters", {"q": ""})
         self.assertEqual(r.status_code, 400)
         self.assertEqual(r.data["error"]["code"], "bad_request")

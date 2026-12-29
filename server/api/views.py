@@ -4,6 +4,7 @@
 """
 from django.conf import settings
 from django.db import connection
+from django.middleware.csrf import get_token
 from rest_framework.decorators import api_view
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
@@ -50,6 +51,7 @@ def paginate(rows, request, page_size=20):
 
 @api_view(["GET"])
 def health(request):
+    get_token(request)  # 首次访问下发 csrftoken cookie，供登录与后续写接口双提交校验（契约 §1.3）
     try:
         with connection.cursor() as cur:
             cur.execute("SELECT count(*) FROM dict_dictionary")

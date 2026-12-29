@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>协作登录 | 海宁吴语辞典</title>
+<style>
+  :root{ --blue:#2563eb; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0; --paper:#fff; --bg:#f8fafc; }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .topbar{background:var(--paper); border-bottom:1px solid var(--line)}
+  .topbar-in{max-width:860px; margin:0 auto; padding:0 24px; height:60px; display:flex; align-items:center; justify-content:space-between}
+  .brand{font-size:18px; font-weight:700; color:var(--ink); text-decoration:none}
+  .back{font-size:13px; color:var(--blue); text-decoration:none}
+  .wrap{max-width:440px; margin:48px auto 64px; padding:0 20px}
+  h1{font-size:24px; margin:0 0 6px; font-weight:700}
+  .sub{color:var(--muted); font-size:13px; margin:0 0 24px}
+  .card{background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:26px 28px; box-shadow:0 1px 3px rgba(15,23,42,.04)}
+  label{display:block; font-size:13px; font-weight:600; margin:0 0 6px}
+  input{width:100%; height:40px; padding:0 12px; border:1px solid #cbd5e1; border-radius:6px; font:inherit; background:#fff; margin:0 0 16px}
+  input:focus{outline:2px solid #bfdbfe; border-color:var(--blue)}
+  button{height:40px; padding:0 20px; border:0; border-radius:6px; background:var(--blue); color:#fff; font:inherit; font-weight:600; cursor:pointer}
+  button:hover{background:#1d4ed8}
+  button.secondary{background:#f1f5f9; color:var(--ink); border:1px solid var(--line)}
+  button.secondary:hover{background:#e2e8f0}
+  button:disabled{opacity:.6; cursor:default}
+  .msg{margin:12px 0 0; font-size:13px; min-height:20px}
+  .msg.err{color:#dc2626}
+  .msg.ok{color:#15803d}
+  .profile{margin-top:20px; padding:16px 18px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; font-size:13px}
+  .profile h2{margin:0 0 8px; font-size:15px}
+  .profile .row{margin:4px 0; color:#334155}
+  .profile code{background:#dbeafe; padding:1px 5px; border-radius:3px}
+  .profile button{margin-top:12px}
+  .hint{margin-top:24px; font-size:12.5px; color:var(--muted); border-top:1px solid var(--line); padding-top:14px}
+  .hint code{background:#eef2f7; padding:1px 5px; border-radius:3px}
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="/">海宁吴语辞典</a>
+      <a class="back" href="/">← 返回辞典</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>协作登录</h1>
+    <p class="sub">供编辑与审核员使用；目前由管理员建号，暂不开放自助注册。</p>
+    <div class="card">
+      <form id="loginForm">
+        <label for="username">用户名</label>
+        <input id="username" name="username" autocomplete="username" required />
+        <label for="password">密码</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required />
+        <button id="loginBtn" type="submit">登录</button>
+        <p id="msg" class="msg"></p>
+      </form>
+      <div id="profile" class="profile" hidden>
+        <h2>当前登录</h2>
+        <div class="row">用户：<b id="pName"></b></div>
+        <div class="row">角色：<span id="pRoles"></span></div>
+        <div class="row">平台管理员：<span id="pAdmin"></span></div>
+        <button id="logoutBtn" class="secondary" type="button">退出登录</button>
+      </div>
+    </div>
+    <div class="hint">
+      本地开发演示账号：<code>editor_demo</code>（编辑）、<code>reviewer_demo</code>（审核员），密码 <code>Demo12345!</code>。<br />
+      写接口采用同源会话与 CSRF 双提交校验；登录后即可调用条目提交与审核接口。
+    </div>
+  </main>
+<script>
+(function(){
+  var msg = document.getElementById('msg');
+  var form = document.getElementById('loginForm');
+  var btn = document.getElementById('loginBtn');
+  var profile = document.getElementById('profile');
+  var csrf = '';
+
+  function show(text, ok){
+    msg.textContent = text || '';
+    msg.className = 'msg' + (text ? (ok ? ' ok' : ' err') : '');
+  }
+  function cookie(name){
+    var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  async function api(path, method, body){
+    var headers = {};
+    if (csrf) headers['X-CSRFToken'] = csrf;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    var r = await fetch(path, {
+      method: method, credentials: 'same-origin', headers: headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    return { status: r.status, data: r.status === 204 ? null : await r.json().catch(function(){ return null; }) };
+  }
+  async function init(){
+    // 先 GET 一次拿 csrftoken cookie（登录前也需要 CSRF 双提交）
+    await api('/api/health', 'GET');
+    csrf = cookie('csrftoken');
+    var r = await api('/api/auth/me', 'GET');
+    if (r.status === 200) renderProfile(r.data);
+    else form.hidden = false;
+  }
+  function renderProfile(d){
+    document.getElementById('pName').textContent = d.display_name;
+    var ROLE_CN = {viewer:'只读', collector:'采集员', editor:'编辑', reviewer:'审核员', admin:'管理员'};
+    var roles = [];
+    Object.keys(d.roles || {}).forEach(function(slug){
+      var names = (d.roles[slug] || []).map(function(r){ return ROLE_CN[r] || r; }).join('、');
+      roles.push(slug + '：' + (names || '无'));
+    });
+    document.getElementById('pRoles').textContent = roles.length ? roles.join('；') : '无';
+    document.getElementById('pAdmin').textContent = d.is_platform_admin ? '是' : '否';
+    if (d.csrf_token) csrf = d.csrf_token;
+    form.hidden = true;
+    profile.hidden = false;
+    show('');
+  }
+  form.addEventListener('submit', async function(e){
+    e.preventDefault();
+    btn.disabled = true;
+    show('');
+    try {
+      var r = await api('/api/auth/login', 'POST', {
+        username: document.getElementById('username').value.trim(),
+        password: document.getElementById('password').value
+      });
+      if (r.status === 200) renderProfile(r.data);
+      else show((r.data && r.data.error && r.data.error.message) || '登录失败（' + r.status + '）');
+    } catch (err) {
+      show('请求失败：' + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  document.getElementById('logoutBtn').addEventListener('click', async function(){
+    var r = await api('/api/auth/logout', 'POST');
+    if (r.status === 204) {
+      profile.hidden = true;
+      form.hidden = false;
+      document.getElementById('password').value = '';
+      await init();
+      show('已退出登录', true);
+    } else {
+      show('退出失败（' + r.status + '）');
+    }
+  });
+  init();
+})();
+</script>
+</body>
+</html>

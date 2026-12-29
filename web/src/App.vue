@@ -8,6 +8,7 @@ const route = useRoute()
 const router = useRouter()
 const dictName = ref('海宁吴语辞典')
 const isPreview = import.meta.env.VITE_DATA_MODE === 'static'
+const showLogin = isPreview && ['127.0.0.1', 'localhost'].includes(location.hostname)
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let composing = false
@@ -57,6 +58,7 @@ function submit() {
 <template>
   <div v-if="isPreview" class="demo-bar">
     <b>只读预览</b> · 当前展示真实条目快照，录入与审核尚未开放
+    <a v-if="showLogin" href="/login.html" style="margin-left:12px; color:#93c5fd; text-decoration:underline">协作登录</a>
   </div>
   <header class="topbar">
     <div class="topbar-in">

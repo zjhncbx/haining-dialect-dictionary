@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>提交与审核 | 海宁吴语辞典</title>
+<style>
+  :root{ --blue:#2563eb; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0; --paper:#fff; --bg:#f8fafc; }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .topbar{background:var(--paper); border-bottom:1px solid var(--line)}
+  .topbar-in{max-width:960px; margin:0 auto; padding:0 24px; height:60px; display:flex; align-items:center; justify-content:space-between; gap:16px}
+  .brand{font-size:18px; font-weight:700; color:var(--ink); text-decoration:none}
+  .nav a{font-size:13px; color:var(--blue); text-decoration:none; margin-left:16px}
+  .wrap{max-width:960px; margin:34px auto 64px; padding:0 20px}
+  h1{font-size:24px; margin:0 0 4px}
+  .sub{color:var(--muted); font-size:13px; margin:0 0 20px}
+  .tabs{display:flex; gap:8px; margin-bottom:18px; flex-wrap:wrap}
+  .tabs button{padding:6px 14px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); font:inherit; cursor:pointer}
+  .tabs button.on{background:var(--blue); color:#fff; border-color:var(--blue)}
+  .msg{padding:12px 16px; border-radius:8px; font-size:13px; margin-bottom:16px; display:none}
+  .msg.err{display:block; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c}
+  .msg.ok{display:block; background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d}
+  .msg.info{display:block; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af}
+  .item{background:var(--paper); border:1px solid var(--line); border-radius:9px; padding:16px 20px; margin-bottom:12px}
+  .item-head{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+  .key{font-size:20px; font-weight:700; font-family:serif}
+  .badge{font-size:12px; padding:2px 8px; border-radius:4px; background:#f1f5f9; color:#475569}
+  .badge.待审{background:#fef3c7; color:#92400e}
+  .badge.已通过{background:#dcfce7; color:#166534}
+  .badge.已驳回{background:#fee2e2; color:#991b1b}
+  .badge.存疑{background:#ede9fe; color:#5b21b6}
+  .meta{font-size:12.5px; color:var(--muted); margin:6px 0 0}
+  .summary{margin:8px 0 0; font-size:13.5px}
+  .snap{margin-top:12px; padding:12px 14px; background:#f8fafc; border:1px solid var(--line); border-radius:6px; font-size:13px; display:none}
+  .snap h3{margin:0 0 8px; font-size:13px; color:var(--muted)}
+  .snap .line{margin:4px 0}
+  button{height:34px; padding:0 14px; border:0; border-radius:6px; background:var(--blue); color:#fff; font:inherit; font-weight:600; cursor:pointer}
+  button:hover{opacity:.92}
+  button.secondary{background:#fff; color:var(--ink); border:1px solid var(--line)}
+  button.danger{background:#dc2626}
+  button.warn{background:#7c3aed}
+  .ops{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px; display:none}
+  .ops .comment{width:260px}
+  .empty{padding:40px; text-align:center; color:var(--muted); background:#fff; border:1px solid var(--line); border-radius:9px}
+  a{color:var(--blue)}
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="/">海宁吴语辞典</a>
+      <div class="nav">
+        <a href="/editor.html">新建条目</a>
+        <a href="/login.html">登录 / 账号</a>
+        <a href="/">← 返回辞典</a>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>提交与审核</h1>
+    <p class="sub">编辑可查看自己提交的修订；审核员可查看全部并执行通过、驳回、存疑。审核通过后条目在公开预览上线。</p>
+    <div id="msg" class="msg"></div>
+    <div class="tabs" id="tabs">
+      <button data-status="待审" class="on">待审</button>
+      <button data-status="已通过">已通过</button>
+      <button data-status="已驳回">已驳回</button>
+      <button data-status="存疑">存疑</button>
+      <button data-status="全部">全部</button>
+    </div>
+    <div id="list"></div>
+  </main>
+<script>
+(function(){
+  var msg = document.getElementById('msg');
+  var listEl = document.getElementById('list');
+  var csrf = '';
+  var user = null;
+  var isReviewer = false;
+  var status = '待审';
+
+  function show(text, kind){
+    msg.textContent = text || '';
+    msg.className = 'msg' + (text ? ' ' + (kind || 'info') : '');
+  }
+  function cookie(name){
+    var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  async function api(path, method, body){
+    var headers = {};
+    if (csrf) headers['X-CSRFToken'] = csrf;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    var r = await fetch(path, {
+      method: method, credentials: 'same-origin', headers: headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    return { status: r.status, data: r.status === 204 ? null : await r.json().catch(function(){ return null; }) };
+  }
+  async function loadList(){
+    var r = await api('/api/revisions?status=' + encodeURIComponent(status), 'GET');
+    if (r.status !== 200){
+      show((r.data && r.data.error && r.data.error.message) || '加载失败（' + r.status + '）', 'err');
+      return;
+    }
+    var rows = (r.data && r.data.results) || [];
+    if (!rows.length){
+      listEl.innerHTML = '<div class="empty">当前筛选下没有修订记录。</div>';
+      return;
+    }
+    listEl.innerHTML = rows.map(function(x){
+      var when = (x.created_at || '').replace('T', ' ').slice(0, 16);
+      return '<div class="item" data-id="' + x.id + '">' +
+        '<div class="item-head">' +
+          '<span class="key">' + esc(x.char_key || '（无字头）') + '</span>' +
+          '<span class="badge ' + esc(x.status) + '">' + esc(x.status) + '</span>' +
+          '<span class="badge">修订 #' + x.id + ' · v' + x.version_no + '</span>' +
+          (x.auto_fields_count > 0 ? '<span class="badge">自动字段 ' + x.auto_fields_count + ' 处</span>' : '') +
+          '<button type="button" class="secondary mini" data-detail style="margin-left:auto; height:28px; padding:0 10px; font-size:12px">查看内容</button>' +
+        '</div>' +
+        '<p class="summary">' + esc(x.summary || '（无摘要）') + '</p>' +
+        '<div class="meta">提交人：' + esc(x.created_by_name || ('#' + x.created_by)) +
+          ' · 提交时间：' + esc(when) +
+          (x.review_comment ? ' · 审核意见：' + esc(x.review_comment) : '') + '</div>' +
+        '<div class="snap"></div>' +
+        (isReviewer && x.status === '待审' ?
+          '<div class="ops">' +
+            '<input class="comment" placeholder="审核意见（驳回必填，至少 5 字）" />' +
+            '<button type="button" data-act="approve">通过</button>' +
+            '<button type="button" class="danger" data-act="reject">驳回</button>' +
+            '<button type="button" class="warn" data-act="doubt">存疑</button>' +
+            '<span class="opmsg" style="font-size:12.5px"></span>' +
+          '</div>' : '') +
+      '</div>';
+    }).join('');
+
+    Array.prototype.forEach.call(listEl.querySelectorAll('.item'), function(item){
+      var rid = Number(item.getAttribute('data-id'));
+      var row = rows.filter(function(x){ return x.id === rid; })[0];
+      item.querySelector('[data-detail]').addEventListener('click', async function(){
+        var snapEl = item.querySelector('.snap');
+        if (snapEl.style.display === 'block'){ snapEl.style.display = 'none'; return; }
+        var d = await api('/api/revisions/' + rid, 'GET');
+        if (d.status !== 200){ show('无法读取修订详情（' + d.status + '）', 'err'); return; }
+        var snap = d.data.snapshot || {};
+        var html = '<h3>修订内容快照（' + esc(snap.char_key || '') + '）</h3>';
+        (snap.variants || []).forEach(function(v){
+          html += '<div class="line"><b>异读：</b>' + esc(v.variant_reading_type || '无') + '</div>';
+          (v.readings || []).forEach(function(r){
+            html += '<div class="line">读音：' + esc(r.roman_complete) + (r.note_t ? '（' + esc(r.note_t) + '）' : '') + '</div>';
+          });
+          (v.meanings || []).forEach(function(m){
+            html += '<div class="line">释义：' + esc(m.meaning_class || '') + ' ' + esc(m.meaning_main_t || m.meaning_main_s || '') + '</div>';
+          });
+        });
+        snapEl.innerHTML = html;
+        snapEl.style.display = 'block';
+      });
+      var ops = item.querySelector('.ops');
+      if (ops){
+        ops.querySelectorAll('[data-act]').forEach(function(btn){
+          btn.addEventListener('click', async function(){
+            var action = btn.getAttribute('data-act');
+            var comment = ops.querySelector('.comment').value.trim();
+            var opmsg = ops.querySelector('.opmsg');
+            var payload = { action: action, comment: comment };
+            if (action === 'approve' && row.auto_fields_count > 0){
+              if (!confirm('这份修订有 ' + row.auto_fields_count + ' 处自动转换字段，确认全部无误并通过？')) return;
+              payload.confirm_auto = true;
+            }
+            var r = await api('/api/revisions/' + rid + '/review', 'POST', payload);
+            if (r.status === 200){
+              show('审核完成：修订 #' + rid + ' → ' + r.data.status, 'ok');
+              loadList();
+            } else {
+              opmsg.textContent = (r.data && r.data.error && r.data.error.message) || '操作失败（' + r.status + '）';
+              opmsg.style.color = '#b91c1c';
+            }
+          });
+        });
+      }
+    });
+  }
+
+  async function init(){
+    await api('/api/health', 'GET');
+    csrf = cookie('csrftoken');
+    var me = await api('/api/auth/me', 'GET');
+    if (me.status !== 200){
+      msg.className = 'msg info';
+      msg.innerHTML = '请先 <a href="/login.html" style="color:#1d4ed8;text-decoration:underline">协作登录</a> 后查看提交与审核。';
+      return;
+    }
+    user = me.data;
+    var roles = (user.roles && user.roles.haining) || [];
+    isReviewer = user.is_platform_admin || roles.some(function(r){ return ['reviewer','admin'].indexOf(r) >= 0; });
+    document.getElementById('tabs').addEventListener('click', function(e){
+      var b = e.target.closest('button'); if (!b) return;
+      this.querySelectorAll('button').forEach(function(x){ x.classList.remove('on'); });
+      b.classList.add('on');
+      status = b.getAttribute('data-status');
+      loadList();
+    });
+    await loadList();
+  }
+  init();
+})();
+</script>
+</body>
+</html>

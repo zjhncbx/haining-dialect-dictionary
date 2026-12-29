@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>新建条目 | 海宁吴语辞典</title>
+<style>
+  :root{ --blue:#2563eb; --ink:#1e293b; --muted:#64748b; --line:#e2e8f0; --paper:#fff; --bg:#f8fafc; }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .topbar{background:var(--paper); border-bottom:1px solid var(--line)}
+  .topbar-in{max-width:900px; margin:0 auto; padding:0 24px; height:60px; display:flex; align-items:center; justify-content:space-between; gap:16px}
+  .brand{font-size:18px; font-weight:700; color:var(--ink); text-decoration:none}
+  .nav a{font-size:13px; color:var(--blue); text-decoration:none; margin-left:16px}
+  .wrap{max-width:900px; margin:34px auto 64px; padding:0 20px}
+  h1{font-size:24px; margin:0 0 4px}
+  .sub{color:var(--muted); font-size:13px; margin:0 0 22px}
+  .card{background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:22px 26px; margin-bottom:18px; box-shadow:0 1px 3px rgba(15,23,42,.04)}
+  .card h2{font-size:16px; margin:0 0 16px; padding-bottom:10px; border-bottom:1px solid var(--line)}
+  .grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 18px}
+  .field label{display:block; font-size:13px; font-weight:600; margin-bottom:5px}
+  .field label .req{color:#dc2626}
+  input,select,textarea{width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font:inherit; background:#fff; color:var(--ink)}
+  input:focus,select:focus,textarea:focus{outline:2px solid #bfdbfe; border-color:var(--blue)}
+  textarea{min-height:64px; resize:vertical}
+  .row-item{border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:12px; background:#fbfdff}
+  .row-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; font-size:13px; font-weight:600; color:var(--muted)}
+  .row-head button{padding:2px 9px; font-size:12px}
+  button{height:36px; padding:0 18px; border:0; border-radius:6px; background:var(--blue); color:#fff; font:inherit; font-weight:600; cursor:pointer}
+  button:hover{background:#1d4ed8}
+  button.secondary{background:#f1f5f9; color:var(--ink); border:1px solid var(--line)}
+  button.secondary:hover{background:#e2e8f0}
+  button.mini{height:26px; padding:0 10px; font-size:12px; font-weight:500}
+  .actions{display:flex; align-items:center; gap:12px; margin-top:18px}
+  .msg{padding:12px 16px; border-radius:8px; font-size:13px; margin-bottom:16px; display:none}
+  .msg.err{display:block; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c}
+  .msg.ok{display:block; background:#f0fdf4; border:1px solid #bbf7d0; color:#15803d}
+  .msg.info{display:block; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af}
+  .tip{font-size:12.5px; color:var(--muted); margin-top:6px}
+  code{background:#eef2f7; padding:1px 5px; border-radius:3px}
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="/">海宁吴语辞典</a>
+      <div class="nav">
+        <a href="/login.html">登录 / 账号</a>
+        <a href="/review.html">提交与审核</a>
+        <a href="/">← 返回辞典</a>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>新建单字条目</h1>
+    <p class="sub">提交后生成「待审」修订，审核通过即在公开预览上线。0.3 阶段仅开放单字条目。</p>
+    <div id="msg" class="msg"></div>
+
+    <form id="form" hidden>
+      <section class="card">
+        <h2>一、条目信息</h2>
+        <div class="grid">
+          <div class="field">
+            <label for="char_key">字头<span class="req">*</span></label>
+            <input id="char_key" required placeholder="如 乾、坎、倷" />
+            <div class="tip">繁体正字；输入后自动匹配已通过的底层字位</div>
+          </div>
+          <div class="field">
+            <label for="base_character_id">底层字位<span class="req">*</span></label>
+            <select id="base_character_id" required></select>
+            <div class="tip">单字条目必须引用已通过的底层字位；借用字也需选择参照字位</div>
+          </div>
+          <div class="field">
+            <label for="homoform_order">同形序号</label>
+            <input id="homoform_order" type="number" min="1" value="1" />
+          </div>
+          <div class="field">
+            <label for="section_name">字表归属</label>
+            <input id="section_name" placeholder="如 一级字表" />
+          </div>
+          <div class="field">
+            <label for="char_origin_type">用字性质</label>
+            <select id="char_origin_type">
+              <option value="本字">本字</option>
+              <option value="借用字">借用字</option>
+            </select>
+          </div>
+          <div class="field" id="borrow_wrap" hidden>
+            <label for="borrow_method">借用方式<span class="req">*</span></label>
+            <select id="borrow_method">
+              <option value="假借">假借</option>
+              <option value="形声">形声</option>
+              <option value="训读">训读</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>二、异读与读音</h2>
+        <div class="field" style="max-width:260px; margin-bottom:14px">
+          <label for="variant_reading_type">异读类型</label>
+          <select id="variant_reading_type">
+            <option value="无">无（本读）</option>
+            <option value="文读">文读</option>
+            <option value="白读">白读</option>
+            <option value="旁读">旁读</option>
+            <option value="惯读">惯读</option>
+          </select>
+        </div>
+        <div id="readings"></div>
+        <button type="button" class="secondary mini" id="addReading">＋ 添加一条读音</button>
+        <div class="tip">拼音按所选方言点的有效音系自动拆声韵调并生成 IPA；拆不出时会报错并指出位置。</div>
+      </section>
+
+      <section class="card">
+        <h2>三、释义与例句</h2>
+        <div id="meanings"></div>
+        <button type="button" class="secondary mini" id="addMeaning">＋ 添加一个义项</button>
+        <div class="tip">释义正文填繁体，简体列自动转写并标「自动」，审核时会提示确认。</div>
+      </section>
+
+      <section class="card">
+        <h2>四、编辑摘要</h2>
+        <div class="field">
+          <label for="summary">编辑摘要<span class="req">*</span>（至少 5 个字）</label>
+          <input id="summary" required placeholder="如 新建单字条目「某」，补硖石读音与两条例句" />
+        </div>
+        <div class="actions">
+          <button id="submitBtn" type="submit">提交待审修订</button>
+          <a href="/review.html" style="font-size:13px; color:var(--blue)">查看我的提交 →</a>
+        </div>
+      </section>
+    </form>
+  </main>
+<script>
+(function(){
+  var msg = document.getElementById('msg');
+  var form = document.getElementById('form');
+  var csrf = '';
+  var regions = [];
+  var baseList = [];
+  var curUser = null;
+
+  function show(text, kind){
+    msg.textContent = text || '';
+    msg.className = 'msg' + (text ? ' ' + (kind || 'info') : '');
+  }
+  function cookie(name){
+    var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  async function api(path, method, body){
+    var headers = {};
+    if (csrf) headers['X-CSRFToken'] = csrf;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    var r = await fetch(path, {
+      method: method, credentials: 'same-origin', headers: headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    return { status: r.status, data: r.status === 204 ? null : await r.json().catch(function(){ return null; }) };
+  }
+  function hasRole(user, names){
+    var roles = (user && user.roles && user.roles.haining) || [];
+    return names.some(function(n){ return roles.indexOf(n) >= 0 || user.is_platform_admin; });
+  }
+  function renderBases(list, selected){
+    var sel = document.getElementById('base_character_id');
+    sel.innerHTML = list.length
+      ? list.map(function(b){
+          var label = b.id + ' · ' + b.char_t + (b.char_s && b.char_s !== b.char_t ? '（' + b.char_s + '）' : '')
+                      + (b.list_section ? ' · ' + b.list_section + '字表' : '');
+          return '<option value="' + b.id + '"' + (String(b.id) === String(selected) ? ' selected' : '') + '>' + esc(label) + '</option>';
+        }).join('')
+      : '<option value="">没有匹配的已通过字位</option>';
+  }
+  async function loadBases(q){
+    var r = await api('/api/base-characters?q=' + encodeURIComponent(q || ''), 'GET');
+    baseList = (r.data && r.data.results) || [];
+    var prev = document.getElementById('base_character_id').value;
+    renderBases(baseList, prev);
+  }
+  var readingIdx = 0, meaningIdx = 0;
+  function addReading(){
+    var i = ++readingIdx;
+    var opts = regions.map(function(r){ return '<option value="' + r.id + '">' + esc(r.region_name_s) + '</option>'; }).join('');
+    var div = document.createElement('div');
+    div.className = 'row-item';
+    div.innerHTML =
+      '<div class="row-head"><span>读音 ' + i + '</span><button type="button" class="secondary mini" data-del>删除</button></div>' +
+      '<div class="grid">' +
+        '<div class="field"><label>方言点</label><select class="r-region">' + opts + '</select></div>' +
+        '<div class="field"><label>拼音（含调号或调类号）<span class="req">*</span></label><input class="r-roman" required placeholder="如 ke1 / koe1" /></div>' +
+        '<div class="field"><label>读音说明</label><input class="r-note" placeholder="如 新派 / 老派，可留空" /></div>' +
+        '<div class="field"><label>来源类型</label><select class="r-source">' +
+          ['本站首发','田野','文献','待考'].map(function(s){ return '<option>' + s + '</option>'; }).join('') +
+        '</select></div>' +
+      '</div>';
+    div.querySelector('[data-del]').addEventListener('click', function(){ div.remove(); });
+    document.getElementById('readings').appendChild(div);
+  }
+  function addMeaning(){
+    var i = ++meaningIdx;
+    var div = document.createElement('div');
+    div.className = 'row-item';
+    div.innerHTML =
+      '<div class="row-head"><span>义项 ' + i + '</span><button type="button" class="secondary mini" data-del>删除</button></div>' +
+      '<div class="grid">' +
+        '<div class="field"><label>释义分类</label><select class="m-class">' +
+          ['名','动','形','副','代','量','数','介','连','助','叹','拟声'].map(function(s){ return '<option value="' + s + '">' + s + '</option>'; }).join('') +
+          '<option value="">不填</option></select></div>' +
+        '<div class="field"><label>释义正文（繁体）<span class="req">*</span></label><input class="m-main" required placeholder="如 盾牌。" /></div>' +
+        '<div class="field"><label>例句（可留空）</label><input class="m-sent" placeholder="如 ～戈。" /></div>' +
+        '<div class="field"><label>例句译文（可留空）</label><input class="m-expl" placeholder="如 管他有没有效果。" /></div>' +
+      '</div>';
+    div.querySelector('[data-del]').addEventListener('click', function(){ div.remove(); });
+    document.getElementById('meanings').appendChild(div);
+  }
+
+  async function init(){
+    await api('/api/health', 'GET');
+    csrf = cookie('csrftoken');
+    var me = await api('/api/auth/me', 'GET');
+    if (me.status !== 200){
+      msg.className = 'msg info';
+      msg.innerHTML = '请先 <a href="/login.html" style="color:#1d4ed8;text-decoration:underline">协作登录</a> 后再新建条目。';
+      return;
+    }
+    curUser = me.data;
+    if (!hasRole(curUser, ['editor'])){
+      show('当前账号「' + esc(curUser.display_name) + '」没有录入权限（需要编辑及以上角色）。', 'err');
+      return;
+    }
+    var [reg, bs] = await Promise.all([
+      api('/api/regions', 'GET'),
+      api('/api/base-characters', 'GET')
+    ]);
+    regions = ((reg.data && reg.data.results) || []).filter(function(r){ return r.region_kind === '方言点'; });
+    baseList = (bs.data && bs.data.results) || [];
+    renderBases(baseList);
+    addReading();
+    addMeaning();
+    form.hidden = false;
+
+    var keyInput = document.getElementById('char_key');
+    var timer;
+    keyInput.addEventListener('input', function(){
+      clearTimeout(timer);
+      timer = setTimeout(function(){ loadBases(keyInput.value.trim()); }, 250);
+    });
+    document.getElementById('char_origin_type').addEventListener('change', function(){
+      document.getElementById('borrow_wrap').hidden = this.value !== '借用字';
+    });
+    document.getElementById('addReading').addEventListener('click', addReading);
+    document.getElementById('addMeaning').addEventListener('click', addMeaning);
+    form.addEventListener('submit', onSubmit);
+  }
+
+  async function onSubmit(e){
+    e.preventDefault();
+    show('');
+    var btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    try {
+      var readings = Array.prototype.map.call(document.querySelectorAll('#readings .row-item'), function(el, idx){
+        var note = el.querySelector('.r-note').value.trim();
+        return {
+          region_id: Number(el.querySelector('.r-region').value),
+          pron_serial: idx + 1,
+          roman_complete: el.querySelector('.r-roman').value.trim(),
+          source_type: el.querySelector('.r-source').value,
+          note_t: note || null
+        };
+      });
+      var meanings = Array.prototype.map.call(document.querySelectorAll('#meanings .row-item'), function(el, idx){
+        var m = {
+          meaning_serial: idx + 1,
+          meaning_class: el.querySelector('.m-class').value || null,
+          meaning_main_t: el.querySelector('.m-main').value.trim()
+        };
+        var sent = el.querySelector('.m-sent').value.trim();
+        if (sent){
+          m.sentences = [{
+            sentence_serial: 1,
+            sentence_type: '现代',
+            sentence_main_t: sent,
+            explanation_t: el.querySelector('.m-expl').value.trim() || null
+          }];
+        }
+        return m;
+      });
+      var body = {
+        dictionary: 'haining',
+        character_type: '单字',
+        char_key: document.getElementById('char_key').value.trim(),
+        base_character_id: Number(document.getElementById('base_character_id').value),
+        homoform_order: Number(document.getElementById('homoform_order').value || 1),
+        section_name: document.getElementById('section_name').value.trim() || null,
+        char_origin_type: document.getElementById('char_origin_type').value,
+        borrow_method: document.getElementById('char_origin_type').value === '借用字'
+          ? document.getElementById('borrow_method').value : null,
+        variants: [{
+          variant_reading_type: document.getElementById('variant_reading_type').value,
+          variant_reading_serial: 1,
+          readings: readings,
+          meanings: meanings
+        }],
+        summary: document.getElementById('summary').value.trim()
+      };
+      var r = await api('/api/characters', 'POST', body);
+      if (r.status === 201){
+        show('提交成功：条目 id=' + r.data.character_id + '，修订 id=' + r.data.revision_id + '，状态「' + r.data.status + '」。审核通过后即公开可见。<a href="/review.html" style="color:#15803d;text-decoration:underline">查看提交与审核 →</a>', 'ok');
+        form.hidden = true;
+      } else {
+        var err = r.data && r.data.error;
+        show((err && err.message ? err.message : '提交失败（' + r.status + '）'), 'err');
+      }
+    } catch (err) {
+      show('请求失败：' + err.message, 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>

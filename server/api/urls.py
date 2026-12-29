@@ -6,6 +6,7 @@ from . import views, write_views
 urlpatterns = [
     re_path(r"^health/?$", views.health),
     re_path(r"^dictionaries/?$", views.dictionaries),
+    re_path(r"^base-characters/?$", views.base_characters),
     re_path(r"^regions/?$", views.regions),
     re_path(r"^regions/(?P<region_id>\d+)/phonology/?$", views.region_phonology),
     re_path(r"^characters/?$", write_views.characters),

@@ -62,6 +62,26 @@ def health(request):
 
 
 @api_view(["GET"])
+def base_characters(request):
+    """已通过的底层字位检索，供条目录入时选择 base_character_id（0.3）。"""
+    q = (request.query_params.get("q") or "").strip()
+    params = []
+    where = ["status = '已通过'"]
+    if q:
+        where.append("(char_t = %s OR char_s = %s OR char_t LIKE %s OR char_s LIKE %s)")
+        params.extend([q, q, q + "%", q + "%"])
+    rows = fetch(
+        f"""SELECT id, char_t, char_s, list_section, list_order, status
+              FROM dict_base_character
+             WHERE {' AND '.join(where)}
+             ORDER BY list_section NULLS LAST, list_order NULLS LAST, id
+             LIMIT 50""",
+        params,
+    )
+    return Response({"count": len(rows), "results": rows})
+
+
+@api_view(["GET"])
 def dictionaries(request):
     d = resolve_dictionary(request)
     rows = fetch(

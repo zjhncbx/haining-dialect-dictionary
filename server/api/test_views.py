@@ -293,6 +293,14 @@ class ReadOnlyApiTests(unittest.TestCase):
         r = self.call(views.character_list, "/api/characters", {"q": "𠀀"})
         self.assertEqual(r.data["count"], 0)
 
+    def test_base_characters(self):
+        r = self.call(views.base_characters, "/api/base-characters", {"q": "干"})
+        self.assertEqual(r.status_code, 200)
+        self.assertGreaterEqual(r.data["count"], 1)
+        self.assertTrue(all(x["status"] == "已通过" for x in r.data["results"]))
+        r = self.call(views.base_characters, "/api/base-characters", {"q": "不存在的字位xyz"})
+        self.assertEqual(r.data["count"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

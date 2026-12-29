@@ -173,6 +173,11 @@ def visible_character_ids(dictionary_id, ids):
 
 @api_view(["GET"])
 def character_list(request):
+    return _character_list_body(request)
+
+
+def _character_list_body(request):
+    """只读列表主体；供 write_views.characters 在 DRF Request 上复用，避免二次包装。"""
     d = resolve_dictionary(request)
     q = request.query_params.get("q", "")
     if not q.strip():

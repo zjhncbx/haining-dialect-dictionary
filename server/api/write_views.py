@@ -179,7 +179,7 @@ def characters(request):
     """同路径 GET 走只读列表，POST 走新建提交（Django URL 只命中第一条，不能再重复注册）。"""
     if request.method == "POST":
         return _create_character(request)
-    return views.character_list(request)
+    return views._character_list_body(request)
 
 
 def _create_character(request):
